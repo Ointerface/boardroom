@@ -266,7 +266,25 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .flames.pop .fl { animation: pop .3s ease; }
 @keyframes pop { 50% { transform: scale(1.3); } }
 .boards .surprise { border-style: dashed; }
-.boards .rec { border-color: var(--accent); }
+.board-big { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.chip.big { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; min-height: 112px; padding: 1rem .8rem; text-align: center; border-radius: 18px; border-width: 1.5px; }
+.chip.big b { font-size: 1.15rem; }
+.chip.big small { color: var(--muted); font-size: .9rem; font-weight: 500; }
+.chip.big .big-ic { font-size: 1.8rem; line-height: 1; }
+.chip.big.custom { border-color: rgba(249,115,22,0.55); }
+.chip.big.active small { color: #fed7aa; }
+.more-title { margin: 1rem 0 .55rem; color: var(--muted); font-size: .95rem; font-weight: 600; }
+.board-more { display: flex; flex-wrap: wrap; gap: .5rem; }
+.board-more .chip { min-height: 44px; padding: .5rem .9rem; font-size: .95rem; border-radius: 999px; }
+.seat-locked {
+  display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: 1.1rem .9rem; border-radius: 20px;
+  border: 1.5px dashed rgba(255,255,255,0.22); background: rgba(255,255,255,0.03); color: var(--muted); font: inherit; text-align: center; cursor: pointer;
+}
+.seat-locked .p-icon { font-size: 1.8rem; }
+.seat-locked .p-name { color: var(--text); }
+.seat-locked .swap { color: var(--accent); font-weight: 700; }
+#topic-input.flash { animation: flash 1.4s ease; }
+@keyframes flash { 0%, 60% { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(249,115,22,0.35); } 100% { box-shadow: none; } }
 .track {
   display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 1.3rem;
   border-radius: 16px; background: rgba(0,0,0,0.3); border: 1px solid var(--line);
@@ -286,11 +304,6 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .stepper b { min-width: 2.4rem; text-align: center; font-size: 1.3rem; }
 .sc-note { color: var(--muted); font-size: .92rem; }
 .stepper button.lock { font-size: 1.05rem; }
-.locked-row {
-  width: 100%; margin-top: .7rem; padding: .95rem 1rem; border-radius: 16px; text-align: left;
-  border: 1.5px dashed rgba(255,255,255,0.2); background: rgba(255,255,255,0.03); color: var(--muted);
-  font-size: 1rem; font-weight: 700;
-}
 .sheet { position: fixed; inset: 0; z-index: 50; background: rgba(5,8,18,0.72); display: grid; place-items: center; padding: 1.2rem; }
 .sheet[hidden] { display: none; }
 .sheet-card {
@@ -471,9 +484,14 @@ footer form { display: inline; }
   .msg .avatar { width: 38px; height: 38px; font-size: 1.05rem; }
   .msg .round { margin-left: 0; width: 100%; }
   .after .row > * { width: 100%; }
-  .boards { display: grid; grid-template-columns: 1fr 1fr; }
-  .boards .chip { width: 100%; text-align: center; justify-content: center; }
-  .boards .rec { grid-column: 1 / -1; }
+  .boards .chip { width: auto; }
+  .chip.big { width: 100%; min-height: 104px; }
+  .board-more .chip { font-size: .95rem; }
+  .seat-locked { flex-direction: row; text-align: left; padding: .8rem .9rem; gap: .8rem; }
+  .seat-locked .seat-text { align-items: flex-start; }
+  #setup:has(#topic-input:not(:placeholder-shown)):not(:has(#dictate:not([hidden]))) .start-btn {
+    position: sticky; bottom: calc(.7rem + env(safe-area-inset-bottom, 0px)); z-index: 20;
+  }
   .track-btn { font-size: .98rem; }
   .table-grid { grid-template-columns: 1fr; gap: .65rem; }
   .seat-card { flex-direction: row; }
@@ -548,14 +566,19 @@ footer form { display: inline; }
     <div class="mic-status" id="mic-status" aria-live="polite"></div>
 
     {% if seats|length >= 1 %}
-    <div class="step-title"><span class="step-n">2</span>Pick your board</div>
-    <div class="chips boards" id="boards" role="group" aria-label="Ready made boards">
-      <button class="chip rec" type="button" data-board="track">⭐ Recommended</button>
-      {% for b in boards %}
-      <button class="chip" type="button" data-board="{{ b.id }}">{{ b.icon }} {{ b.name }}</button>
-      {% endfor %}
-      <button class="chip surprise" type="button" data-board="surprise">🎲 Surprise me</button>
-      <button class="chip custom" type="button" data-board="custom">🎛️ Customize</button>
+    <div class="step-title"><span class="step-n">2</span>Pick your board, or build your own</div>
+    <div class="boards" id="boards" role="group" aria-label="Choose your board">
+      <div class="board-big">
+        <button class="chip big rec" type="button" data-board="track"><span class="big-ic" aria-hidden="true">⭐</span><b>Use our pick</b><small>Ready to go</small></button>
+        <button class="chip big custom" type="button" data-board="custom"><span class="big-ic" aria-hidden="true">🛠️</span><b>Build my own</b><small>Choose each advisor</small></button>
+      </div>
+      <div class="more-title">Or try a ready board</div>
+      <div class="board-more">
+        {% for b in boards %}
+        <button class="chip" type="button" data-board="{{ b.id }}">{{ b.icon }} {{ b.name }}</button>
+        {% endfor %}
+        <button class="chip surprise" type="button" data-board="surprise">🎲 Surprise me</button>
+      </div>
     </div>
     <p class="board-sub" id="board-sub"></p>
     <div class="seat-count">
@@ -568,9 +591,6 @@ footer form { display: inline; }
       <span class="sc-note" id="seat-note"></span>
     </div>
     <div class="table-grid" id="table-grid"></div>
-    {% if free_seats < max_seats %}
-    <button class="locked-row" id="locked-row" type="button">🔒 {% if free_seats + 1 == max_seats %}Seat {{ max_seats }}{% elif free_seats + 2 == max_seats %}Seats {{ free_seats + 1 }} and {{ max_seats }}{% else %}Seats {{ free_seats + 1 }} to {{ max_seats }}{% endif %}: coming in a paid plan</button>
-    {% endif %}
     <div class="deck" id="deck" hidden>
       <div class="deck-head"><b id="deck-title">Pick a persona</b><button class="deck-close" id="deck-close" type="button">Done</button></div>
       {% for g in persona_groups %}
@@ -798,12 +818,15 @@ function renderTable(flip, pop) {
       '<span class="swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Change</span></span></button>' +
       '<button class="flames' + (pop === i ? ' pop' : '') + '" type="button" data-flames="' + i + '" aria-label="Strength ' + esc(STRENGTHS[pick.strength]) + '. Tap to change.">' +
       '<span class="fl" aria-hidden="true">' + flames(pick.strength) + '</span>' + esc(STRENGTHS[pick.strength]) + '</button></div>';
-  }).join('');
+  }).join('') + (SEATS.length >= FREE_SEATS && FREE_SEATS < SEAT_RANGE.max ?
+    '<button class="seat-locked" type="button" data-locked="1"><span class="p-icon" aria-hidden="true">🔒</span>' +
+    '<span class="seat-text"><b class="p-name">Seat ' + (SEATS.length + 1) + '</b><span class="p-tag">Coming in a paid plan</span>' +
+    '<span class="swap">I\'m interested</span></span></button>' : '');
   const active = activeBoard();
   document.querySelectorAll('#boards .chip').forEach(c => c.classList.toggle('active', !!active && c.dataset.board === active.id));
   if (!active) document.querySelector('#boards .custom').classList.add('active');
   const sub = $('board-sub');
-  if (sub) sub.textContent = (active && active.subtitle ? active.subtitle + '. ' : '') + 'Tap Change on any card to pick a different advisor. Tap the flames to set how hard it argues.';
+  if (sub) sub.textContent = active && active.subtitle ? active.subtitle + '.' : '';
 }
 
 let customWalk = false;
@@ -1524,6 +1547,8 @@ function setupMic(input) {
       chip.classList.add('active');
       input.value = chip.dataset.topic;
       $('start-error').textContent = '';
+      input.classList.remove('flash'); void input.offsetWidth; input.classList.add('flash');
+      if (input.scrollIntoView) input.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
   });
   input.addEventListener('input', () => document.querySelectorAll('.chip[data-topic].active').forEach(c => c.classList.remove('active')));
@@ -1558,7 +1583,6 @@ function setupMic(input) {
     $('seat-plus').addEventListener('click', () => {
       if (SEATS.length >= FREE_SEATS) openPaid('seats'); else setSeatCount(SEATS.length + 1);
     });
-    if ($('locked-row')) $('locked-row').addEventListener('click', () => openPaid('seats'));
     $('boards').addEventListener('click', (e) => {
       const chip = e.target.closest('.chip[data-board]');
       if (chip && chip.dataset.board === 'custom') {
@@ -1573,6 +1597,7 @@ function setupMic(input) {
       if (chip) { applyBoard(chip.dataset.board, true); closeDeck(); }
     });
     $('table-grid').addEventListener('click', (e) => {
+      if (e.target.closest('[data-locked]')) { openPaid('seats'); return; }
       const fl = e.target.closest('[data-flames]');
       if (fl) {
         const i = Number(fl.dataset.flames);

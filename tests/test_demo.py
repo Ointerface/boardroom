@@ -316,15 +316,15 @@ class TestBoard:
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
         monkeypatch.setenv("OPENAI_API_KEY", "y")
         page = client.get("/").get_data(as_text=True)
-        assert "Seats 4 and 5: coming in a paid plan" in page
+        assert '"free": 3' in page and "Coming in a paid plan" in page
         assert 'id="interest-btn" href="https://cal.com/ointerface/15min"' in page
         monkeypatch.setenv("DATA_DIR", str(tmp_path))
         board_settings.save({"free_seats": 5, "interest_form_url": "https://forms.gle/abc"})
         page = client.get("/").get_data(as_text=True)
-        assert 'id="locked-row"' not in page
+        assert '"free": 5' in page
         board_settings.save({"free_seats": 4})
         page = client.get("/").get_data(as_text=True)
-        assert "Seat 5: coming in a paid plan" in page and 'href="https://forms.gle/abc"' in page
+        assert '"free": 4' in page and 'href="https://forms.gle/abc"' in page
 
     def test_interest_form_url_must_be_https(self):
         from web import settings as board_settings
