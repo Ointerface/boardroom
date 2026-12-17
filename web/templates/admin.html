@@ -84,8 +84,19 @@
     {% else %}
     <p>No ratings yet. People rate each meeting with 1 to 5 stars at the end.</p>
     {% endif %}
-    <p>Google Sheet: {% if sheet_connected %}<b>connected</b>, every rating is also saved there{% else %}<b>not set</b>{% endif %}</p>
-    <p class="hint">Ratings here are wiped when the free server restarts. {% if not sheet_connected %}To keep them, add the Sheet's web app link in Render as RATINGS_SHEET_URL. {% endif %}Each one is also written to the Render logs as a line starting with RATING.</p>
+    <h3 style="margin-top:1rem;">Beta feedback</h3>
+    {% if feedback.count %}
+    <p>Would use it before a real decision: Yes {{ feedback.would_use.yes }}, Maybe {{ feedback.would_use.maybe }}, No {{ feedback.would_use.no }} ({{ feedback.count }} answer{{ '' if feedback.count == 1 else 's' }}). Want a free call: {{ feedback.calls }}</p>
+    <ul class="feedback">
+      {% for f in feedback.entries %}
+      <li>{% if f.stars %}<b>{{ '★' * f.stars }}</b> {% endif %}{% if f.would_use %}<b>{{ f.would_use|capitalize }}</b>. {% endif %}{% if f.confusing %}Confusing: {{ f.confusing }}. {% endif %}{% if f.send_to %}Would send to: {{ f.send_to }}. {% endif %}{% if f.name_business %}From: {{ f.name_business }}. {% endif %}{% if f.wants_call == 'yes' %}<b>Wants a free call</b>{% if f.email %}: {{ f.email }}{% endif %}. {% endif %}<span class="hint">({{ f.track or 'boardroom' }}, {{ f.when }})</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>No feedback yet. After a star tap, people can answer four short questions.</p>
+    {% endif %}
+    <p>Google Sheet: {% if sheet_connected %}<b>connected</b>, every rating and feedback answer is also saved there{% else %}<b>not set</b>{% endif %}</p>
+    <p class="hint">Ratings here are wiped when the free server restarts. {% if not sheet_connected %}To keep them, add the Sheet's web app link in Render as RATINGS_SHEET_URL. {% endif %}Each one is also written to the Render logs as a line starting with RATING or FEEDBACK.</p>
   </div>
 
   <form method="post" action="/admin">

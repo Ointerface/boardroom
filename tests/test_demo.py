@@ -836,3 +836,51 @@ class TestRatingsSheet:
         monkeypatch.setenv("RATINGS_SHEET_URL", "https://script.google.com/macros/s/abc/exec")
         assert client.post("/api/rate", json={"session_id": "s3", "stars": 3}).status_code == 200
         assert ratings.summary()["count"] >= 1
+
+
+class TestBetaFeedback:
+    def test_feedback_saves_and_admin_shows_it(self, client):
+        ok = client.post("/api/feedback", json={"session_id": "m1", "stars": 4, "confusing": "The seats", "would_use": "yes", "send_to": "My cofounder", "name_business": "Pat, Acme"})
+        assert ok.status_code == 200
+        assert client.post("/api/feedback", json={"session_id": "m2", "would_use": "sometimes"}).status_code == 400
+        assert client.post("/api/feedback", json={"session_id": "m3"}).status_code == 400
+        assert client.post("/api/feedback", json={"session_id": "m4", "stars": 7}).status_code == 400
+        from web import ratings
+
+        s = ratings.feedback_summary()
+        assert s["count"] == 1 and s["would_use"]["yes"] == 1
+        assert s["entries"][0]["send_to"] == "My cofounder"
+        client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
+        page = client.get("/admin").get_data(as_text=True)
+        assert "Beta feedback" in page and "The seats" in page and "Pat, Acme" in page
+
+    def test_feedback_needs_the_beta_password(self, anon_client):
+        assert anon_client.post("/api/feedback", json={"session_id": "m1", "would_use": "yes"}).status_code == 401
+
+    def test_feedback_goes_to_the_sheet_marked_as_feedback(self, client, monkeypatch):
+        ratings, sent = TestRatingsSheet()._capture(monkeypatch)
+        monkeypatch.setenv("RATINGS_SHEET_URL", "https://script.google.com/macros/s/abc/exec")
+        client.post("/api/rate", json={"session_id": "m9", "stars": 5})
+        client.post("/api/feedback", json={"session_id": "m9", "stars": 5, "would_use": "maybe"})
+        import json as _json
+
+        kinds = [_json.loads(b)["kind"] for _, _, b in sent]
+        assert kinds == ["rating", "feedback"]
+
+    def test_page_has_the_four_questions_on_the_star_card(self, client):
+        page = client.get("/").get_data(as_text=True)
+        for needle in ('id="fb-confusing"', 'data-use="maybe"', 'id="fb-send-to"', 'id="fb-name"', 'id="fb-email"', "free call to talk through your decisions", "Would you use this before a real business decision?"):
+            assert needle in page
+
+
+    def test_free_call_answer_and_email(self, client):
+        assert client.post("/api/feedback", json={"session_id": "c1", "wants_call": "yes", "email": "pat@acme.test"}).status_code == 200
+        assert client.post("/api/feedback", json={"session_id": "c2", "wants_call": "yes", "email": "not an email"}).status_code == 400
+        assert client.post("/api/feedback", json={"session_id": "c3", "wants_call": "no", "email": "pat@acme.test"}).status_code == 200
+        from web import ratings
+
+        by = {e["sid"]: e for e in ratings.feedback_summary()["entries"]}
+        assert by["c1"]["email"] == "pat@acme.test" and by["c3"]["email"] == ""
+        client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
+        page = client.get("/admin").get_data(as_text=True)
+        assert "Wants a free call" in page and "pat@acme.test" in page

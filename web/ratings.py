@@ -80,7 +80,7 @@ def add(session_id: Any, stars: Any, comment: Any = "", track: Any = "") -> Dict
     print("RATING " + json.dumps(rec), flush=True)
     url = sheet_url()
     if url:
-        threading.Thread(target=_send_to_sheet, args=(url, rec), daemon=True).start()
+        threading.Thread(target=_send_to_sheet, args=(url, dict(rec, kind="rating")), daemon=True).start()
     return rec
 
 
@@ -111,3 +111,96 @@ def summary(limit: int = 50) -> Dict[str, Any]:
         if r.get("comment")
     ][:limit]
     return {"count": count, "average": avg, "per_star": per_star, "comments": comments}
+
+
+# ---------- Beta feedback (a short optional form after the meeting) ----------
+
+USE_CHOICES = ("yes", "maybe", "no")
+_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _feedback_path() -> Path:
+    return Path(os.getenv("DATA_DIR", "data")) / "boardroom_feedback.jsonl"
+
+
+def _clean(value: Any, limit: int) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def add_feedback(
+    session_id: Any,
+    stars: Any = None,
+    confusing: Any = "",
+    would_use: Any = "",
+    send_to: Any = "",
+    name_business: Any = "",
+    track: Any = "",
+    wants_call: Any = "",
+    email: Any = "",
+) -> Dict[str, Any]:
+    sid = str(session_id or "").strip()
+    if not _SID.match(sid):
+        raise ValueError("Unknown meeting.")
+    n = None
+    if stars not in (None, "", 0, "0"):
+        try:
+            n = int(stars)
+        except (TypeError, ValueError):
+            raise ValueError("Pick 1 to 5 stars.")
+        if not 1 <= n <= 5:
+            raise ValueError("Pick 1 to 5 stars.")
+    use = str(would_use or "").strip().lower()
+    if use and use not in USE_CHOICES:
+        raise ValueError("Pick yes, maybe or no.")
+    call = str(wants_call or "").strip().lower()
+    if call and call not in ("yes", "no"):
+        raise ValueError("Pick yes or no for the call.")
+    mail = str(email or "").strip()[:200] if call == "yes" else ""
+    if mail and not _EMAIL.match(mail):
+        raise ValueError("Please check the email address.")
+    rec = {
+        "sid": sid,
+        "stars": n,
+        "confusing": _clean(confusing, 500),
+        "would_use": use,
+        "send_to": _clean(send_to, 200),
+        "name_business": _clean(name_business, 200),
+        "wants_call": call,
+        "email": mail,
+        "track": str(track or "")[:20],
+        "t": int(time.time()),
+    }
+    if n is None and not any(rec[k] for k in ("confusing", "would_use", "send_to", "name_business", "wants_call")):
+        raise ValueError("Answer at least one question.")
+    path = _feedback_path()
+    with _lock:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec) + "\n")
+    print("FEEDBACK " + json.dumps(rec), flush=True)
+    url = sheet_url()
+    if url:
+        threading.Thread(target=_send_to_sheet, args=(url, dict(rec, kind="feedback")), daemon=True).start()
+    return rec
+
+
+def feedback_summary(limit: int = 50) -> Dict[str, Any]:
+    latest: Dict[str, Dict[str, Any]] = {}
+    try:
+        lines = _feedback_path().read_text(encoding="utf-8").splitlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        try:
+            rec = json.loads(line)
+            latest[str(rec["sid"])] = rec
+        except (ValueError, KeyError, TypeError):
+            continue
+    recs = sorted(latest.values(), key=lambda r: r.get("t", 0), reverse=True)
+    use = {c: sum(1 for r in recs if r.get("would_use") == c) for c in USE_CHOICES}
+    items = [
+        dict(r, when=time.strftime("%b %d, %H:%M UTC", time.gmtime(r.get("t", 0))))
+        for r in recs[:limit]
+    ]
+    calls = sum(1 for r in recs if r.get("wants_call") == "yes")
+    return {"count": len(recs), "would_use": use, "calls": calls, "entries": items}

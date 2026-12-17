@@ -474,6 +474,16 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .stars button:active { transform: scale(1.15); }
 .rate textarea, .follow textarea { width: 100%; min-height: 84px; padding: .8rem; border-radius: 14px; border: 1px solid var(--line); background: rgba(0,0,0,0.25); color: var(--text); font: inherit; font-size: 1.05rem; resize: vertical; }
 .rate-thanks { color: var(--muted); }
+.rate-more { display: grid; gap: .45rem; animation: rise .35s ease both; }
+.rate-more[hidden] { display: none; }
+.fb-q { font-weight: 600; font-size: 1rem; margin-top: .35rem; }
+.fb-in { width: 100%; min-height: 46px; padding: .6rem .8rem; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,0.25); color: var(--text); font: inherit; font-size: 1.02rem; }
+.fb-use { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; }
+.fb-use button { min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.04); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+.fb-use.fb-two { grid-template-columns: repeat(2, 1fr); }
+.fb-in[hidden] { display: none; }
+.fb-use button[aria-checked="true"] { background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00; border-color: transparent; }
+#rate-send { margin-top: .4rem; }
 .board-line { text-align: center; color: var(--muted); font-size: 1rem; margin: .2rem 0 -.6rem; min-height: 1.4rem; }
 .btn-primary, .btn-ghost {
   min-height: 60px; padding: .9rem 1.6rem; border-radius: 16px; font-size: 1.1rem; font-weight: 800; text-decoration: none;
@@ -680,7 +690,24 @@ footer form { display: inline; }
           {% for n in range(1, 6) %}<button type="button" data-stars="{{ n }}" aria-label="{{ n }} star{{ '' if n == 1 else 's' }}">★</button>{% endfor %}
         </div>
         <div class="rate-more" id="rate-more" hidden>
-          <textarea id="rate-text" maxlength="1000" placeholder="What would make it better? (optional)"></textarea>
+          <label class="fb-q" for="fb-confusing">Was anything confusing?</label>
+          <input class="fb-in" id="fb-confusing" maxlength="500" placeholder="Optional">
+          <span class="fb-q" id="fb-use-q">Would you use this before a real business decision?</span>
+          <div class="fb-use" id="fb-use" role="radiogroup" aria-labelledby="fb-use-q">
+            <button type="button" role="radio" aria-checked="false" data-use="yes">Yes</button>
+            <button type="button" role="radio" aria-checked="false" data-use="maybe">Maybe</button>
+            <button type="button" role="radio" aria-checked="false" data-use="no">No</button>
+          </div>
+          <label class="fb-q" for="fb-send-to">Who would you send it to?</label>
+          <input class="fb-in" id="fb-send-to" maxlength="200" placeholder="Optional">
+          <label class="fb-q" for="fb-name">Your name and business</label>
+          <input class="fb-in" id="fb-name" maxlength="200" placeholder="Optional">
+          <span class="fb-q" id="fb-call-q">Would you like a free call to talk through your decisions?</span>
+          <div class="fb-use fb-two" id="fb-call" role="radiogroup" aria-labelledby="fb-call-q">
+            <button type="button" role="radio" aria-checked="false" data-call="yes">Yes</button>
+            <button type="button" role="radio" aria-checked="false" data-call="no">No</button>
+          </div>
+          <input class="fb-in" id="fb-email" type="email" maxlength="200" placeholder="Your email" autocomplete="email" hidden>
           <button class="btn-ghost" id="rate-send" type="button">Send</button>
         </div>
         <p class="rate-thanks" id="rate-thanks" hidden>Thanks, that helps us make it better.</p>
@@ -1357,7 +1384,10 @@ function resetRating() {
   document.querySelectorAll('#stars button').forEach(b => b.classList.remove('on'));
   $('rate-more').hidden = true;
   $('rate-thanks').hidden = true;
-  $('rate-text').value = '';
+  ['fb-confusing', 'fb-send-to', 'fb-name'].forEach(id => { $(id).value = ''; });
+  setUse('');
+  setCall('');
+  $('fb-email').value = '';
   $('stars').hidden = false;
   $('rate-q').hidden = false;
 }
@@ -1367,12 +1397,37 @@ async function sendRating(stars, comment) {
       body: JSON.stringify({ session_id: ratedSid, stars: stars, comment: comment || '', track: TRACK }) });
   } catch {}
 }
+let fbUse = '';
+function setUse(v) {
+  fbUse = v;
+  document.querySelectorAll('#fb-use button').forEach(b => b.setAttribute('aria-checked', b.dataset.use === v ? 'true' : 'false'));
+}
+let fbCall = '';
+function setCall(v) {
+  fbCall = v;
+  document.querySelectorAll('#fb-call button').forEach(b => b.setAttribute('aria-checked', b.dataset.call === v ? 'true' : 'false'));
+  $('fb-email').hidden = v !== 'yes';
+  if (v === 'yes') $('fb-email').focus();
+}
 function rate(n) {
   rated = n;
   document.querySelectorAll('#stars button').forEach(b => b.classList.toggle('on', Number(b.dataset.stars) <= n));
   sendRating(n, '');
-  if (n <= 3) { $('rate-more').hidden = false; $('rate-thanks').hidden = true; }
-  else { $('rate-more').hidden = true; $('rate-thanks').hidden = false; }
+  $('rate-more').hidden = false;
+  $('rate-thanks').hidden = true;
+}
+async function sendFeedback() {
+  const body = {
+    session_id: ratedSid, stars: rated || null, track: TRACK,
+    confusing: $('fb-confusing').value.trim(), would_use: fbUse,
+    send_to: $('fb-send-to').value.trim(), name_business: $('fb-name').value.trim(),
+    wants_call: fbCall, email: fbCall === 'yes' ? $('fb-email').value.trim() : ''
+  };
+  $('rate-more').hidden = true;
+  $('rate-thanks').hidden = false;
+  try {
+    await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  } catch {}
 }
 let lastQuestion = '';
 let lastRecommendation = '';
@@ -1711,11 +1766,9 @@ function setupMic(input) {
   $('again-btn').addEventListener('click', reset);
   $('share-btn').addEventListener('click', shareResult);
   $('stars').addEventListener('click', (e) => { const b = e.target.closest('[data-stars]'); if (b) rate(Number(b.dataset.stars)); });
-  $('rate-send').addEventListener('click', () => {
-    sendRating(rated, $('rate-text').value.trim());
-    $('rate-more').hidden = true;
-    $('rate-thanks').hidden = false;
-  });
+  $('rate-send').addEventListener('click', sendFeedback);
+  $('fb-call').addEventListener('click', (e) => { const b = e.target.closest('[data-call]'); if (b) setCall(fbCall === b.dataset.call ? '' : b.dataset.call); });
+  $('fb-use').addEventListener('click', (e) => { const b = e.target.closest('[data-use]'); if (b) setUse(fbUse === b.dataset.use ? '' : b.dataset.use); });
   $('follow-btn').addEventListener('click', askFollowUp);
   setupMic(input);
   $('paid-close').addEventListener('click', closePaid);

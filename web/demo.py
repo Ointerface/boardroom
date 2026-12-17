@@ -303,6 +303,7 @@ def admin():
         beta_password_set=bool(_password()),
         ratings=rating_store.summary(),
         sheet_connected=rating_store.sheet_connected(),
+        feedback=rating_store.feedback_summary(),
         personas=persona_lib.personas(current.get("personas")),
         boards=persona_lib.BOARDS,
         seat_choices=range(persona_lib.MIN_SEATS, persona_lib.MAX_SEATS + 1),
@@ -854,6 +855,38 @@ def rate_meeting():
         return jsonify({"error": str(e)}), 400
     _rate_hits[ip].append(now)
     return jsonify({"ok": True})
+
+
+@app.route("/api/feedback", methods=["POST"])
+def beta_feedback():
+    """Save the optional beta feedback form for one meeting."""
+    ip = request.remote_addr or "unknown"
+    now = time.time()
+    _feedback_hits[ip] = [t for t in _feedback_hits[ip] if now - t < 3600]
+    if len(_feedback_hits[ip]) >= 20:
+        return jsonify({"error": "Thanks, we have your feedback."}), 429
+    data = request.get_json(force=True, silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be a JSON object."}), 400
+    try:
+        rating_store.add_feedback(
+            data.get("session_id"),
+            data.get("stars"),
+            data.get("confusing", ""),
+            data.get("would_use", ""),
+            data.get("send_to", ""),
+            data.get("name_business", ""),
+            data.get("track", ""),
+            data.get("wants_call", ""),
+            data.get("email", ""),
+        )
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    _feedback_hits[ip].append(now)
+    return jsonify({"ok": True})
+
+
+_feedback_hits: Dict[str, list] = defaultdict(list)
 
 
 @app.route("/api/stream/<session_id>")
