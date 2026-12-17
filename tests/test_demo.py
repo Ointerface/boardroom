@@ -734,3 +734,12 @@ class TestRoutes:
     def test_stop_unknown_session_returns_404(self, client):
         response = client.post("/api/stop/nonexistent-id")
         assert response.status_code == 404
+
+
+def test_free_questions_setting_defaults_to_two_and_clamps():
+    from web import settings as bs
+    assert bs.DEFAULT_SETTINGS["free_questions"] == 2
+    assert bs.sanitize({"free_questions": "5"})["free_questions"] == 5
+    assert bs.sanitize({"free_questions": "0"})["free_questions"] == 0
+    assert bs.sanitize({"free_questions": "500"})["free_questions"] == 99
+    assert bs.sanitize({"free_questions": "abc"})["free_questions"] == 2

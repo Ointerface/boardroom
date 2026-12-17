@@ -269,6 +269,7 @@ def admin():
                     "default_track": f.get("default_track", ""),
                     "default_seats": f.get("default_seats", ""),
                     "free_seats": f.get("free_seats", ""),
+                    "free_questions": f.get("free_questions", ""),
                     "interest_form_url": f.get("interest_form_url", ""),
                     "personas": {
                         pid: {
@@ -755,6 +756,7 @@ def index():
         default_board=current.get("default_board", persona_lib.DEFAULT_BOARD),
         default_seats=_start_seats(current),
         free_seats=_free_seats(current),
+        free_questions=current.get("free_questions", 2),
         interest_url=_interest_url(current),
         min_seats=persona_lib.MIN_SEATS,
         max_seats=persona_lib.MAX_SEATS,

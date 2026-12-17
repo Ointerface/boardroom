@@ -570,15 +570,6 @@ footer form { display: inline; }
     <div class="table-grid" id="table-grid"></div>
     {% if free_seats < max_seats %}
     <button class="locked-row" id="locked-row" type="button">🔒 {% if free_seats + 1 == max_seats %}Seat {{ max_seats }}{% elif free_seats + 2 == max_seats %}Seats {{ free_seats + 1 }} and {{ max_seats }}{% else %}Seats {{ free_seats + 1 }} to {{ max_seats }}{% endif %}: coming in a paid plan</button>
-    <div class="sheet" id="paid-sheet" hidden>
-      <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="paid-title">
-        <div class="sheet-lock" aria-hidden="true">🔒</div>
-        <b id="paid-title">More seats are coming in a paid plan</b>
-        <p>Bigger boards with up to {{ max_seats }} advisors are on the way. Tell us you're interested and we'll reach out.</p>
-        <a class="btn-primary" id="interest-btn" href="{{ interest_url }}" target="_blank" rel="noopener">I'm interested</a>
-        <button class="sheet-close" id="paid-close" type="button">Not now</button>
-      </div>
-    </div>
     {% endif %}
     <div class="deck" id="deck" hidden>
       <div class="deck-head"><b id="deck-title">Pick a persona</b><button class="deck-close" id="deck-close" type="button">Done</button></div>
@@ -603,9 +594,18 @@ footer form { display: inline; }
     <div class="step-title start-step"><span class="step-n">3</span>Start the meeting</div>
 
     <button id="start-btn" class="start-btn" type="button"{% if seats|length < 1 %} disabled{% endif %}>Start the meeting</button>
-    <p class="start-note">{{ max_rounds }} rounds. Each advisor speaks once per round.</p>
+    <p class="start-note">{{ max_rounds }} rounds. Each advisor speaks once per round.<span id="q-left"></span></p>
     <div id="start-error" class="error" role="alert">{% if seats|length < 1 %}The boardroom isn't set up yet. Please check back soon.{% endif %}</div>
   </section>
+  <div class="sheet" id="paid-sheet" hidden>
+      <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="paid-title">
+        <div class="sheet-lock" aria-hidden="true">🔒</div>
+        <b id="paid-title">More seats are coming in a paid plan</b>
+        <p id="paid-text">Bigger boards with up to {{ max_seats }} advisors are on the way. Tell us you're interested and we'll reach out.</p>
+        <a class="btn-primary" id="interest-btn" href="{{ interest_url }}" target="_blank" rel="noopener">I'm interested</a>
+        <button class="sheet-close" id="paid-close" type="button">Not now</button>
+      </div>
+    </div>
 
   <section id="meeting" aria-live="polite">
     <div class="question-banner">
@@ -697,10 +697,28 @@ function seatLabel(i) {
 }
 
 const FREE_SEATS = Math.min(SEAT_RANGE.free || SEAT_RANGE.max, SEAT_RANGE.max);
+const FREE_Q = {{ free_questions|int }};
+const SHEET = {
+  seats: ['More seats are coming in a paid plan', "Bigger boards with up to {{ max_seats }} advisors are on the way. Tell us you're interested and we'll reach out."],
+  questions: ['More questions are coming in a paid plan', "You've used your free questions in this beta. More questions are a paid option coming soon. Tell us you're interested and we'll reach out."]
+};
+// Questions are counted on this phone or browser only; there is no login in the beta.
+function questionsUsed() { try { return parseInt(localStorage.getItem('boardroom_questions_used') || '0', 10) || 0; } catch { return 0; } }
+function countQuestion() { try { localStorage.setItem('boardroom_questions_used', String(questionsUsed() + 1)); } catch {} showQuestionsLeft(); }
+function questionsLeft() { return FREE_Q > 0 ? Math.max(0, FREE_Q - questionsUsed()) : Infinity; }
+function showQuestionsLeft() {
+  const el = $('q-left');
+  if (!el) return;
+  const n = questionsLeft();
+  el.textContent = n === Infinity ? '' : (n === 0 ? " You've used your free questions." : ' ' + n + ' free question' + (n === 1 ? '' : 's') + ' left.');
+}
 
-function openPaid() {
+function openPaid(kind) {
   const sheet = $('paid-sheet');
   if (!sheet) return;
+  const t = SHEET[kind === 'questions' ? 'questions' : 'seats'];
+  $('paid-title').textContent = t[0];
+  $('paid-text').textContent = t[1];
   sheet.hidden = false;
   $('interest-btn').focus();
 }
@@ -1096,6 +1114,7 @@ async function start() {
     $('topic-input').focus();
     return;
   }
+  if (questionsLeft() <= 0) { openPaid('questions'); return; }
   stopListening();
   const btn = $('start-btn');
   btn.disabled = true;
@@ -1110,6 +1129,7 @@ async function start() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.session_id) throw new Error(data.error || 'Something went wrong. Please try again.');
     sessionId = data.session_id;
+    countQuestion();
     meetingBoard = BOARD.map(b => Object.assign({}, b));
     closeDeck();
     renderLive();
@@ -1515,6 +1535,10 @@ function setupMic(input) {
   $('again-btn').addEventListener('click', reset);
   $('copy-btn').addEventListener('click', copyAll);
   setupMic(input);
+  $('paid-close').addEventListener('click', closePaid);
+  $('paid-sheet').addEventListener('click', (e) => { if (e.target === $('paid-sheet')) closePaid(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePaid(); });
+  showQuestionsLeft();
   // The switch at the top: changes the starter questions and the recommended board.
   function setTrack(id) {
     if (!TRACKS.find(t => t.id === id)) return;
@@ -1532,14 +1556,9 @@ function setupMic(input) {
     setSeatCount(SEATS.length);
     $('seat-minus').addEventListener('click', () => setSeatCount(SEATS.length - 1));
     $('seat-plus').addEventListener('click', () => {
-      if (SEATS.length >= FREE_SEATS) openPaid(); else setSeatCount(SEATS.length + 1);
+      if (SEATS.length >= FREE_SEATS) openPaid('seats'); else setSeatCount(SEATS.length + 1);
     });
-    if ($('locked-row')) {
-      $('locked-row').addEventListener('click', openPaid);
-      $('paid-close').addEventListener('click', closePaid);
-      $('paid-sheet').addEventListener('click', (e) => { if (e.target === $('paid-sheet')) closePaid(); });
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePaid(); });
-    }
+    if ($('locked-row')) $('locked-row').addEventListener('click', () => openPaid('seats'));
     $('boards').addEventListener('click', (e) => {
       const chip = e.target.closest('.chip[data-board]');
       if (chip && chip.dataset.board === 'custom') {

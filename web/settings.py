@@ -141,6 +141,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "default_seats": persona_lib.DEFAULT_SEATS,
     # Seats anyone can use for free; seats past this show a lock and an interest note.
     "free_seats": persona_lib.DEFAULT_SEATS,
+    # Questions each phone or browser can ask in the beta (0 means no limit).
+    "free_questions": 2,
     # Where "I'm interested" goes (a form Raj owns). Empty means the free call page.
     "interest_form_url": "",
     # Admin edits to personas: id -> {"name", "tagline", "brief"}.
@@ -198,6 +200,11 @@ def sanitize(raw: Dict[str, Any], base: Dict[str, Any] | None = None) -> Dict[st
         out["default_seats"] = persona_lib.clamp_seats(raw["default_seats"], out.get("default_seats", persona_lib.DEFAULT_SEATS))
     if "free_seats" in raw:
         out["free_seats"] = persona_lib.clamp_seats(raw["free_seats"], out.get("free_seats", persona_lib.DEFAULT_SEATS))
+    if "free_questions" in raw:
+        try:
+            out["free_questions"] = max(0, min(99, int(str(raw["free_questions"]).strip())))
+        except (TypeError, ValueError):
+            pass
     if "interest_form_url" in raw:
         url = _clean_text(raw["interest_form_url"], "", 500)
         if url == "" or (url.startswith("https://") and " " not in url and '"' not in url and "<" not in url):

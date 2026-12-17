@@ -109,7 +109,9 @@
       <select id="default_seats" name="default_seats">
         {% for n in seat_choices %}<option value="{{ n }}" {% if n == s.default_seats %}selected{% endif %}>{{ n }} seats</option>{% endfor %}
       </select>
-      <label for="interest_form_url">Interest form link for locked seats (https; leave empty to use the free 15 min call page)</label>
+      <label for="free_questions">Free questions per phone or browser (after these, people see the interest note; 0 means no limit)</label>
+      <input id="free_questions" name="free_questions" type="number" min="0" max="99" step="1" inputmode="numeric" value="{{ s.free_questions if s.free_questions is defined else 2 }}">
+      <label for="interest_form_url">Interest form link for locked seats and extra questions (https; leave empty to use the free 15 min call page)</label>
       <input id="interest_form_url" name="interest_form_url" type="url" value="{{ s.interest_form_url }}" placeholder="https://forms.gle/...">
       <label for="default_track">Switch at the top when the page opens (users can change it). Each side picks its own board, with the Devil's Advocate in the last seat.</label>
       <select id="default_track" name="default_track">
