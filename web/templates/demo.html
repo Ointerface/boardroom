@@ -58,6 +58,13 @@ button { font: inherit; cursor: pointer; }
   color: #fdba74; font-weight: 700; font-size: .95rem; text-decoration: none; white-space: nowrap;
 }
 .pill:hover { background: rgba(249,115,22,0.24); }
+.top-right { display: flex; align-items: center; gap: .5rem; }
+.sound-btn {
+  width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,0.04);
+  font-size: 1.05rem; line-height: 1; cursor: pointer; opacity: .8;
+}
+.sound-btn:hover { opacity: 1; }
+.sound-btn[aria-pressed="false"] { opacity: .5; }
 
 main { max-width: 860px; margin: 0 auto; padding: clamp(1.5rem, 5vw, 3rem) clamp(1rem, 4vw, 1.5rem) calc(4rem + env(safe-area-inset-bottom, 0px)); }
 
@@ -164,7 +171,7 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .dictate.paused .bars i { background: var(--dim); }
 @media (max-width: 420px) { .d-btn { width: 50px; height: 50px; } .bars { gap: 2px; } .bars i { width: 3px; } }
 
-.hero p.tagline { margin-top: .8rem; color: var(--text); font-size: clamp(1.2rem, 4vw, 1.45rem); font-weight: 600; line-height: 1.35; max-width: 34rem; }
+.hero p.tagline { margin-top: .8rem; color: var(--text); font-size: clamp(1.5rem, 5.4vw, 2rem); font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; max-width: 34rem; }
 .qstrip-title { margin: .8rem 0 .5rem; font-size: 1.05rem; color: var(--muted); font-weight: 600; }
 .qstrip { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin: 0 -.25rem 1.2rem; padding: .15rem .25rem .3rem;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.2rem, #000 calc(100% - 1.2rem), transparent); mask-image: linear-gradient(90deg, transparent, #000 1.2rem, #000 calc(100% - 1.2rem), transparent); }
@@ -362,6 +369,12 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
   animation: rise .35s ease both;
 }
 .msg::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 4px; border-radius: 0 4px 4px 0; background: var(--c); }
+.reco.final { animation: recoIn .8s ease-out both; }
+@keyframes recoIn {
+  0% { opacity: 0; transform: translateY(18px); box-shadow: 0 0 0 0 rgba(249,115,22,0); }
+  55% { opacity: 1; box-shadow: 0 0 46px 6px rgba(249,115,22,0.45); }
+  100% { opacity: 1; transform: none; }
+}
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .msg .body { flex: 1; min-width: 0; }
 .msg .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; margin-bottom: .35rem; }
@@ -522,14 +535,17 @@ footer form { display: inline; }
 
 <header class="topbar">
   <a class="wordmark" href="https://www.ointerface.com" target="_blank" rel="noopener">O'<span>Interface</span></a>
-  <a class="pill" href="{{ power_hour_url }}" target="_blank" rel="noopener">⚡ <span class="long">Book an AI&nbsp;</span>Power Hour</a>
+  <div class="top-right">
+    <button id="sound-btn" class="sound-btn" type="button" aria-pressed="true" aria-label="Sound on" title="Sound on">🔊</button>
+    <a class="pill" href="{{ power_hour_url }}" target="_blank" rel="noopener">⚡ <span class="long">Book an AI&nbsp;</span>Power Hour</a>
+  </div>
 </header>
 
 <main>
   <section class="hero" id="hero">
     <h1>AI Boardroom</h1>
-    <p class="tagline">You'd ask family and friends before a big life decision. Ask your AI board before a big business one.</p>
-    <p>Ask any business, startup or career question and pick your board of AI advisors. They debate it in {{ max_rounds }} rounds, vote, and give you one clear recommendation.</p>
+    <p class="tagline">Ask your AI board before a big business decision.</p>
+    <p>Pick your advisors, they debate and vote, you get one clear answer.</p>
   </section>
 
   <section id="setup" class="card">
@@ -1099,6 +1115,46 @@ function recoLoading(agent) {
   follow($('reco-slot'));
 }
 
+// Small original sounds made with the Web Audio API. Nothing plays on page load.
+const SOUND_KEY = 'boardroom_sound';
+let audioCtx = null;
+function soundOn() { try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) { return true; } }
+function paintSound() {
+  const b = $('sound-btn'); if (!b) return;
+  const on = soundOn();
+  b.textContent = on ? '🔊' : '🔇';
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.setAttribute('aria-label', on ? 'Sound on' : 'Sound off');
+  b.title = on ? 'Sound on' : 'Sound off';
+}
+function tone(ctx, freq, start, dur, peak, type, endFreq) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(freq, start);
+  if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, start + dur);
+  g.gain.setValueAtTime(0.0001, start);
+  g.gain.exponentialRampToValueAtTime(peak, start + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(start); o.stop(start + dur + 0.02);
+}
+function playSound(kind) {
+  if (!soundOn()) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t = audioCtx.currentTime + 0.01;
+    if (kind === 'click') {
+      tone(audioCtx, 1400, t, 0.06, 0.06, 'triangle', 700);
+    } else {
+      tone(audioCtx, 784, t, 0.32, 0.05, 'sine');
+      tone(audioCtx, 1175, t + 0.09, 0.36, 0.045, 'sine');
+    }
+  } catch (e) { /* sound is optional */ }
+}
+
 function showReco(data, agent) {
   removeThinking();
   const seat = seatFor(agent);
@@ -1106,7 +1162,7 @@ function showReco(data, agent) {
   const steps = (data.next_steps || []).map((a, i) => '<li><span class="num">' + (i + 1) + '</span><span>' + esc(a) + '</span></li>').join('');
   lastRecommendation = data.recommendation || '';
   $('reco-slot').innerHTML =
-    '<section class="reco"><div class="eyebrow">★ Final recommendation</div>' +
+    '<section class="reco final"><div class="eyebrow">★ Final recommendation</div>' +
     '<h3>' + esc(data.recommendation || '') + '</h3>' +
     (steps ? '<h4>Your next steps</h4><ol>' + steps + '</ol>' : '') +
     (agreed ? '<h4>Where the board agrees</h4><ul>' + agreed + '</ul>' : '') +
@@ -1116,6 +1172,7 @@ function showReco(data, agent) {
     ((data.next_steps || []).length ? '\n\nNext steps:\n' + data.next_steps.map((a, i) => (i + 1) + '. ' + a).join('\n') : '') +
     ((data.agreed || []).length ? '\n\nWhere the board agrees:\n' + data.agreed.map(a => '* ' + a).join('\n') : '') +
     (data.watch_out ? '\n\nWatch out: ' + data.watch_out : '');
+  playSound('chime');
   showScore(data);
   buildFolds();
   const votes = (data.votes || []).map(v => '* ' + v.name + ': ' + v.vote + (v.why ? ' (' + v.why + ')' : '')).join('\n');
@@ -1177,6 +1234,7 @@ async function start(topicOverride, shownAs) {
     return;
   }
   if (questionsLeft() <= 0) { openPaid('questions'); return; }
+  if (!fromFollow) playSound('click');
   stopListening();
   const followBtn = $('follow-btn');
   if (fromFollow) { followBtn.disabled = true; followBtn.textContent = 'Starting'; }
@@ -1644,6 +1702,11 @@ function setupMic(input) {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); start(); }
   });
   $('start-btn').addEventListener('click', start);
+  paintSound();
+  $('sound-btn').addEventListener('click', () => {
+    try { localStorage.setItem(SOUND_KEY, soundOn() ? 'off' : 'on'); } catch (e) {}
+    paintSound();
+  });
   $('stop-btn').addEventListener('click', stopMeeting);
   $('again-btn').addEventListener('click', reset);
   $('share-btn').addEventListener('click', shareResult);
