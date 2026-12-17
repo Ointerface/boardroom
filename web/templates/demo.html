@@ -165,7 +165,7 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 @media (max-width: 420px) { .d-btn { width: 50px; height: 50px; } .bars { gap: 2px; } .bars i { width: 3px; } }
 
 .hero p.tagline { margin-top: .8rem; color: var(--text); font-size: clamp(1.2rem, 4vw, 1.45rem); font-weight: 600; line-height: 1.35; max-width: 34rem; }
-.qstrip-title { margin: 1.1rem 0 .6rem; font-size: 1.05rem; color: var(--muted); font-weight: 600; }
+.qstrip-title { margin: .8rem 0 .5rem; font-size: 1.05rem; color: var(--muted); font-weight: 600; }
 .qstrip { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin: 0 -.25rem 1.2rem; padding: .15rem .25rem .3rem;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.2rem, #000 calc(100% - 1.2rem), transparent); mask-image: linear-gradient(90deg, transparent, #000 1.2rem, #000 calc(100% - 1.2rem), transparent); }
 .qstrip::-webkit-scrollbar { display: none; }
@@ -285,13 +285,15 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .seat-locked .swap { color: var(--accent); font-weight: 700; }
 #topic-input.flash { animation: flash 1.4s ease; }
 @keyframes flash { 0%, 60% { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(249,115,22,0.35); } 100% { box-shadow: none; } }
+.track-row { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .7rem; margin: 1rem 0 0; }
+.track-label { font-weight: 600; color: var(--muted); font-size: .98rem; }
 .track {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 1.3rem;
-  border-radius: 16px; background: rgba(0,0,0,0.3); border: 1px solid var(--line);
+  display: inline-grid; grid-template-columns: auto auto; gap: 3px; padding: 3px;
+  border-radius: 12px; background: rgba(0,0,0,0.3); border: 1px solid var(--line);
 }
 .track-btn {
-  min-height: 52px; border-radius: 12px; border: none; background: transparent; color: var(--muted);
-  font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer; transition: background .15s ease, color .15s ease;
+  min-height: 38px; padding: 0 .8rem; border-radius: 9px; border: none; background: transparent; color: var(--muted);
+  font: inherit; font-size: .92rem; font-weight: 700; cursor: pointer; transition: background .15s ease, color .15s ease;
 }
 .track-btn[aria-checked="true"] { background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00; }
 .track-btn:focus-visible { outline: 3px solid rgba(249,115,22,0.6); outline-offset: 2px; }
@@ -501,7 +503,7 @@ footer form { display: inline; }
   #setup:has(#topic-input:not(:placeholder-shown)):not(:has(#dictate:not([hidden]))) .start-btn {
     position: sticky; bottom: calc(.7rem + env(safe-area-inset-bottom, 0px)); z-index: 20;
   }
-  .track-btn { font-size: .98rem; }
+  .track-btn { font-size: .88rem; padding: 0 .65rem; }
   .table-grid { grid-template-columns: 1fr; gap: .65rem; }
   .seat-card { flex-direction: row; }
   .seat-main { flex-direction: row; align-items: center; text-align: left; gap: .8rem; padding: .8rem .9rem; }
@@ -531,24 +533,9 @@ footer form { display: inline; }
   </section>
 
   <section id="setup" class="card">
-    <div class="track" id="track" role="radiogroup" aria-label="What are you working on?">
-      {% for t in tracks %}
-      <button class="track-btn" type="button" role="radio" data-track="{{ t.id }}" aria-checked="{{ 'true' if t.id == default_track else 'false' }}">{{ t.icon }} {{ t.name }}</button>
-      {% endfor %}
-    </div>
-    {% if starters or startup_starters %}
-    <div class="qstrip-title">Ask anything that's on your mind. Tap a question to use it:</div>
-    {% for tid, list in [('sales', starters), ('startup', startup_starters)] %}
-    <div class="qstrip" data-starters="{{ tid }}"{% if tid != default_track %} hidden{% endif %} role="group" aria-label="Example questions">
-      <div class="qtrack">
-        {% for s in list %}<button class="chip qchip" type="button" data-topic="{{ s.question }}"><span>{{ s.label }}</span><span class="qgo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span></button>{% endfor %}
-      </div>
-    </div>
-    {% endfor %}
-    {% endif %}
     <label class="ask-label step-title" for="topic-input"><span class="step-n">1</span>What should the boardroom decide?</label>
     <div class="ask-row">
-      <textarea id="topic-input" maxlength="2000" placeholder="Type your question, tap the red mic to say it, or pick one above."></textarea>
+      <textarea id="topic-input" maxlength="2000" placeholder="Type your question, tap the red mic to say it, or pick one below."></textarea>
       <div class="mic-wrap">
         <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
@@ -573,6 +560,24 @@ footer form { display: inline; }
       </div>
     </div>
     <div class="mic-status" id="mic-status" aria-live="polite"></div>
+    <div class="track-row">
+    <span class="track-label" id="track-label">Pick your board:</span>
+    <div class="track" id="track" role="radiogroup" aria-labelledby="track-label">
+      {% for t in tracks %}
+      <button class="track-btn" type="button" role="radio" data-track="{{ t.id }}" aria-checked="{{ 'true' if t.id == default_track else 'false' }}">{{ t.icon }} {{ t.name }}</button>
+      {% endfor %}
+    </div>
+    </div>
+    {% if starters or startup_starters %}
+    <div class="qstrip-title">Need an idea?</div>
+    {% for tid, list in [('sales', starters), ('startup', startup_starters)] %}
+    <div class="qstrip" data-starters="{{ tid }}"{% if tid != default_track %} hidden{% endif %} role="group" aria-label="Example questions">
+      <div class="qtrack">
+        {% for s in list %}<button class="chip qchip" type="button" data-topic="{{ s.question }}"><span>{{ s.label }}</span><span class="qgo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span></button>{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    {% endif %}
 
     {% if seats|length >= 1 %}
     <div class="step-title"><span class="step-n">2</span>Pick your board, or build your own</div>
@@ -1167,7 +1172,7 @@ async function start(topicOverride, shownAs) {
   errEl.textContent = '';
   if (!topic) {
     if (fromFollow) return;
-    errEl.textContent = 'Please type or say a question first, or pick one above.';
+    errEl.textContent = 'Please type or say a question first, or pick one below.';
     $('topic-input').focus();
     return;
   }
