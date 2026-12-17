@@ -46,6 +46,11 @@ DEFAULT_PERSONAS: Dict[str, Dict[str, str]] = {
         "name": "The Altruist", "tagline": "Give first, earn trust",
         "brief": "You put generosity first: give real value away, help people before you sell, and build goodwill that comes back as referrals.",
     },
+    "wellness_guru": {
+        "group": "lens", "icon": "🧘", "color": "#2dd4bf",
+        "name": "The Wellness Guru", "tagline": "Your health, peace and purpose",
+        "brief": "You are a calm, spiritual wellness guide. You weigh every idea by what it will do to the owner personally: health, sleep, stress, family time and sense of purpose. You ask whether the gain is worth the toll and suggest the version that keeps them well.",
+    },
     "profit_first": {
         "group": "lens", "icon": "💵", "color": "#facc15",
         "name": "Profit First", "tagline": "Only the money counts",
@@ -107,7 +112,7 @@ BOARDS: List[Dict[str, Any]] = [
     {"id": "buyers", "name": "Buyer Showdown", "icon": "🛒",
      "personas": ["cautious_buyer", "early_adopter", "customer_champion", "skeptical_cfo", "devils_advocate"]},
     {"id": "mission", "name": "Mission vs Money", "icon": "⚖️",
-     "personas": ["social_mission", "profit_first", "altruist", "growth_strategist", "skeptical_cfo"]},
+     "personas": ["social_mission", "profit_first", "wellness_guru", "altruist", "skeptical_cfo"]},
 ]
 BOARD_IDS = [b["id"] for b in BOARDS]
 DEFAULT_BOARD = "classic"

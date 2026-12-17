@@ -195,7 +195,17 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .p-icon { font-size: 2.3rem; line-height: 1.2; margin: .2rem 0; }
 .p-name { font-size: 1.15rem; font-weight: 800; line-height: 1.25; color: #fff; }
 .p-tag { font-size: .95rem; color: var(--muted); line-height: 1.35; }
-.swap { margin-top: .45rem; font-size: .85rem; font-weight: 700; color: var(--c); }
+.swap {
+  margin-top: .5rem; display: inline-flex; align-items: center; gap: .35rem;
+  padding: .3rem .75rem; border-radius: 999px; font-size: .88rem; font-weight: 700;
+  color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+}
+.swap svg { width: 14px; height: 14px; }
+.seat-main { cursor: pointer; transition: background .15s ease; }
+.seat-main:hover { background: rgba(255,255,255,0.04); }
+.seat-main:active { background: rgba(255,255,255,0.08); }
+.seat-main:hover .swap, .seat-main:active .swap { background: color-mix(in srgb, var(--c) 26%, transparent); }
 .flames {
   display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 50px;
   background: rgba(0,0,0,0.25); border: none; border-top: 1px solid var(--line); color: var(--text);
@@ -428,7 +438,7 @@ footer form { display: inline; }
   .seat-main { flex-direction: row; align-items: center; text-align: left; gap: .8rem; padding: .8rem .9rem; }
   .seat-main .p-icon { font-size: 2rem; margin: 0; }
   .seat-text { align-items: flex-start; min-width: 0; }
-  .seat-main .swap { display: none; }
+  .seat-main .swap { margin-top: .4rem; }
   .flames { flex-direction: column; gap: .1rem; min-width: 92px; border-top: none; border-left: 1px solid var(--line); font-size: .9rem; }
   .persona-card { flex-basis: 40%; }
 }
@@ -700,7 +710,7 @@ function renderTable(flip, pop) {
       '<span class="seat-text"><b class="p-name">' + esc(p.name || '') + '</b>' +
       '<span class="ai-name">played by ' + esc(seat.name) + '</span>' +
       '<span class="p-tag">' + esc(p.tagline || '') + '</span>' +
-      '<span class="swap">Tap to change</span></span></button>' +
+      '<span class="swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Change</span></span></button>' +
       '<button class="flames' + (pop === i ? ' pop' : '') + '" type="button" data-flames="' + i + '" aria-label="Strength ' + esc(STRENGTHS[pick.strength]) + '. Tap to change.">' +
       '<span class="fl" aria-hidden="true">' + flames(pick.strength) + '</span>' + esc(STRENGTHS[pick.strength]) + '</button></div>';
   }).join('');
@@ -708,7 +718,7 @@ function renderTable(flip, pop) {
   document.querySelectorAll('#boards .chip').forEach(c => c.classList.toggle('active', !!active && c.dataset.board === active.id));
   if (!active) document.querySelector('#boards .custom').classList.add('active');
   const sub = $('board-sub');
-  if (sub) sub.textContent = (active && active.subtitle ? active.subtitle + '. ' : '') + 'Tap a card to swap in any persona, or the flames to set how strongly it argues.';
+  if (sub) sub.textContent = (active && active.subtitle ? active.subtitle + '. ' : '') + 'Tap Change on any card to pick a different advisor. Tap the flames to set how hard it argues.';
 }
 
 let customWalk = false;
