@@ -768,3 +768,71 @@ class TestRatings:
     def test_page_has_stars_share_and_follow_up(self, client):
         page = client.get("/").get_data(as_text=True)
         assert 'id="stars"' in page and 'id="share-btn"' in page and 'id="follow-btn"' in page and 'id="board-line"' in page
+
+
+class TestRatingsSheet:
+    def _capture(self, monkeypatch):
+        from web import ratings
+
+        sent = []
+
+        class Resp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self, n=-1):
+                return b"ok"
+
+        def fake_urlopen(req, timeout=None):
+            sent.append((req.full_url, req.get_method(), req.data))
+            return Resp()
+
+        class NowThread:
+            def __init__(self, target, args=(), daemon=None):
+                self.target, self.args = target, args
+
+            def start(self):
+                self.target(*self.args)
+
+        monkeypatch.setattr(ratings.urllib.request, "urlopen", fake_urlopen)
+        monkeypatch.setattr(ratings.threading, "Thread", NowThread)
+        return ratings, sent
+
+    def test_rating_goes_to_the_sheet_when_its_link_is_set(self, client, monkeypatch):
+        ratings, sent = self._capture(monkeypatch)
+        monkeypatch.setenv("RATINGS_SHEET_URL", "https://script.google.com/macros/s/abc/exec")
+        assert client.post("/api/rate", json={"session_id": "s1", "stars": 4, "comment": "Nice"}).status_code == 200
+        assert len(sent) == 1
+        url, method, body = sent[0]
+        assert url == "https://script.google.com/macros/s/abc/exec" and method == "POST"
+        import json as _json
+
+        rec = _json.loads(body)
+        assert rec["sid"] == "s1" and rec["stars"] == 4 and rec["comment"] == "Nice"
+        client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
+        page = client.get("/admin").get_data(as_text=True)
+        assert "connected" in page and "script.google.com" not in page
+
+    def test_other_links_are_ignored_and_admin_says_not_set(self, client, monkeypatch):
+        ratings, sent = self._capture(monkeypatch)
+        monkeypatch.setenv("RATINGS_SHEET_URL", "https://evil.example.com/collect")
+        assert client.post("/api/rate", json={"session_id": "s2", "stars": 5}).status_code == 200
+        assert sent == []
+        assert not ratings.sheet_connected()
+        client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
+        page = client.get("/admin").get_data(as_text=True)
+        assert "not set" in page and "evil.example.com" not in page
+
+    def test_sheet_failure_never_breaks_a_rating(self, client, monkeypatch):
+        ratings, _ = self._capture(monkeypatch)
+
+        def boom(req, timeout=None):
+            raise OSError("down")
+
+        monkeypatch.setattr(ratings.urllib.request, "urlopen", boom)
+        monkeypatch.setenv("RATINGS_SHEET_URL", "https://script.google.com/macros/s/abc/exec")
+        assert client.post("/api/rate", json={"session_id": "s3", "stars": 3}).status_code == 200
+        assert ratings.summary()["count"] >= 1

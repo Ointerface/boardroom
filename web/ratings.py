@@ -3,6 +3,10 @@
 Each rating is one JSON line in DATA_DIR/boardroom_ratings.jsonl and is also
 printed to the server log, because the free plan's disk is wiped on restart.
 A later rating for the same meeting replaces the earlier one.
+
+If the RATINGS_SHEET_URL env var holds a Google Apps Script web app link
+(https://script.google.com/...), each rating is also sent there so it lands in
+a Google Sheet. The link is set only in Render, never in code.
 """
 
 from __future__ import annotations
@@ -12,12 +16,39 @@ import os
 import re
 import threading
 import time
+import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List
 
 MAX_COMMENT = 1000
 _lock = threading.Lock()
 _SID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+SHEET_PREFIX = "https://script.google.com/"
+
+
+def sheet_url() -> str:
+    url = os.getenv("RATINGS_SHEET_URL", "").strip()
+    return url if url.startswith(SHEET_PREFIX) else ""
+
+
+def sheet_connected() -> bool:
+    return bool(sheet_url())
+
+
+def _send_to_sheet(url: str, rec: Dict[str, Any]) -> None:
+    try:
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(rec).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            resp.read(200)
+    except Exception as exc:  # never let the Sheet break a rating
+        print("RATING sheet send failed: " + type(exc).__name__, flush=True)
 
 
 def _path() -> Path:
@@ -47,6 +78,9 @@ def add(session_id: Any, stars: Any, comment: Any = "", track: Any = "") -> Dict
         with path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec) + "\n")
     print("RATING " + json.dumps(rec), flush=True)
+    url = sheet_url()
+    if url:
+        threading.Thread(target=_send_to_sheet, args=(url, rec), daemon=True).start()
     return rec
 
 

@@ -302,6 +302,7 @@ def admin():
         ],
         beta_password_set=bool(_password()),
         ratings=rating_store.summary(),
+        sheet_connected=rating_store.sheet_connected(),
         personas=persona_lib.personas(current.get("personas")),
         boards=persona_lib.BOARDS,
         seat_choices=range(persona_lib.MIN_SEATS, persona_lib.MAX_SEATS + 1),

@@ -84,7 +84,8 @@
     {% else %}
     <p>No ratings yet. People rate each meeting with 1 to 5 stars at the end.</p>
     {% endif %}
-    <p class="hint">Ratings are wiped when the free server restarts. Each one is also written to the Render logs as a line starting with RATING.</p>
+    <p>Google Sheet: {% if sheet_connected %}<b>connected</b>, every rating is also saved there{% else %}<b>not set</b>{% endif %}</p>
+    <p class="hint">Ratings here are wiped when the free server restarts. {% if not sheet_connected %}To keep them, add the Sheet's web app link in Render as RATINGS_SHEET_URL. {% endif %}Each one is also written to the Render logs as a line starting with RATING.</p>
   </div>
 
   <form method="post" action="/admin">
