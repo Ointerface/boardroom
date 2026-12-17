@@ -213,6 +213,124 @@ class TestMeeting:
         assert "Gemini (Voice of the Customer) said:" in messages[-1]["content"]
 
 
+class TestDevilsAdvocate:
+    def _start(self, client, monkeypatch, **extra):
+        from web import demo
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        monkeypatch.setenv("GEMINI_API_KEY", "z")
+        monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
+        return client.post("/api/start", json={"topic": "t", **extra})
+
+    def _seats(self, response):
+        from web import demo
+
+        assert response.status_code == 200
+        return demo._sessions[response.get_json()["session_id"]]["seats"]
+
+    def test_default_is_no_devils_advocate(self, client, monkeypatch):
+        seats = self._seats(self._start(client, monkeypatch))
+        assert [x["contrarian"] for x in seats] == ["", "", ""]
+
+    def test_none_means_no_devils_advocate(self, client, monkeypatch):
+        seats = self._seats(self._start(client, monkeypatch, contrarian="none", contrarian_level="tough"))
+        assert [x["contrarian"] for x in seats] == ["", "", ""]
+
+    def test_pick_an_advisor_and_level(self, client, monkeypatch):
+        seats = self._seats(self._start(client, monkeypatch, contrarian="Gemini", contrarian_level="Tough"))
+        assert [x["contrarian"] for x in seats] == ["", "tough", ""]
+
+    def test_bad_level_falls_back_to_firm(self, client, monkeypatch):
+        seats = self._seats(self._start(client, monkeypatch, contrarian="chatgpt", contrarian_level="savage"))
+        assert [x["contrarian"] for x in seats] == ["", "", "firm"]
+
+    def test_advisor_not_at_table_is_rejected(self, client, monkeypatch):
+        response = self._start(client, monkeypatch, contrarian="grok", contrarian_level="firm")
+        assert response.status_code == 400
+
+    def test_only_first_matching_seat_is_marked(self):
+        from web import demo
+
+        seats = [
+            {"agent": "claude", "role": "A", "brief": ""},
+            {"agent": "claude", "role": "B", "brief": ""},
+        ]
+        out = demo._seats_with_contrarian(seats, "claude", "gentle")
+        assert [x["contrarian"] for x in out] == ["gentle", ""]
+        assert "contrarian" not in seats[0]
+
+    def test_page_shows_the_picker(self, client, monkeypatch):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        page = client.get("/").get_data(as_text=True)
+        assert "Devil's advocate" in page or "Devil&#39;s advocate" in page
+        assert 'data-level="tough"' in page and 'data-agent="none"' in page
+
+    @pytest.mark.parametrize("level,phrase", [
+        ("gentle", "Raise thoughtful doubts"),
+        ("firm", "Push back on the other advisors in every reply"),
+        ("tough", "Take the opposite position"),
+    ])
+    def test_prompt_carries_the_level(self, level, phrase):
+        from agents.claude import ClaudeAgent
+
+        ag = ClaudeAgent.__new__(ClaudeAgent)
+        ag.role, ag.role_brief, ag.contrarian = "Growth Strategist", "b", level
+        line = ag._role_line()
+        assert "devil's advocate" in line and phrase in line
+        ag.contrarian = ""
+        assert "devil's advocate" not in ag._role_line()
+
+    def test_devils_advocate_runs_and_is_tagged(self, monkeypatch, tmp_path):
+        import asyncio
+        from queue import Queue
+
+        from web import demo
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        monkeypatch.setattr(demo.config, "DATA_DIR", str(tmp_path))
+        prompts = {}
+
+        async def fake_call(self, messages):
+            if self._system_override:
+                return '{"recommendation": "r", "agreed": [], "watch_out": "", "next_steps": []}', 5
+            prompts[self.agent_name] = self._build_system_prompt()
+            return f"{self.agent_name} view", 5
+
+        from agents.base import BaseAgent
+        from agents.chatgpt import ChatGPTAgent
+        from agents.claude import ClaudeAgent
+
+        for cls in (ClaudeAgent, ChatGPTAgent):
+            monkeypatch.setattr(cls, "_call_api", fake_call)
+        monkeypatch.setattr(BaseAgent, "_check_similarity", lambda self, c: False)
+
+        eq = Queue()
+        session = {
+            "seats": [
+                {"agent": "claude", "role": "Growth Strategist", "brief": "b", "contrarian": ""},
+                {"agent": "chatgpt", "role": "Skeptical CFO", "brief": "b", "contrarian": "tough"},
+            ],
+            "topic": "How do I get leads?",
+            "rounds": 1,
+            "event_queue": eq,
+            "delay": 0,
+            "stop_requested": False,
+        }
+        asyncio.run(demo._async_conversation("t2", session))
+        events = []
+        while not eq.empty():
+            events.append(eq.get())
+        msgs = {e["sender"]: e for e in events if e["type"] == "message"}
+        assert msgs["ChatGPT"]["metadata"].get("contrarian") == "tough"
+        assert "contrarian" not in msgs["Claude"]["metadata"]
+        assert "Take the opposite position" in prompts["ChatGPT"]
+        assert "devil's advocate at this table" not in prompts["Claude"]
+        assert "ChatGPT as Skeptical CFO (the devil's advocate)" in prompts["Claude"]
+
+
 class TestAdmin:
     def _admin(self, anon_client):
         r = anon_client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})

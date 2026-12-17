@@ -531,6 +531,7 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
                 api_key=key,
             )
             ag.role, ag.role_brief = seat["role"], seat["brief"]
+            ag.contrarian = seat.get("contrarian", "")
             agents.append(ag)
     except Exception as exc:
         event_queue.put({"type": "error", "message": str(exc)})
@@ -541,7 +542,7 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
     for i, ag in enumerate(agents):
         if names.count(ag.agent_name) > 1:
             ag.agent_name = f"{ag.agent_name}-{i + 1}"
-    panel = [{"name": a.agent_name, "role": a.role} for a in agents]
+    panel = [{"name": a.agent_name, "role": a.role, "contrarian": bool(a.contrarian)} for a in agents]
     for ag in agents:
         ag.panel = panel
         ag.total_rounds = rounds
@@ -580,9 +581,12 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
         meta_dict = asdict(meta)
         meta_dict["round"] = round_no
         meta_dict["role"] = current.role
+        if current.contrarian:
+            meta_dict["contrarian"] = current.contrarian
         await queue.add_message(current.agent_name, content, meta_dict)
         current.turn_count += 1
-        transcript.append(f"{current.agent_name} ({current.role}), round {round_no}:\n{content}")
+        label = f"{current.role}, devil's advocate" if current.contrarian else current.role
+        transcript.append(f"{current.agent_name} ({label}), round {round_no}:\n{content}")
         if turn < total_turns - 1:
             await asyncio.sleep(delay)
 
@@ -643,6 +647,21 @@ def _active_seats(settings: Dict[str, Any]) -> list:
     return out
 
 
+CONTRARIAN_LEVELS = ("gentle", "firm", "tough")
+
+
+def _seats_with_contrarian(seats: list, contrarian: str, level: str) -> list:
+    """Seat list for a meeting; the first seat with the chosen AI pushes back."""
+    out, marked = [], False
+    for x in seats:
+        seat = {"agent": x["agent"], "role": x["role"], "brief": x["brief"], "contrarian": ""}
+        if contrarian and not marked and x["agent"] == contrarian:
+            seat["contrarian"] = level
+            marked = True
+        out.append(seat)
+    return out
+
+
 @app.route("/")
 def index():
     """Serve the boardroom page."""
@@ -687,11 +706,21 @@ def start_conversation():
     if len(topic) > 500:
         topic = topic[:500]
 
+    # Optional devil's advocate: one seat (by its AI) and how hard it pushes back.
+    contrarian = str(data.get("contrarian", "") or "").strip().lower()
+    level = str(data.get("contrarian_level", "") or "").strip().lower()
+    if contrarian in ("", "none"):
+        contrarian = ""
+    elif not any(x["agent"] == contrarian for x in seats):
+        return jsonify({"error": "Please pick an advisor at the table as the devil's advocate."}), 400
+    if contrarian and level not in CONTRARIAN_LEVELS:
+        level = "firm"
+
     session_id = uuid.uuid4().hex[:12]
     event_queue: Queue = Queue(maxsize=300)
 
     session = {
-        "seats": [{"agent": x["agent"], "role": x["role"], "brief": x["brief"]} for x in seats],
+        "seats": _seats_with_contrarian(seats, contrarian, level),
         "topic": topic,
         "rounds": current["rounds"],
         "event_queue": event_queue,

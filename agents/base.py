@@ -108,6 +108,8 @@ class BaseAgent(ABC):
         # Optional boardroom seat, e.g. ("Skeptical CFO", "You pressure test cost...").
         self.role: str = ""
         self.role_brief: str = ""
+        # Devil's advocate level for this seat: "", "gentle", "firm" or "tough".
+        self.contrarian: str = ""
         # Boardroom panel mode: every seat at the table, as {"name", "role"} dicts.
         # Empty means the classic two-agent conversation.
         self.panel: List[Dict[str, str]] = []
@@ -356,11 +358,39 @@ class BaseAgent(ABC):
     def _role_line(self) -> str:
         role = (self.role or "").replace("\n", " ").strip()[:40]
         if not role:
-            return ""
+            return self._contrarian_line()
         brief = (self.role_brief or "").replace("\n", " ").strip()[:300]
         return (
             f"Your seat at the table is {role}. {brief} Argue from that seat in every "
             "reply, and keep your advice concrete for a small or medium business.\n"
+        ) + self._contrarian_line()
+
+    CONTRARIAN_STYLES = {
+        "gentle": (
+            "Raise thoughtful doubts. Point out the risks, costs and blind spots the "
+            "others skip, in a friendly tone, and agree where they are clearly right."
+        ),
+        "firm": (
+            "Push back on the other advisors in every reply. Name the weakest assumption "
+            "in what was just said and argue for a different path. Agree only when the "
+            "evidence leaves no real doubt."
+        ),
+        "tough": (
+            "Challenge every proposal hard. Take the opposite position on the main idea "
+            "on the table, stress test it with worst cases and hard numbers, and do not "
+            "give ground unless an argument truly beats yours. Stay respectful and "
+            "constructive, never rude."
+        ),
+    }
+
+    def _contrarian_line(self) -> str:
+        style = self.CONTRARIAN_STYLES.get((self.contrarian or "").lower())
+        if not style:
+            return ""
+        return (
+            "You are also the devil's advocate at this table. Keep your seat's view, "
+            f"but your job is to make the plan stronger by testing it. {style} Always "
+            "say what you would do instead.\n"
         )
 
     def _panel_prompt(self) -> str:
@@ -370,7 +400,9 @@ class BaseAgent(ABC):
         others = [s for s in self.panel if s.get("name") != self.agent_name]
         if others:
             table = "; ".join(
-                f"{s['name']} as {s['role']}" if s.get("role") else s["name"] for s in others
+                (f"{s['name']} as {s['role']}" if s.get("role") else s["name"])
+                + (" (the devil's advocate)" if s.get("contrarian") else "")
+                for s in others
             )
             table_line = f"The other advisors at the table are {table}.\n"
         else:

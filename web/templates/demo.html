@@ -18,6 +18,7 @@
   --dim: #7c86a0;
   --accent: #f97316;
   --accent-2: #f59e0b;
+  --devil: #fb7185;
   --red: #ef4444;
   --green: #34d399;
   --radius: 22px;
@@ -131,6 +132,18 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 }
 .chip:hover { border-color: rgba(249,115,22,0.6); background: rgba(249,115,22,0.08); }
 .chip.active { border-color: var(--accent); background: rgba(249,115,22,0.16); color: #fed7aa; }
+
+.devil { margin-top: 1.3rem; padding: 1rem 1.1rem; border-radius: 16px; border: 1px dashed var(--line); }
+.devil-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .7rem; margin-bottom: .7rem; }
+.devil-head b { font-size: 1.05rem; }
+.devil-head span { font-size: .95rem; color: var(--muted); }
+.devil .chips + .chips { margin-top: .6rem; }
+.devil .chip { min-height: 46px; }
+.devil .chip.active { border-color: var(--devil); background: rgba(251,113,133,0.14); color: #fecdd3; }
+.devil .levels[hidden] { display: none; }
+.devil-help { margin-top: .6rem; font-size: .95rem; color: var(--muted); min-height: 1.3rem; }
+.msg .tag { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #1a0610; background: var(--devil); padding: .15rem .5rem; border-radius: 999px; }
+.msg.contrarian { border-color: rgba(251,113,133,0.45); background: linear-gradient(180deg, rgba(251,113,133,0.08), var(--panel)); }
 
 .start-btn {
   width: 100%; margin-top: 1.6rem; min-height: 70px; border: none; border-radius: 18px;
@@ -304,6 +317,24 @@ footer form { display: inline; }
     </div>
     {% endif %}
 
+    {% if seats|length >= 2 %}
+    <div class="devil" id="devil">
+      <div class="devil-head"><b>Devil's advocate</b><span>Optional: one advisor pushes back on the others.</span></div>
+      <div class="chips" id="devil-pick" role="radiogroup" aria-label="Who plays devil's advocate">
+        <button class="chip active" type="button" role="radio" aria-checked="true" data-agent="none">None</button>
+        {% for s in seats %}{% if s.agent not in seats[:loop.index0]|map(attribute='agent')|list %}
+        <button class="chip" type="button" role="radio" aria-checked="false" data-agent="{{ s.agent }}">{{ s.name }}</button>
+        {% endif %}{% endfor %}
+      </div>
+      <div class="chips levels" id="devil-level" role="radiogroup" aria-label="How hard it pushes back" hidden>
+        <button class="chip" type="button" role="radio" aria-checked="false" data-level="gentle">Gentle</button>
+        <button class="chip active" type="button" role="radio" aria-checked="true" data-level="firm">Firm</button>
+        <button class="chip" type="button" role="radio" aria-checked="false" data-level="tough">Tough</button>
+      </div>
+      <div class="devil-help" id="devil-help"></div>
+    </div>
+    {% endif %}
+
     <button id="start-btn" class="start-btn" type="button"{% if seats|length < 2 %} disabled{% endif %}>Start the meeting</button>
     <p class="start-note">{{ max_rounds }} rounds. Each advisor speaks once per round.</p>
     <div id="start-error" class="error" role="alert">{% if seats|length < 2 %}The boardroom isn't set up yet. Please check back soon.{% endif %}</div>
@@ -353,6 +384,53 @@ let thinkingEl = null;
 let chain = Promise.resolve();   // keeps the on-screen steps in order
 let transcript = [];
 let recoText = '';
+const DEVIL = { agent: 'none', level: 'firm' };   // the user's pick on the setup screen
+let meetingDevil = { agent: 'none', level: 'firm' }; // locked in when a meeting starts
+const LEVEL_NAMES = { gentle: 'Gentle', firm: 'Firm', tough: 'Tough' };
+const LEVEL_HELP = {
+  gentle: 'raises friendly doubts and points out risks.',
+  firm: 'pushes back on every idea and argues for another path.',
+  tough: 'takes the opposite side and stress tests everything.'
+};
+
+function isDevil(seat) {
+  if (!seat || meetingDevil.agent === 'none') return false;
+  return seat === SEATS.find(s => s.agent === meetingDevil.agent);
+}
+
+function pickInGroup(group, btn) {
+  group.querySelectorAll('.chip').forEach(c => {
+    const on = c === btn;
+    c.classList.toggle('active', on);
+    c.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+}
+
+function updateDevilHelp() {
+  const help = $('devil-help');
+  if (!help) return;
+  if (DEVIL.agent === 'none') { help.textContent = ''; return; }
+  const seat = SEATS.find(s => s.agent === DEVIL.agent);
+  help.textContent = (seat ? seat.name : 'This advisor') + ' ' + LEVEL_HELP[DEVIL.level];
+}
+
+if ($('devil')) {
+  $('devil-pick').addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    pickInGroup($('devil-pick'), btn);
+    DEVIL.agent = btn.dataset.agent;
+    $('devil-level').hidden = DEVIL.agent === 'none';
+    updateDevilHelp();
+  });
+  $('devil-level').addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    pickInGroup($('devil-level'), btn);
+    DEVIL.level = btn.dataset.level;
+    updateDevilHelp();
+  });
+}
 
 function later(fn) { chain = chain.then(fn); }
 
@@ -397,12 +475,14 @@ function setRound(n, finished) {
 
 function bubble(seat, round) {
   const el = document.createElement('article');
-  el.className = 'msg';
-  el.style.setProperty('--c', seat.color || '#94a3b8');
+  const devil = isDevil(seat);
+  el.className = devil ? 'msg contrarian' : 'msg';
+  el.style.setProperty('--c', devil ? 'var(--devil)' : (seat.color || '#94a3b8'));
   el.innerHTML =
     '<div class="avatar" aria-hidden="true">' + esc((seat.name || '?')[0]) + '</div>' +
     '<div class="body"><div class="head"><span class="name">' + esc(seat.name) + '</span>' +
     (seat.role ? '<span class="role">' + esc(seat.role) + '</span>' : '') +
+    (devil ? '<span class="tag">Devil\'s advocate · ' + esc(LEVEL_NAMES[meetingDevil.level] || '') + '</span>' : '') +
     (round ? '<span class="round">Round ' + round + '</span>' : '') +
     '</div><div class="text"></div></div>';
   return el;
@@ -428,7 +508,8 @@ function revealMessage(sender, content, meta) {
     const seat = seatFor(sender);
     const round = (meta && meta.round) || 0;
     if (round) setRound(round);
-    transcript.push(seat.name + (seat.role ? ' (' + seat.role + ')' : '') + ': ' + content);
+    const label = [seat.role, isDevil(seat) ? "devil's advocate" : ''].filter(Boolean).join(', ');
+    transcript.push(seat.name + (label ? ' (' + label + ')' : '') + ': ' + content);
     const el = bubble(seat, round);
     const text = el.querySelector('.text');
     $('messages').appendChild(el);
@@ -512,12 +593,13 @@ async function start() {
     const res = await fetch('/api/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: topic })
+      body: JSON.stringify({ topic: topic, contrarian: DEVIL.agent, contrarian_level: DEVIL.level })
     });
     if (res.status === 401) { window.location.href = '/login'; return; }
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.session_id) throw new Error(data.error || 'Something went wrong. Please try again.');
     sessionId = data.session_id;
+    meetingDevil = { agent: DEVIL.agent, level: DEVIL.level };
     transcript = [];
     recoText = '';
     chain = Promise.resolve();
@@ -632,7 +714,7 @@ function setupMic(input) {
     let text = '';
     for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
     input.value = ((baseText ? baseText + ' ' : '') + text.trim()).slice(0, 500);
-    document.querySelectorAll('.chip.active').forEach(c => c.classList.remove('active'));
+    document.querySelectorAll('.chip[data-topic].active').forEach(c => c.classList.remove('active'));
   };
   btn.addEventListener('click', () => {
     if (listening) { recognition.stop(); return; }
@@ -645,13 +727,13 @@ function setupMic(input) {
   const input = $('topic-input');
   document.querySelectorAll('.chip[data-topic]').forEach(chip => {
     chip.addEventListener('click', () => {
-      document.querySelectorAll('.chip.active').forEach(c => c.classList.remove('active'));
+      document.querySelectorAll('.chip[data-topic].active').forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
       input.value = chip.dataset.topic;
       $('start-error').textContent = '';
     });
   });
-  input.addEventListener('input', () => document.querySelectorAll('.chip.active').forEach(c => c.classList.remove('active')));
+  input.addEventListener('input', () => document.querySelectorAll('.chip[data-topic].active').forEach(c => c.classList.remove('active')));
   input.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); start(); }
   });
