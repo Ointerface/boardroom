@@ -64,6 +64,29 @@
     <p class="hint">Keys are added or changed only in Render, under the service's Environment page. This page never shows or stores them.</p>
   </div>
 
+  <div class="card">
+    <h2>Ratings from testers</h2>
+    {% if ratings.count %}
+    <p><b style="font-size:1.6rem;">{{ ratings.average }} ★</b> average from {{ ratings.count }} rating{{ '' if ratings.count == 1 else 's' }}</p>
+    <table>
+      {% for n, c in ratings.per_star.items() %}
+      <tr><td>{{ '★' * n }}</td><td>{{ c }}</td></tr>
+      {% endfor %}
+    </table>
+    {% if ratings.comments %}
+    <h3 style="margin-top:1rem;">What would make it better?</h3>
+    <ul class="feedback">
+      {% for c in ratings.comments %}
+      <li><b>{{ '★' * c.stars }}</b> {{ c.comment }} <span class="hint">({{ c.track or 'boardroom' }}, {{ c.when }})</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% else %}
+    <p>No ratings yet. People rate each meeting with 1 to 5 stars at the end.</p>
+    {% endif %}
+    <p class="hint">Ratings are wiped when the free server restarts. Each one is also written to the Render logs as a line starting with RATING.</p>
+  </div>
+
   <form method="post" action="/admin">
     <input type="hidden" name="csrf" value="{{ csrf }}">
 

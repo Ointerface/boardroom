@@ -743,3 +743,28 @@ def test_free_questions_setting_defaults_to_two_and_clamps():
     assert bs.sanitize({"free_questions": "0"})["free_questions"] == 0
     assert bs.sanitize({"free_questions": "500"})["free_questions"] == 99
     assert bs.sanitize({"free_questions": "abc"})["free_questions"] == 2
+
+
+class TestRatings:
+    def test_rate_endpoint_saves_and_admin_shows_average_and_feedback(self, client):
+        assert client.post("/api/rate", json={"session_id": "abc", "stars": 2}).status_code == 200
+        assert client.post("/api/rate", json={"session_id": "abc", "stars": 2, "comment": "Shorter answers"}).status_code == 200
+        assert client.post("/api/rate", json={"session_id": "def", "stars": 5}).status_code == 200
+        assert client.post("/api/rate", json={"session_id": "x", "stars": 9}).status_code == 400
+        assert client.post("/api/rate", json={"session_id": "bad id!", "stars": 3}).status_code == 400
+        from web import ratings
+
+        s = ratings.summary()
+        assert s["count"] == 2 and s["average"] == 3.5
+        assert s["per_star"][2] == 1 and s["per_star"][5] == 1
+        assert s["comments"][0]["comment"] == "Shorter answers"
+        client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
+        page = client.get("/admin").get_data(as_text=True)
+        assert "Ratings from testers" in page and "3.5" in page and "Shorter answers" in page
+
+    def test_rate_needs_the_beta_password(self, anon_client):
+        assert anon_client.post("/api/rate", json={"session_id": "abc", "stars": 4}).status_code == 401
+
+    def test_page_has_stars_share_and_follow_up(self, client):
+        page = client.get("/").get_data(as_text=True)
+        assert 'id="stars"' in page and 'id="share-btn"' in page and 'id="follow-btn"' in page and 'id="board-line"' in page

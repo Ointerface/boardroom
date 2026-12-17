@@ -38,6 +38,7 @@ from core.config import config
 from core.queue import SQLiteQueue
 from web import personas as persona_lib
 from web import settings as board_settings
+from web import ratings as rating_store
 
 # ---------------------------------------------------------------------------
 # App setup
@@ -300,6 +301,7 @@ def admin():
             for n in range(board_settings.MAX_SEATS)
         ],
         beta_password_set=bool(_password()),
+        ratings=rating_store.summary(),
         personas=persona_lib.personas(current.get("personas")),
         boards=persona_lib.BOARDS,
         seat_choices=range(persona_lib.MIN_SEATS, persona_lib.MAX_SEATS + 1),
@@ -829,6 +831,28 @@ def start_conversation():
     session["thread"] = thread
 
     return jsonify({"session_id": session_id})
+
+
+_rate_hits: Dict[str, list] = defaultdict(list)
+
+
+@app.route("/api/rate", methods=["POST"])
+def rate_meeting():
+    """Save a 1 to 5 star rating, with optional feedback, for one meeting."""
+    ip = request.remote_addr or "unknown"
+    now = time.time()
+    _rate_hits[ip] = [t for t in _rate_hits[ip] if now - t < 3600]
+    if len(_rate_hits[ip]) >= 30:
+        return jsonify({"error": "Thanks, we have your rating."}), 429
+    data = request.get_json(force=True, silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be a JSON object."}), 400
+    try:
+        rating_store.add(data.get("session_id"), data.get("stars"), data.get("comment", ""), data.get("track", ""))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    _rate_hits[ip].append(now)
+    return jsonify({"ok": True})
 
 
 @app.route("/api/stream/<session_id>")

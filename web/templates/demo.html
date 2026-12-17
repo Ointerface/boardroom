@@ -451,6 +451,15 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .after .agents-line { font-size: 1.1rem; color: var(--muted); margin: 1rem 0 1.4rem; }
 .after .agents-line a { color: var(--accent-2); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .after .row { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: center; }
+.rate, .follow { margin: 0 auto 1.4rem; max-width: 560px; padding: 1.1rem; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); display: grid; gap: .7rem; }
+.rate b, .follow b { font-size: 1.15rem; }
+.stars { display: flex; justify-content: center; gap: .3rem; }
+.stars button { width: 52px; height: 52px; border: none; background: none; font-size: 2.3rem; line-height: 1; color: rgba(255,255,255,0.22); cursor: pointer; transition: transform .12s ease, color .12s ease; }
+.stars button.on { color: #fbbf24; }
+.stars button:active { transform: scale(1.15); }
+.rate textarea, .follow textarea { width: 100%; min-height: 84px; padding: .8rem; border-radius: 14px; border: 1px solid var(--line); background: rgba(0,0,0,0.25); color: var(--text); font: inherit; font-size: 1.05rem; resize: vertical; }
+.rate-thanks { color: var(--muted); }
+.board-line { text-align: center; color: var(--muted); font-size: 1rem; margin: .2rem 0 -.6rem; min-height: 1.4rem; }
 .btn-primary, .btn-ghost {
   min-height: 60px; padding: .9rem 1.6rem; border-radius: 16px; font-size: 1.1rem; font-weight: 800; text-decoration: none;
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
@@ -613,6 +622,7 @@ footer form { display: inline; }
 
     <div class="step-title start-step"><span class="step-n">3</span>Start the meeting</div>
 
+    <p class="board-line" id="board-line"></p>
     <button id="start-btn" class="start-btn" type="button"{% if seats|length < 1 %} disabled{% endif %}>Start the meeting</button>
     <p class="start-note">{{ max_rounds }} rounds. Each advisor speaks once per round.<span id="q-left"></span></p>
     <div id="start-error" class="error" role="alert">{% if seats|length < 1 %}The boardroom isn't set up yet. Please check back soon.{% endif %}</div>
@@ -643,13 +653,29 @@ footer form { display: inline; }
     <div id="score-slot"></div>
     <div id="reco-slot"></div>
     <div class="after" id="after">
+      <div class="rate" id="rate">
+        <b id="rate-q">How useful was this meeting?</b>
+        <div class="stars" id="stars" role="group" aria-label="Rate this meeting">
+          {% for n in range(1, 6) %}<button type="button" data-stars="{{ n }}" aria-label="{{ n }} star{{ '' if n == 1 else 's' }}">★</button>{% endfor %}
+        </div>
+        <div class="rate-more" id="rate-more" hidden>
+          <textarea id="rate-text" maxlength="1000" placeholder="What would make it better? (optional)"></textarea>
+          <button class="btn-ghost" id="rate-send" type="button">Send</button>
+        </div>
+        <p class="rate-thanks" id="rate-thanks" hidden>Thanks, that helps us make it better.</p>
+      </div>
+      <div class="follow" id="follow">
+        <b>Ask a follow up</b>
+        <textarea id="follow-input" maxlength="600" placeholder="Ask the same board about their recommendation"></textarea>
+        <button class="btn-ghost" id="follow-btn" type="button">Ask the board</button>
+      </div>
       <div class="row">
         <a class="btn-primary" id="free-call" href="{{ free_call_url }}" target="_blank" rel="noopener">📅 Talk through this plan with Raj, free 15 min</a>
       </div>
       <p class="agents-line">Ready to deploy your own agents? <a href="{{ power_hour_url }}" target="_blank" rel="noopener">Book a Power Hour with Raj</a></p>
       <div class="row">
         <button class="btn-ghost" id="again-btn" type="button">🔁 Rematch with a new board</button>
-        <button class="btn-ghost" id="copy-btn" type="button">Copy</button>
+        <button class="btn-ghost" id="share-btn" type="button">📤 Share</button>
       </div>
     </div>
     <div id="rounds-slot"></div>
@@ -827,6 +853,11 @@ function renderTable(flip, pop) {
   if (!active) document.querySelector('#boards .custom').classList.add('active');
   const sub = $('board-sub');
   if (sub) sub.textContent = active && active.subtitle ? active.subtitle + '.' : '';
+  const line = $('board-line');
+  if (line) {
+    const nm = SEATS.map((_, i) => (PERSONAS[BOARD[i].persona] || {}).name).filter(Boolean);
+    line.textContent = nm.length ? (nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0]) + ' will debate your question.' : '';
+  }
 }
 
 let customWalk = false;
@@ -1068,6 +1099,7 @@ function showReco(data, agent) {
   const seat = seatFor(agent);
   const agreed = (data.agreed || []).map(a => '<li><span class="tick">✓</span><span>' + esc(a) + '</span></li>').join('');
   const steps = (data.next_steps || []).map((a, i) => '<li><span class="num">' + (i + 1) + '</span><span>' + esc(a) + '</span></li>').join('');
+  lastRecommendation = data.recommendation || '';
   $('reco-slot').innerHTML =
     '<section class="reco"><div class="eyebrow">★ Final recommendation</div>' +
     '<h3>' + esc(data.recommendation || '') + '</h3>' +
@@ -1128,17 +1160,21 @@ function finish() {
   $('after').style.display = 'block';
 }
 
-async function start() {
-  const topic = $('topic-input').value.trim();
+async function start(topicOverride, shownAs) {
+  const fromFollow = typeof topicOverride === 'string';
+  const topic = fromFollow ? topicOverride : $('topic-input').value.trim();
   const errEl = $('start-error');
   errEl.textContent = '';
   if (!topic) {
+    if (fromFollow) return;
     errEl.textContent = 'Please type or say a question first, or pick one above.';
     $('topic-input').focus();
     return;
   }
   if (questionsLeft() <= 0) { openPaid('questions'); return; }
   stopListening();
+  const followBtn = $('follow-btn');
+  if (fromFollow) { followBtn.disabled = true; followBtn.textContent = 'Starting'; }
   const btn = $('start-btn');
   btn.disabled = true;
   btn.textContent = 'Starting';
@@ -1159,7 +1195,11 @@ async function start() {
     transcript = [];
     recoText = '';
     chain = Promise.resolve();
-    $('q-text').textContent = topic;
+    $('q-text').textContent = shownAs || topic;
+    lastQuestion = fromFollow ? lastQuestion : topic;
+    lastRecommendation = '';
+    resetRating();
+    $('follow-input').value = '';
     $('messages').innerHTML = '';
     $('stage').innerHTML = '';
     $('stage').style.display = '';
@@ -1178,10 +1218,12 @@ async function start() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     listen(sessionId);
   } catch (e) {
-    errEl.textContent = e.message;
+    if (fromFollow) toast(e.message); else errEl.textContent = e.message;
   } finally {
     btn.disabled = false;
     btn.textContent = 'Start the meeting';
+    followBtn.disabled = false;
+    followBtn.textContent = 'Ask the board';
   }
 }
 
@@ -1232,11 +1274,52 @@ function reset() {
   else window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-async function copyAll() {
-  const text = 'Question: ' + $('q-text').textContent + '\n\n' + (recoText ? recoText + '\n\n' : '') +
-    'The meeting:\n\n' + transcript.join('\n\n');
-  try { await navigator.clipboard.writeText(text); toast('Copied'); }
-  catch { toast("Couldn't copy on this device"); }
+function resultText() {
+  return 'Question: ' + $('q-text').textContent + '\n\n' + (recoText || 'The board met on this question.') + '\n\nFrom the AI Boardroom by O\'Interface';
+}
+async function shareResult() {
+  const text = resultText();
+  if (navigator.share) {
+    try { await navigator.share({ title: 'AI Boardroom', text: text }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(text); toast('Copied, ready to paste'); }
+  catch { toast("Couldn't share on this device"); }
+}
+let rated = 0;
+let ratedSid = null;
+function resetRating() {
+  rated = 0;
+  ratedSid = sessionId;
+  document.querySelectorAll('#stars button').forEach(b => b.classList.remove('on'));
+  $('rate-more').hidden = true;
+  $('rate-thanks').hidden = true;
+  $('rate-text').value = '';
+  $('stars').hidden = false;
+  $('rate-q').hidden = false;
+}
+async function sendRating(stars, comment) {
+  try {
+    await fetch('/api/rate', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: ratedSid, stars: stars, comment: comment || '', track: TRACK }) });
+  } catch {}
+}
+function rate(n) {
+  rated = n;
+  document.querySelectorAll('#stars button').forEach(b => b.classList.toggle('on', Number(b.dataset.stars) <= n));
+  sendRating(n, '');
+  if (n <= 3) { $('rate-more').hidden = false; $('rate-thanks').hidden = true; }
+  else { $('rate-more').hidden = true; $('rate-thanks').hidden = false; }
+}
+let lastQuestion = '';
+let lastRecommendation = '';
+function askFollowUp() {
+  const f = $('follow-input').value.trim();
+  if (!f) { $('follow-input').focus(); return; }
+  const head = 'This is a follow up to an earlier meeting of this board.\nEarlier question: ' + lastQuestion.slice(0, 700) +
+    (lastRecommendation ? '\nThe board recommended: ' + lastRecommendation.slice(0, 500) : '') + '\nFollow up question: ';
+  BOARD = meetingBoard.map(b => Object.assign({}, b));
+  start(head + f, 'Follow up: ' + f);
 }
 
 // ---------- Voice input: the browser's own speech recognition, no extra service ----------
@@ -1558,7 +1641,14 @@ function setupMic(input) {
   $('start-btn').addEventListener('click', start);
   $('stop-btn').addEventListener('click', stopMeeting);
   $('again-btn').addEventListener('click', reset);
-  $('copy-btn').addEventListener('click', copyAll);
+  $('share-btn').addEventListener('click', shareResult);
+  $('stars').addEventListener('click', (e) => { const b = e.target.closest('[data-stars]'); if (b) rate(Number(b.dataset.stars)); });
+  $('rate-send').addEventListener('click', () => {
+    sendRating(rated, $('rate-text').value.trim());
+    $('rate-more').hidden = true;
+    $('rate-thanks').hidden = false;
+  });
+  $('follow-btn').addEventListener('click', askFollowUp);
   setupMic(input);
   $('paid-close').addEventListener('click', closePaid);
   $('paid-sheet').addEventListener('click', (e) => { if (e.target === $('paid-sheet')) closePaid(); });
