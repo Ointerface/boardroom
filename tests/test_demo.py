@@ -319,6 +319,15 @@ class TestBoard:
         assert 'data-persona="tech_mogul"' in page
         assert "fictional characters played by AI, not real people" in page
 
+    def test_end_of_meeting_offers_free_call_and_power_hour(self, client, monkeypatch):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        page = client.get("/").get_data(as_text=True)
+        assert 'href="https://cal.com/ointerface/15min"' in page
+        assert "Talk through this plan with Raj, free 15 min" in page
+        assert "Ready to deploy your own agents?" in page
+        assert 'href="https://cal.com/ointerface/ai-power-hour-video"' in page
+
     def test_summary_votes_are_parsed(self):
         from web import demo
 

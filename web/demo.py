@@ -93,8 +93,10 @@ _login_failures: Dict[str, list] = defaultdict(list)
 LOGIN_WINDOW = 15 * 60  # seconds
 LOGIN_MAX_FAILURES = 10
 
-# Where the "Book an AI Power Hour" button points.
-POWER_HOUR_URL = os.getenv("POWER_HOUR_URL", "https://www.ointerface.com/contact-us")
+# Where the end of meeting buttons and the Power Hour pill point.
+# Free 15 minute call with Raj, and the paid AI Power Hour (online).
+FREE_CALL_URL = os.getenv("FREE_CALL_URL", "https://cal.com/ointerface/15min")
+POWER_HOUR_URL = os.getenv("POWER_HOUR_URL", "https://cal.com/ointerface/ai-power-hour-video")
 
 # Debates default to 3 rounds; in each round every advisor speaks once.
 MAX_ROUNDS = 3
@@ -172,12 +174,12 @@ def login():
             _login_failures[ip].append(time.time())
             error = "That password didn't work. Please try again."
         return render_template(
-            "login.html", error=error, configured=configured, power_hour_url=POWER_HOUR_URL
+            "login.html", error=error, configured=configured, contact_url=FREE_CALL_URL
         ), 401
     if _is_authed():
         return redirect("/")
     return render_template(
-        "login.html", error=error, configured=configured, power_hour_url=POWER_HOUR_URL
+        "login.html", error=error, configured=configured, contact_url=FREE_CALL_URL
     )
 
 
@@ -731,6 +733,7 @@ def index():
         strengths={n: v[0] for n, v in persona_lib.STRENGTHS.items()},
         is_admin=_is_admin(),
         power_hour_url=POWER_HOUR_URL,
+        free_call_url=FREE_CALL_URL,
     )
 
 

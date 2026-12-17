@@ -328,7 +328,8 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 .after { display: none; text-align: center; margin-top: 1.5rem; }
-.after p { font-size: 1.2rem; color: var(--muted); margin-bottom: 1rem; }
+.after .agents-line { font-size: 1.1rem; color: var(--muted); margin: 1rem 0 1.4rem; }
+.after .agents-line a { color: var(--accent-2); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .after .row { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: center; }
 .btn-primary, .btn-ghost {
   min-height: 60px; padding: .9rem 1.6rem; border-radius: 16px; font-size: 1.1rem; font-weight: 800; text-decoration: none;
@@ -476,9 +477,11 @@ footer form { display: inline; }
     <div id="score-slot"></div>
     <div id="reco-slot"></div>
     <div class="after" id="after">
-      <p>Want help putting this into action?</p>
       <div class="row">
-        <a class="btn-primary" href="{{ power_hour_url }}" target="_blank" rel="noopener">⚡ Book an AI Power Hour</a>
+        <a class="btn-primary" id="free-call" href="{{ free_call_url }}" target="_blank" rel="noopener">📅 Talk through this plan with Raj, free 15 min</a>
+      </div>
+      <p class="agents-line">Ready to deploy your own agents? <a href="{{ power_hour_url }}" target="_blank" rel="noopener">Book a Power Hour with Raj</a></p>
+      <div class="row">
         <button class="btn-ghost" id="again-btn" type="button">🔁 Rematch with a new board</button>
         <button class="btn-ghost" id="copy-btn" type="button">Copy</button>
       </div>
