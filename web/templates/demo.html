@@ -59,7 +59,7 @@ button { font: inherit; cursor: pointer; }
 }
 .pill:hover { background: rgba(249,115,22,0.24); }
 
-main { max-width: 860px; margin: 0 auto; padding: clamp(1.5rem, 5vw, 3rem) clamp(1rem, 4vw, 1.5rem) 4rem; }
+main { max-width: 860px; margin: 0 auto; padding: clamp(1.5rem, 5vw, 3rem) clamp(1rem, 4vw, 1.5rem) calc(4rem + env(safe-area-inset-bottom, 0px)); }
 
 /* ---------- Hero ---------- */
 .hero { text-align: center; margin-bottom: 2rem; }
@@ -168,7 +168,25 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .deck-head b { font-size: 1.1rem; }
 .deck-close { min-height: 44px; padding: .4rem 1rem; border-radius: 12px; background: transparent; border: 1px solid var(--line); color: var(--muted); font-weight: 700; }
 .deck-group { margin: 1rem 0 .5rem; font-size: .85rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
-.deck-row { display: flex; gap: .7rem; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .5rem; -webkit-overflow-scrolling: touch; }
+.rail { position: relative; }
+.deck-row { display: flex; gap: .7rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 2.6rem .5rem 0; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.deck-row::-webkit-scrollbar { display: none; }
+.rail::after { content: ""; position: absolute; top: 0; right: 0; bottom: .5rem; width: 2.5rem; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(10,16,32,0.85)); border-radius: 0 16px 16px 0; }
+.rail.at-end::after { opacity: 0; }
+.arrow {
+  position: absolute; top: calc(50% - .25rem); transform: translateY(-50%); z-index: 2;
+  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255,255,255,0.92); color: #0a1020; border: none; font-size: 1.5rem; font-weight: 800; line-height: 1;
+  box-shadow: 0 8px 20px -6px rgba(0,0,0,0.7);
+}
+.arrow.prev { left: -.4rem; } .arrow.next { right: -.4rem; }
+.arrow[hidden] { display: none; }
+.rail-foot { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-top: .3rem; }
+.rail-dots { display: flex; gap: .4rem; }
+.rail-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.22); display: block; transition: all .2s ease; }
+.rail-dots i.on { width: 22px; border-radius: 99px; background: var(--accent); }
+.rail-hint { font-size: .88rem; color: var(--muted); font-weight: 600; }
+.rail.no-scroll .rail-foot, .rail.no-scroll .arrow { display: none; }
 .persona-card {
   flex: 0 0 170px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: flex-start; gap: .15rem;
   padding: .85rem; border-radius: 16px; text-align: left; color: var(--text);
@@ -312,7 +330,7 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .btn-ghost { background: transparent; color: var(--text); border: 1.5px solid var(--line); }
 .btn-ghost:hover { border-color: rgba(255,255,255,0.3); }
 
-footer { text-align: center; color: var(--dim); font-size: .9rem; padding: 2rem 1rem 3rem; }
+footer { text-align: center; color: var(--dim); font-size: .9rem; padding: 2rem 1rem calc(5rem + env(safe-area-inset-bottom, 0px)); }
 footer a, footer button { color: var(--muted); background: none; border: none; text-decoration: underline; font-size: .9rem; }
 footer form { display: inline; }
 
@@ -346,7 +364,7 @@ footer form { display: inline; }
   .seat-text { align-items: flex-start; min-width: 0; }
   .seat-main .swap { display: none; }
   .flames { flex-direction: column; gap: .1rem; min-width: 92px; border-top: none; border-left: 1px solid var(--line); font-size: .9rem; }
-  .persona-card { flex-basis: 150px; }
+  .persona-card { flex-basis: 40%; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -401,11 +419,17 @@ footer form { display: inline; }
     <div class="deck" id="deck" hidden>
       <div class="deck-head"><b id="deck-title">Pick a persona</b><button class="deck-close" id="deck-close" type="button">Done</button></div>
       {% for g in persona_groups %}
-      <div class="deck-group">{{ g.name }}</div>
-      <div class="deck-row">
-        {% for pid, p in personas.items() if p.group == g.id %}
-        <button class="persona-card" type="button" data-persona="{{ pid }}" style="--c: {{ p.color }}"><span class="p-icon" aria-hidden="true">{{ p.icon }}</span><b>{{ p.name }}</b><span>{{ p.tagline }}</span></button>
-        {% endfor %}
+      {% set group_items = personas.items()|selectattr('1.group', 'equalto', g.id)|list %}
+      <div class="deck-group">{{ g.name }} · {{ group_items|length }}</div>
+      <div class="rail">
+        <button class="arrow prev" type="button" aria-label="Show earlier personas" hidden>‹</button>
+        <div class="deck-row">
+          {% for pid, p in group_items %}
+          <button class="persona-card" type="button" data-persona="{{ pid }}" style="--c: {{ p.color }}"><span class="p-icon" aria-hidden="true">{{ p.icon }}</span><b>{{ p.name }}</b><span>{{ p.tagline }}</span></button>
+          {% endfor %}
+        </div>
+        <button class="arrow next" type="button" aria-label="Show more personas">›</button>
+        <div class="rail-foot"><div class="rail-dots" aria-hidden="true"></div><span class="rail-hint">Swipe or tap › for more</span></div>
       </div>
       {% endfor %}
     </div>
@@ -530,9 +554,42 @@ function openDeck(i) {
   $('deck-title').textContent = 'Who should ' + SEATS[i].name + ' play?';
   document.querySelectorAll('.persona-card').forEach(c => c.classList.toggle('active', c.dataset.persona === BOARD[i].persona));
   $('deck').hidden = false;
+  document.querySelectorAll('.deck-row').forEach(r => { r.scrollLeft = 0; });
   const current = document.querySelector('.persona-card.active');
-  if (current) current.scrollIntoView({ block: 'nearest', inline: 'center' });
+  if (current) {
+    const row = current.parentElement;
+    row.scrollLeft = Math.max(0, current.offsetLeft - row.offsetLeft - 8);
+  }
+  document.querySelectorAll('.rail').forEach(updateRail);
   $('deck').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function updateRail(rail) {
+  const row = rail.querySelector('.deck-row');
+  const max = row.scrollWidth - row.clientWidth;
+  const scrolls = max > 4;
+  rail.classList.toggle('no-scroll', !scrolls);
+  rail.querySelector('.prev').hidden = !scrolls || row.scrollLeft <= 4;
+  rail.querySelector('.next').hidden = !scrolls || row.scrollLeft >= max - 4;
+  rail.classList.toggle('at-end', !scrolls || row.scrollLeft >= max - 4);
+  const pages = scrolls ? Math.ceil(row.scrollWidth / row.clientWidth) : 1;
+  const dots = rail.querySelector('.rail-dots');
+  if (dots.children.length !== pages) dots.innerHTML = '<i></i>'.repeat(pages);
+  const on = scrolls ? Math.round((row.scrollLeft / max) * (pages - 1)) : 0;
+  [...dots.children].forEach((d, k) => d.classList.toggle('on', k === on));
+  const hint = rail.querySelector('.rail-hint');
+  hint.textContent = row.scrollLeft >= max - 4 ? 'Swipe back or tap ‹ to see the first ones' : 'Swipe or tap › for more';
+}
+
+function setupRails() {
+  document.querySelectorAll('.rail').forEach(rail => {
+    const row = rail.querySelector('.deck-row');
+    const page = (dir) => row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: 'smooth' });
+    rail.querySelector('.prev').addEventListener('click', () => page(-1));
+    rail.querySelector('.next').addEventListener('click', () => page(1));
+    row.addEventListener('scroll', () => updateRail(rail), { passive: true });
+  });
+  window.addEventListener('resize', () => document.querySelectorAll('.rail').forEach(updateRail));
 }
 
 function closeDeck() { deckSeat = -1; if ($('deck')) $('deck').hidden = true; }
@@ -939,6 +996,7 @@ function setupMic(input) {
       if (again) again.focus();
     });
     $('deck-close').addEventListener('click', closeDeck);
+    setupRails();
   }
 })();
 </script>
