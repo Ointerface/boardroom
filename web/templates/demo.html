@@ -211,6 +211,22 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .stepper button:disabled { opacity: .3; }
 .stepper b { min-width: 2.4rem; text-align: center; font-size: 1.3rem; }
 .sc-note { color: var(--muted); font-size: .92rem; }
+.stepper button.lock { font-size: 1.05rem; }
+.locked-row {
+  width: 100%; margin-top: .7rem; padding: .95rem 1rem; border-radius: 16px; text-align: left;
+  border: 1.5px dashed rgba(255,255,255,0.2); background: rgba(255,255,255,0.03); color: var(--muted);
+  font-size: 1rem; font-weight: 700;
+}
+.sheet { position: fixed; inset: 0; z-index: 50; background: rgba(5,8,18,0.72); display: grid; place-items: center; padding: 1.2rem; }
+.sheet[hidden] { display: none; }
+.sheet-card {
+  width: min(420px, 100%); background: #121a30; border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 1.6rem 1.4rem calc(1.4rem + env(safe-area-inset-bottom, 0px)); text-align: center; display: grid; gap: .8rem;
+}
+.sheet-card b { font-size: 1.3rem; }
+.sheet-card p { color: var(--muted); font-size: 1.05rem; line-height: 1.45; }
+.sheet-lock { font-size: 2rem; }
+.sheet-close { background: none; border: none; color: var(--muted); font-size: 1rem; font-weight: 700; padding: .6rem; }
 .seat-card.pick-me { box-shadow: 0 0 0 3px var(--accent); }
 
 .start-btn {
@@ -390,7 +406,7 @@ footer form { display: inline; }
 <main>
   <section class="hero" id="hero">
     <h1>AI Boardroom</h1>
-    <p>Ask a sales or marketing question and pick your board of {{ min_seats }} to {{ max_seats }} AI advisors. They debate it in {{ max_rounds }} rounds, vote, and give you one clear recommendation.</p>
+    <p>Ask a sales or marketing question and pick your board of AI advisors. They debate it in {{ max_rounds }} rounds, vote, and give you one clear recommendation.</p>
   </section>
 
   <section id="setup" class="card">
@@ -435,6 +451,18 @@ footer form { display: inline; }
       <span class="sc-note" id="seat-note"></span>
     </div>
     <div class="table-grid" id="table-grid"></div>
+    {% if free_seats < max_seats %}
+    <button class="locked-row" id="locked-row" type="button">🔒 {% if free_seats + 1 == max_seats %}Seat {{ max_seats }}{% elif free_seats + 2 == max_seats %}Seats {{ free_seats + 1 }} and {{ max_seats }}{% else %}Seats {{ free_seats + 1 }} to {{ max_seats }}{% endif %}: coming in a paid plan</button>
+    <div class="sheet" id="paid-sheet" hidden>
+      <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="paid-title">
+        <div class="sheet-lock" aria-hidden="true">🔒</div>
+        <b id="paid-title">More seats are coming in a paid plan</b>
+        <p>Bigger boards with up to {{ max_seats }} advisors are on the way. Tell us you're interested and we'll reach out.</p>
+        <a class="btn-primary" id="interest-btn" href="{{ interest_url }}" target="_blank" rel="noopener">I'm interested</a>
+        <button class="sheet-close" id="paid-close" type="button">Not now</button>
+      </div>
+    </div>
+    {% endif %}
     <div class="deck" id="deck" hidden>
       <div class="deck-head"><b id="deck-title">Pick a persona</b><button class="deck-close" id="deck-close" type="button">Done</button></div>
       {% for g in persona_groups %}
@@ -498,7 +526,7 @@ footer form { display: inline; }
 <div class="toast" id="toast" role="status"></div>
 
 <script id="seats-data" type="application/json">{{ seats|tojson }}</script>
-<script id="board-data" type="application/json">{{ {"personas": personas, "boards": boards, "default": default_board, "strengths": strengths, "seats": {"default": default_seats, "min": min_seats, "max": max_seats}}|tojson }}</script>
+<script id="board-data" type="application/json">{{ {"personas": personas, "boards": boards, "default": default_board, "strengths": strengths, "seats": {"default": default_seats, "min": min_seats, "max": max_seats, "free": free_seats}}|tojson }}</script>
 <script>
 const AIS = JSON.parse(document.getElementById('seats-data').textContent || '[]');
 let SEATS = [];   // one entry per seat; extra seats reuse the AIs in order
@@ -537,8 +565,19 @@ function seatLabel(i) {
   return SEATS.filter(s => s.name === name).length > 1 ? name + ' in seat ' + (i + 1) : name;
 }
 
+const FREE_SEATS = Math.min(SEAT_RANGE.free || SEAT_RANGE.max, SEAT_RANGE.max);
+
+function openPaid() {
+  const sheet = $('paid-sheet');
+  if (!sheet) return;
+  sheet.hidden = false;
+  $('interest-btn').focus();
+}
+
+function closePaid() { if ($('paid-sheet')) $('paid-sheet').hidden = true; }
+
 function setSeatCount(n) {
-  n = Math.max(SEAT_RANGE.min, Math.min(SEAT_RANGE.max, n));
+  n = Math.max(SEAT_RANGE.min, Math.min(FREE_SEATS, n));
   const old = BOARD.slice();
   const preset = old.length ? activeBoard() : null;
   const before = SEATS.length;
@@ -560,7 +599,11 @@ function setSeatCount(n) {
   renderTable(added);
   $('seat-n').textContent = n;
   $('seat-minus').disabled = n <= SEAT_RANGE.min;
+  const locked = n >= FREE_SEATS && FREE_SEATS < SEAT_RANGE.max;
   $('seat-plus').disabled = n >= SEAT_RANGE.max;
+  $('seat-plus').classList.toggle('lock', locked);
+  $('seat-plus').textContent = locked ? '🔒' : '+';
+  $('seat-plus').setAttribute('aria-label', locked ? 'More seats are coming in a paid plan' : 'One more seat');
   $('seat-note').textContent = MAX_ROUNDS + ' rounds, ' + (n * MAX_ROUNDS) + ' messages';
 }
 
@@ -1036,7 +1079,15 @@ function setupMic(input) {
     applyBoard(BD.default);
     setSeatCount(SEATS.length);
     $('seat-minus').addEventListener('click', () => setSeatCount(SEATS.length - 1));
-    $('seat-plus').addEventListener('click', () => setSeatCount(SEATS.length + 1));
+    $('seat-plus').addEventListener('click', () => {
+      if (SEATS.length >= FREE_SEATS) openPaid(); else setSeatCount(SEATS.length + 1);
+    });
+    if ($('locked-row')) {
+      $('locked-row').addEventListener('click', openPaid);
+      $('paid-close').addEventListener('click', closePaid);
+      $('paid-sheet').addEventListener('click', (e) => { if (e.target === $('paid-sheet')) closePaid(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePaid(); });
+    }
     $('boards').addEventListener('click', (e) => {
       const chip = e.target.closest('.chip[data-board]');
       if (chip && chip.dataset.board === 'custom') {

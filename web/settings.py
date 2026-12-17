@@ -81,6 +81,10 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "default_board": persona_lib.DEFAULT_BOARD,
     # How many seats the table starts with (users can pick 2 to 5).
     "default_seats": persona_lib.DEFAULT_SEATS,
+    # Seats anyone can use for free; seats past this show a lock and an interest note.
+    "free_seats": persona_lib.DEFAULT_SEATS,
+    # Where "I'm interested" goes (a form Raj owns). Empty means the free call page.
+    "interest_form_url": "",
     # Admin edits to personas: id -> {"name", "tagline", "brief"}.
     "personas": {},
 }
@@ -131,6 +135,12 @@ def sanitize(raw: Dict[str, Any], base: Dict[str, Any] | None = None) -> Dict[st
         out["starters"] = starters
     if "default_seats" in raw:
         out["default_seats"] = persona_lib.clamp_seats(raw["default_seats"], out.get("default_seats", persona_lib.DEFAULT_SEATS))
+    if "free_seats" in raw:
+        out["free_seats"] = persona_lib.clamp_seats(raw["free_seats"], out.get("free_seats", persona_lib.DEFAULT_SEATS))
+    if "interest_form_url" in raw:
+        url = _clean_text(raw["interest_form_url"], "", 500)
+        if url == "" or (url.startswith("https://") and " " not in url and '"' not in url and "<" not in url):
+            out["interest_form_url"] = url
     if raw.get("default_board") in persona_lib.BOARD_IDS:
         out["default_board"] = raw["default_board"]
     if isinstance(raw.get("personas"), dict):

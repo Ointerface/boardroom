@@ -101,10 +101,16 @@
         </div>
         {% endfor %}
       </div>
-      <label for="default_seats">Seats at the table when the page opens (users can pick {{ seat_choices|first }} to {{ seat_choices|last }})</label>
+      <label for="free_seats">Free seats (seats past this show a lock and the interest note)</label>
+      <select id="free_seats" name="free_seats">
+        {% for n in seat_choices %}<option value="{{ n }}" {% if n == s.free_seats %}selected{% endif %}>{{ n }} free seats{% if n == seat_choices|last %} (everything unlocked){% endif %}</option>{% endfor %}
+      </select>
+      <label for="default_seats">Seats at the table when the page opens (never more than the free seats)</label>
       <select id="default_seats" name="default_seats">
         {% for n in seat_choices %}<option value="{{ n }}" {% if n == s.default_seats %}selected{% endif %}>{{ n }} seats</option>{% endfor %}
       </select>
+      <label for="interest_form_url">Interest form link for locked seats (https; leave empty to use the free 15 min call page)</label>
+      <input id="interest_form_url" name="interest_form_url" type="url" value="{{ s.interest_form_url }}" placeholder="https://forms.gle/...">
       <label for="default_board">Board picked when the page opens (users can change it)</label>
       <select id="default_board" name="default_board">
         {% for b in boards %}

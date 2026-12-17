@@ -261,7 +261,11 @@ class TestBoard:
     def test_wrong_seat_count_is_rejected(self, client, monkeypatch):
         assert self._start(client, monkeypatch, board=[{"persona": "altruist"}]).status_code == 400
 
-    def test_five_seats_reuse_the_ais_in_order(self, client, monkeypatch):
+    def test_five_seats_reuse_the_ais_in_order(self, client, monkeypatch, tmp_path):
+        from web import settings as board_settings
+
+        monkeypatch.setenv("DATA_DIR", str(tmp_path))
+        board_settings.save({"free_seats": 5})
         board = [{"persona": p} for p in ("growth_strategist", "customer_champion", "skeptical_cfo", "tech_visionary", "altruist")]
         seats = self._seats(self._start(client, monkeypatch, board=board))
         assert [x["agent"] for x in seats] == ["claude", "gemini", "chatgpt", "claude", "gemini"]
@@ -288,11 +292,47 @@ class TestBoard:
         from web import settings as board_settings
 
         monkeypatch.setenv("DATA_DIR", str(tmp_path))
-        board_settings.save({"default_seats": 5, "default_board": "investors"})
+        board_settings.save({"default_seats": 5, "free_seats": 5, "default_board": "investors"})
         seats = self._seats(self._start(client, monkeypatch))
         assert [x["persona"] for x in seats] == ["royalty_dealmaker", "numbers_hawk", "brand_builder", "tech_mogul", "heart_investor"]
         assert board_settings.sanitize({"default_seats": 9})["default_seats"] == 5
         assert board_settings.sanitize({"default_seats": "x"})["default_seats"] == 3
+
+    def test_seats_past_the_free_limit_are_refused(self, client, monkeypatch, tmp_path):
+        from web import settings as board_settings
+
+        four = [{"persona": p} for p in ("altruist", "profit_first", "numbers_hawk", "tech_mogul")]
+        r = self._start(client, monkeypatch, board=four)
+        assert r.status_code == 400 and "paid plan" in r.get_json()["error"]
+        monkeypatch.setenv("DATA_DIR", str(tmp_path))
+        board_settings.save({"free_seats": 2, "default_seats": 3})
+        assert len(self._seats(self._start(client, monkeypatch))) == 2
+        three = four[:3]
+        assert self._start(client, monkeypatch, board=three).status_code == 400
+
+    def test_page_locks_seats_and_links_the_interest_form(self, client, monkeypatch, tmp_path):
+        from web import settings as board_settings
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        page = client.get("/").get_data(as_text=True)
+        assert "Seats 4 and 5: coming in a paid plan" in page
+        assert 'id="interest-btn" href="https://cal.com/ointerface/15min"' in page
+        monkeypatch.setenv("DATA_DIR", str(tmp_path))
+        board_settings.save({"free_seats": 5, "interest_form_url": "https://forms.gle/abc"})
+        page = client.get("/").get_data(as_text=True)
+        assert 'id="locked-row"' not in page
+        board_settings.save({"free_seats": 4})
+        page = client.get("/").get_data(as_text=True)
+        assert "Seat 5: coming in a paid plan" in page and 'href="https://forms.gle/abc"' in page
+
+    def test_interest_form_url_must_be_https(self):
+        from web import settings as board_settings
+
+        assert board_settings.sanitize({"interest_form_url": "http://x.com"})["interest_form_url"] == ""
+        assert board_settings.sanitize({"interest_form_url": "javascript:alert(1)"})["interest_form_url"] == ""
+        assert board_settings.sanitize({"interest_form_url": "https://forms.gle/a"})["interest_form_url"] == "https://forms.gle/a"
+        assert board_settings.sanitize({"free_seats": 1})["free_seats"] == 2
 
     def test_every_preset_fills_five_seats(self):
         from web import personas as persona_lib

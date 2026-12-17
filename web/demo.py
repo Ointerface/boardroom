@@ -96,6 +96,7 @@ LOGIN_MAX_FAILURES = 10
 # Where the end of meeting buttons and the Power Hour pill point.
 # Free 15 minute call with Raj, and the paid AI Power Hour (online).
 FREE_CALL_URL = os.getenv("FREE_CALL_URL", "https://cal.com/ointerface/15min")
+INTEREST_FORM_URL = os.getenv("INTEREST_FORM_URL", "").strip()
 POWER_HOUR_URL = os.getenv("POWER_HOUR_URL", "https://cal.com/ointerface/ai-power-hour-video")
 
 # Debates default to 3 rounds; in each round every advisor speaks once.
@@ -265,6 +266,8 @@ def admin():
                     "starters": board_settings.parse_starters(f.get("starters", "")),
                     "default_board": f.get("default_board", ""),
                     "default_seats": f.get("default_seats", ""),
+                    "free_seats": f.get("free_seats", ""),
+                    "interest_form_url": f.get("interest_form_url", ""),
                     "personas": {
                         pid: {
                             "name": f.get(f"p_{pid}_name", ""),
@@ -682,6 +685,19 @@ def _default_board(settings: Dict[str, Any], count: int) -> list:
     return [{"persona": ids[i % len(ids)], "strength": persona_lib.DEFAULT_STRENGTH} for i in range(count)]
 
 
+def _free_seats(settings: Dict[str, Any]) -> int:
+    return persona_lib.clamp_seats(settings.get("free_seats", persona_lib.DEFAULT_SEATS))
+
+
+def _start_seats(settings: Dict[str, Any]) -> int:
+    """Seats the table opens with: the admin default, never past the free limit."""
+    return min(persona_lib.clamp_seats(settings.get("default_seats", persona_lib.DEFAULT_SEATS)), _free_seats(settings))
+
+
+def _interest_url(settings: Dict[str, Any]) -> str:
+    return settings.get("interest_form_url") or INTEREST_FORM_URL or FREE_CALL_URL
+
+
 def _board_seats(ais: list, board: Any, settings: Dict[str, Any]) -> list:
     """Seat list for a meeting: each AI plays the persona picked for its seat.
 
@@ -689,9 +705,11 @@ def _board_seats(ais: list, board: Any, settings: Dict[str, Any]) -> list:
     seats go round again, so one AI can play two characters on one key.
     """
     if board is None or board == []:
-        board = _default_board(settings, settings.get("default_seats", persona_lib.DEFAULT_SEATS))
+        board = _default_board(settings, _start_seats(settings))
     if not isinstance(board, list) or not persona_lib.MIN_SEATS <= len(board) <= persona_lib.MAX_SEATS:
         raise ValueError("Please pick a persona for every seat.")
+    if len(board) > _free_seats(settings):
+        raise ValueError("More seats are coming in a paid plan. Please use fewer seats for now.")
     all_personas = persona_lib.personas(settings.get("personas"))
     out = []
     for i, pick in enumerate(board):
@@ -727,7 +745,9 @@ def index():
         persona_groups=persona_lib.GROUPS,
         boards=persona_lib.BOARDS,
         default_board=current.get("default_board", persona_lib.DEFAULT_BOARD),
-        default_seats=current.get("default_seats", persona_lib.DEFAULT_SEATS),
+        default_seats=_start_seats(current),
+        free_seats=_free_seats(current),
+        interest_url=_interest_url(current),
         min_seats=persona_lib.MIN_SEATS,
         max_seats=persona_lib.MAX_SEATS,
         strengths={n: v[0] for n, v in persona_lib.STRENGTHS.items()},
