@@ -54,6 +54,41 @@ DEFAULT_STARTERS: List[Dict[str, str]] = [
     },
 ]
 
+DEFAULT_STARTUP_STARTERS: List[Dict[str, str]] = [
+    {
+        "label": "Is my idea worth building?",
+        "question": "How do I test whether people will actually pay for my startup idea before I spend months building it?",
+    },
+    {
+        "label": "Raise money or bootstrap?",
+        "question": "Should my early stage startup raise money now or bootstrap until we have paying customers?",
+    },
+    {
+        "label": "Pricing my first product",
+        "question": "How should I price the first version of my product for early customers?",
+    },
+    {
+        "label": "First 10 customers",
+        "question": "Where and how do I find my first 10 paying customers?",
+    },
+    {
+        "label": "Do I need a co-founder?",
+        "question": "Should I bring on a co-founder, and how do I split equity fairly if I do?",
+    },
+    {
+        "label": "Make the runway last",
+        "question": "We have about 9 months of runway. What should we cut, and what should we double down on?",
+    },
+    {
+        "label": "Pitch that gets a meeting",
+        "question": "What should my investor pitch say in the first two minutes to win a second meeting?",
+    },
+    {
+        "label": "When to quit my job",
+        "question": "When is the right time to leave my job and go full time on my startup?",
+    },
+]
+
 DEFAULT_SEATS: List[Dict[str, str]] = [
     {
         "agent": "claude",
@@ -77,6 +112,9 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "delay": 2.0,
     "seats": DEFAULT_SEATS,
     "starters": DEFAULT_STARTERS,
+    "startup_starters": DEFAULT_STARTUP_STARTERS,
+    # Which switch is on when the page opens: "sales" or "startup".
+    "default_track": persona_lib.DEFAULT_TRACK,
     # Preset board that is picked when the page opens.
     "default_board": persona_lib.DEFAULT_BOARD,
     # How many seats the table starts with (users can pick 2 to 5).
@@ -122,17 +160,20 @@ def sanitize(raw: Dict[str, Any], base: Dict[str, Any] | None = None) -> Dict[st
     seats = _seats_from(raw)
     if seats is not None:
         out["seats"] = seats
-    if "starters" in raw and isinstance(raw["starters"], list):
-        starters = []
-        for item in raw["starters"][:12]:
-            if not isinstance(item, dict):
-                continue
-            q = _clean_text(item.get("question"), "", 300)
-            if not q:
-                continue
-            label = _clean_text(item.get("label"), q[:40], 40)
-            starters.append({"label": label, "question": q})
-        out["starters"] = starters
+    for key in ("starters", "startup_starters"):
+        if key in raw and isinstance(raw[key], list):
+            starters = []
+            for item in raw[key][:12]:
+                if not isinstance(item, dict):
+                    continue
+                q = _clean_text(item.get("question"), "", 300)
+                if not q:
+                    continue
+                label = _clean_text(item.get("label"), q[:40], 40)
+                starters.append({"label": label, "question": q})
+            out[key] = starters
+    if raw.get("default_track") in persona_lib.TRACK_IDS:
+        out["default_track"] = raw["default_track"]
     if "default_seats" in raw:
         out["default_seats"] = persona_lib.clamp_seats(raw["default_seats"], out.get("default_seats", persona_lib.DEFAULT_SEATS))
     if "free_seats" in raw:

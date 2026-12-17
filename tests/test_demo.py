@@ -124,7 +124,7 @@ class TestPasswordGate:
         assert sess["rounds"] == 3
         assert [x["agent"] for x in sess["seats"]] == ["claude", "gemini", "chatgpt"]
         assert sess["delay"] == 2.0
-        assert sess["seats"][2]["role"] == "Skeptical CFO"
+        assert sess["seats"][2]["role"] == "Devil's Advocate"
 
     def test_seat_without_key_sits_out(self, client, monkeypatch):
         from web import demo
@@ -229,11 +229,11 @@ class TestBoard:
         assert response.status_code == 200, response.get_json()
         return demo._sessions[response.get_json()["session_id"]]["seats"]
 
-    def test_default_board_is_classic(self, client, monkeypatch):
+    def test_default_board_is_the_sales_track(self, client, monkeypatch):
         seats = self._seats(self._start(client, monkeypatch))
-        assert [x["persona"] for x in seats] == ["growth_strategist", "customer_champion", "skeptical_cfo"]
+        assert [x["persona"] for x in seats] == ["cautious_buyer", "brand_builder", "devils_advocate"]
         assert [x["strength"] for x in seats] == [2, 2, 2]
-        assert [x["contrarian"] for x in seats] == ["", "", ""]
+        assert [x["contrarian"] for x in seats] == ["", "", "firm"]
         assert "not any real person" in seats[0]["brief"]
 
     def test_pick_personas_and_strengths(self, client, monkeypatch):
@@ -292,9 +292,9 @@ class TestBoard:
         from web import settings as board_settings
 
         monkeypatch.setenv("DATA_DIR", str(tmp_path))
-        board_settings.save({"default_seats": 5, "free_seats": 5, "default_board": "investors"})
+        board_settings.save({"default_seats": 5, "free_seats": 5, "default_track": "startup"})
         seats = self._seats(self._start(client, monkeypatch))
-        assert [x["persona"] for x in seats] == ["royalty_dealmaker", "numbers_hawk", "brand_builder", "tech_mogul", "heart_investor"]
+        assert [x["persona"] for x in seats] == ["numbers_hawk", "tech_mogul", "heart_investor", "skeptical_cfo", "devils_advocate"]
         assert board_settings.sanitize({"default_seats": 9})["default_seats"] == 5
         assert board_settings.sanitize({"default_seats": "x"})["default_seats"] == 3
 
@@ -346,9 +346,9 @@ class TestBoard:
         from web import settings as board_settings
 
         monkeypatch.setenv("DATA_DIR", str(tmp_path))
-        board_settings.save({"default_board": "buyers", "personas": {"cautious_buyer": {"name": "Wary Owner"}}})
+        board_settings.save({"personas": {"cautious_buyer": {"name": "Wary Owner"}}})
         seats = self._seats(self._start(client, monkeypatch))
-        assert [x["persona"] for x in seats] == ["cautious_buyer", "early_adopter", "customer_champion"]
+        assert [x["persona"] for x in seats] == ["cautious_buyer", "brand_builder", "devils_advocate"]
         assert seats[0]["role"] == "Wary Owner"
 
     def test_page_shows_the_board_picker(self, client, monkeypatch):
@@ -530,7 +530,8 @@ class TestAdmin:
                 "seat2_agent": "claude",
                 "seat3_agent": "off",
                 "starters": "Short | Full question one?\nAnother question",
-                "default_board": "mission",
+                "default_track": "startup",
+                "startup_starters": "Founder Q | Should I raise money now?",
                 "p_altruist_name": "The Giver",
                 "p_altruist_tagline": "",
                 "p_altruist_brief": "",
@@ -539,7 +540,7 @@ class TestAdmin:
         assert r.status_code == 200 and "Saved" in r.get_data(as_text=True)
         page = c.get("/").get_data(as_text=True)
         assert "The Giver" in page and "Full question one?" in page and "2 rounds" in page
-        assert '"default": "mission"' in page
+        assert '"track": "startup"' in page and "Should I raise money now?" in page
         from web import settings as board_settings
 
         saved = board_settings.load()

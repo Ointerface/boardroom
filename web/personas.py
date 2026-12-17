@@ -117,6 +117,34 @@ BOARDS: List[Dict[str, Any]] = [
 BOARD_IDS = [b["id"] for b in BOARDS]
 DEFAULT_BOARD = "classic"
 
+# The switch at the top of the page. Each track has its own starter questions and
+# a recommended board. On a track board the Devil's Advocate always takes the last
+# seat at the table, so every default board has one contrarian.
+CONTRARIAN_ID = "devils_advocate"
+TRACKS: List[Dict[str, Any]] = [
+    {"id": "sales", "name": "Sales & Marketing", "icon": "📣",
+     "audience": "a small or medium business owner",
+     "core": ["cautious_buyer", "brand_builder", "customer_champion", "growth_strategist"]},
+    {"id": "startup", "name": "Startup", "icon": "🚀",
+     "audience": "a founder building a startup",
+     "core": ["numbers_hawk", "tech_mogul", "heart_investor", "skeptical_cfo"]},
+]
+TRACK_IDS = [t["id"] for t in TRACKS]
+DEFAULT_TRACK = "sales"
+
+
+def track(track_id: str) -> Dict[str, Any]:
+    for t in TRACKS:
+        if t["id"] == track_id:
+            return t
+    return TRACKS[0]
+
+
+def track_board(track_id: str, count: int) -> List[str]:
+    """Persona ids for a track's recommended board: core picks, contrarian last."""
+    core = track(track_id)["core"]
+    return [core[i % len(core)] for i in range(max(0, count - 1))] + [CONTRARIAN_ID]
+
 STRENGTHS = {
     1: ("Mild", "Let this view color your advice, but stay open and practical."),
     2: ("Strong", "Argue clearly from this view in every reply."),

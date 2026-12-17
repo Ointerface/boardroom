@@ -255,6 +255,18 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .flames.pop .fl { animation: pop .3s ease; }
 @keyframes pop { 50% { transform: scale(1.3); } }
 .boards .surprise { border-style: dashed; }
+.boards .rec { border-color: var(--accent); }
+.track {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 1.3rem;
+  border-radius: 16px; background: rgba(0,0,0,0.3); border: 1px solid var(--line);
+}
+.track-btn {
+  min-height: 52px; border-radius: 12px; border: none; background: transparent; color: var(--muted);
+  font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer; transition: background .15s ease, color .15s ease;
+}
+.track-btn[aria-checked="true"] { background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00; }
+.track-btn:focus-visible { outline: 3px solid rgba(249,115,22,0.6); outline-offset: 2px; }
+[data-starters][hidden] { display: none; }
 .seat-count { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin: .2rem 0 .9rem; }
 .sc-label { font-weight: 700; font-size: 1.05rem; }
 .stepper { display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,0.16); border-radius: 99px; overflow: hidden; }
@@ -433,6 +445,8 @@ footer form { display: inline; }
   .after .row > * { width: 100%; }
   .boards { display: grid; grid-template-columns: 1fr 1fr; }
   .boards .chip { width: 100%; text-align: center; justify-content: center; }
+  .boards .rec { grid-column: 1 / -1; }
+  .track-btn { font-size: .98rem; }
   .table-grid { grid-template-columns: 1fr; gap: .65rem; }
   .seat-card { flex-direction: row; }
   .seat-main { flex-direction: row; align-items: center; text-align: left; gap: .8rem; padding: .8rem .9rem; }
@@ -457,10 +471,15 @@ footer form { display: inline; }
 <main>
   <section class="hero" id="hero">
     <h1>AI Boardroom</h1>
-    <p>Ask a sales or marketing question and pick your board of AI advisors. They debate it in {{ max_rounds }} rounds, vote, and give you one clear recommendation.</p>
+    <p>Ask <span id="hero-kind">{% if default_track == "startup" %}a question about your startup{% else %}a sales or marketing question{% endif %}</span> and pick your board of AI advisors. They debate it in {{ max_rounds }} rounds, vote, and give you one clear recommendation.</p>
   </section>
 
   <section id="setup" class="card">
+    <div class="track" id="track" role="radiogroup" aria-label="What are you working on?">
+      {% for t in tracks %}
+      <button class="track-btn" type="button" role="radio" data-track="{{ t.id }}" aria-checked="{{ 'true' if t.id == default_track else 'false' }}">{{ t.icon }} {{ t.name }}</button>
+      {% endfor %}
+    </div>
     <label class="ask-label step-title" style="margin-top:0" for="topic-input"><span class="step-n">1</span>What should the boardroom decide?</label>
     <div class="ask-row">
       <textarea id="topic-input" maxlength="2000" placeholder="Type your question, tap the red mic to say it, or pick one below."></textarea>
@@ -489,18 +508,21 @@ footer form { display: inline; }
     </div>
     <div class="mic-status" id="mic-status" aria-live="polite"></div>
 
-    {% if starters %}
+    {% if starters or startup_starters %}
     <div class="starters-title">Or pick a question</div>
-    <div class="chips">
-      {% for s in starters %}
+    {% for tid, list in [('sales', starters), ('startup', startup_starters)] %}
+    <div class="chips" data-starters="{{ tid }}"{% if tid != default_track %} hidden{% endif %}>
+      {% for s in list %}
       <button class="chip" type="button" data-topic="{{ s.question }}">{{ s.label }}</button>
       {% endfor %}
     </div>
+    {% endfor %}
     {% endif %}
 
     {% if seats|length >= 1 %}
     <div class="step-title"><span class="step-n">2</span>Pick your board</div>
     <div class="chips boards" id="boards" role="group" aria-label="Ready made boards">
+      <button class="chip rec" type="button" data-board="track">⭐ Recommended</button>
       {% for b in boards %}
       <button class="chip" type="button" data-board="{{ b.id }}">{{ b.icon }} {{ b.name }}</button>
       {% endfor %}
@@ -593,7 +615,7 @@ footer form { display: inline; }
 <div class="toast" id="toast" role="status"></div>
 
 <script id="seats-data" type="application/json">{{ seats|tojson }}</script>
-<script id="board-data" type="application/json">{{ {"personas": personas, "boards": boards, "default": default_board, "strengths": strengths, "seats": {"default": default_seats, "min": min_seats, "max": max_seats, "free": free_seats}}|tojson }}</script>
+<script id="board-data" type="application/json">{{ {"personas": personas, "boards": boards, "default": default_board, "tracks": tracks, "track": default_track, "strengths": strengths, "seats": {"default": default_seats, "min": min_seats, "max": max_seats, "free": free_seats}}|tojson }}</script>
 <script>
 const AIS = JSON.parse(document.getElementById('seats-data').textContent || '[]');
 let SEATS = [];   // one entry per seat; extra seats reuse the AIs in order
@@ -611,6 +633,18 @@ const BD = JSON.parse(document.getElementById('board-data').textContent || '{}')
 const PERSONAS = BD.personas || {};
 const BOARDS = BD.boards || [];
 const STRENGTHS = BD.strengths || { 1: 'Mild', 2: 'Strong', 3: 'Extreme' };
+const TRACKS = BD.tracks || [];
+let TRACK = BD.track || (TRACKS[0] && TRACKS[0].id) || 'sales';
+// The switch's recommended board: its core picks, with the Devil's Advocate in the last seat.
+function trackBoard(n) {
+  const t = TRACKS.find(x => x.id === TRACK) || TRACKS[0];
+  if (!t) return null;
+  n = n || SEATS.length;
+  const ids = [];
+  for (let i = 0; i < n - 1; i++) ids.push(t.core[i % t.core.length]);
+  ids.push('devils_advocate');
+  return { id: 'track', personas: ids, subtitle: 'Picked for ' + t.name + ', with a Devil\'s Advocate to keep it honest' };
+}
 let BOARD = [];          // the user's pick: one { persona, strength } per seat
 let meetingBoard = [];   // locked in when a meeting starts
 let deckSeat = -1;
@@ -650,7 +684,8 @@ function setSeatCount(n) {
   const before = SEATS.length;
   buildSeats(n);
   if (preset) {
-    BOARD = SEATS.map((_, i) => ({ persona: preset.personas[i % preset.personas.length], strength: old[i] ? old[i].strength : 2 }));
+    const ids = preset.id === 'track' ? trackBoard(n).personas : preset.personas;
+    BOARD = SEATS.map((_, i) => ({ persona: ids[i % ids.length], strength: old[i] ? old[i].strength : 2 }));
   } else {
     BOARD = SEATS.map((_, i) => {
       if (old[i]) return old[i];
@@ -674,7 +709,7 @@ function setSeatCount(n) {
   $('seat-note').textContent = MAX_ROUNDS + ' rounds, ' + (n * MAX_ROUNDS) + ' messages';
 }
 
-function boardFor(id) { return BOARDS.find(b => b.id === id) || BOARDS[0]; }
+function boardFor(id) { return id === 'track' ? trackBoard() : (BOARDS.find(b => b.id === id) || BOARDS[0]); }
 
 function applyBoard(id, animate) {
   const all = SEATS.map((_, i) => i);
@@ -694,6 +729,8 @@ function applyBoard(id, animate) {
 }
 
 function activeBoard() {
+  const tb = trackBoard();
+  if (tb && SEATS.every((_, i) => BOARD[i] && BOARD[i].persona === tb.personas[i])) return tb;
   return BOARDS.find(b => SEATS.every((_, i) => BOARD[i] && BOARD[i].persona === b.personas[i % b.personas.length]));
 }
 
@@ -987,7 +1024,7 @@ async function start() {
     const res = await fetch('/api/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: topic, board: BOARD })
+      body: JSON.stringify({ topic: topic, board: BOARD, track: TRACK })
     });
     if (res.status === 401) { window.location.href = '/login'; return; }
     const data = await res.json().catch(() => ({}));
@@ -1361,9 +1398,22 @@ function setupMic(input) {
   $('again-btn').addEventListener('click', reset);
   $('copy-btn').addEventListener('click', copyAll);
   setupMic(input);
+  // The switch at the top: changes the starter questions and the recommended board.
+  const KIND = { sales: 'a sales or marketing question', startup: 'a question about your startup' };
+  function setTrack(id) {
+    if (!TRACKS.find(t => t.id === id)) return;
+    TRACK = id;
+    document.querySelectorAll('#track .track-btn').forEach(b => b.setAttribute('aria-checked', b.dataset.track === id ? 'true' : 'false'));
+    document.querySelectorAll('[data-starters]').forEach(g => { g.hidden = g.dataset.starters !== id; });
+    const oldTopic = document.querySelector('.chip[data-topic].active');
+    if (oldTopic) { oldTopic.classList.remove('active'); if (input.value === oldTopic.dataset.topic) input.value = ''; }
+    if ($('hero-kind') && KIND[id]) $('hero-kind').textContent = KIND[id];
+    if ($('table-grid') && SEATS.length) { applyBoard('track', true); closeDeck(); }
+  }
+  document.querySelectorAll('#track .track-btn').forEach(b => b.addEventListener('click', () => setTrack(b.dataset.track)));
   if ($('table-grid')) {
     buildSeats(Math.max(SEAT_RANGE.min, Math.min(SEAT_RANGE.max, SEAT_RANGE.default)));
-    applyBoard(BD.default);
+    applyBoard('track');
     setSeatCount(SEATS.length);
     $('seat-minus').addEventListener('click', () => setSeatCount(SEATS.length - 1));
     $('seat-plus').addEventListener('click', () => {

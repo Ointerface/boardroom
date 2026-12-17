@@ -355,6 +355,10 @@ class BaseAgent(ABC):
             }
         return messages
 
+    def _audience(self) -> str:
+        """Who the advice is for; the startup switch sets a founder."""
+        return getattr(self, "audience", "") or "a small or medium business owner"
+
     def _role_line(self) -> str:
         role = (self.role or "").replace("\n", " ").strip()[:40]
         if not role:
@@ -362,7 +366,7 @@ class BaseAgent(ABC):
         brief = (self.role_brief or "").replace("\n", " ").strip()[:700]
         return (
             f"Your seat at the table is {role}. {brief} Argue from that seat in every "
-            "reply, and keep your advice concrete for a small or medium business.\n"
+            f"reply, and keep your advice concrete for {self._audience()}.\n"
         ) + self._contrarian_line()
 
     CONTRARIAN_STYLES = {
@@ -410,7 +414,7 @@ class BaseAgent(ABC):
         rounds = self.total_rounds or 3
         return (
             f"You are {self.agent_name}, one of {len(self.panel)} AI advisors in a short "
-            f"boardroom meeting for a small or medium business owner. The question is: "
+            f"boardroom meeting for {self._audience()}. The question is: "
             f"{safe_topic}.\n"
             f"{self._role_line()}"
             f"{table_line}"
@@ -438,8 +442,8 @@ class BaseAgent(ABC):
         """Write the closing recommendation from the full meeting transcript."""
         self._system_override = (
             "You are the chair of a short boardroom meeting where AI advisors debated a "
-            "business question for a small or medium business owner. Write the final "
-            "recommendation for the owner. Be concrete, plain and brief. Do not use dashes "
+            f"business question for {self._audience()}. Write the final "
+            "recommendation for them. Be concrete, plain and brief. Do not use dashes "
             "as punctuation. Reply with JSON only, no code fences, in exactly this shape:\n"
             '{"recommendation": "one or two sentences: the decision you recommend", '
             '"agreed": ["2 or 3 short points the advisors agreed on"], '

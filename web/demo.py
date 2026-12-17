@@ -265,7 +265,8 @@ def admin():
                         for n in range(1, board_settings.MAX_SEATS + 1)
                     ],
                     "starters": board_settings.parse_starters(f.get("starters", "")),
-                    "default_board": f.get("default_board", ""),
+                    "startup_starters": board_settings.parse_starters(f.get("startup_starters", "")),
+                    "default_track": f.get("default_track", ""),
                     "default_seats": f.get("default_seats", ""),
                     "free_seats": f.get("free_seats", ""),
                     "interest_form_url": f.get("interest_form_url", ""),
@@ -286,6 +287,8 @@ def admin():
         s=current,
         providers=_provider_status(),
         starters_text=board_settings.starters_to_text(current["starters"]),
+        startup_starters_text=board_settings.starters_to_text(current.get("startup_starters", [])),
+        tracks=persona_lib.TRACKS,
         settings_json=json.dumps(current, separators=(",", ":")),
         csrf=_csrf_token(),
         message=message,
@@ -562,6 +565,7 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
             )
             ag.role, ag.role_brief = seat["role"], seat["brief"]
             ag.contrarian = seat.get("contrarian", "")
+            ag.audience = session.get("audience") or ""
             agents.append(ag)
     except Exception as exc:
         event_queue.put({"type": "error", "message": str(exc)})
@@ -682,8 +686,8 @@ def _active_seats(settings: Dict[str, Any]) -> list:
 
 
 def _default_board(settings: Dict[str, Any], count: int) -> list:
-    ids = persona_lib.board(settings.get("default_board", persona_lib.DEFAULT_BOARD))["personas"]
-    return [{"persona": ids[i % len(ids)], "strength": persona_lib.DEFAULT_STRENGTH} for i in range(count)]
+    ids = persona_lib.track_board(settings.get("default_track", persona_lib.DEFAULT_TRACK), count)
+    return [{"persona": pid, "strength": persona_lib.DEFAULT_STRENGTH} for pid in ids]
 
 
 def _free_seats(settings: Dict[str, Any]) -> int:
@@ -741,6 +745,9 @@ def index():
         "demo.html",
         max_rounds=current["rounds"],
         starters=current["starters"],
+        startup_starters=current.get("startup_starters", []),
+        tracks=persona_lib.TRACKS,
+        default_track=current.get("default_track", persona_lib.DEFAULT_TRACK),
         seats=_active_seats(current),
         personas=persona_lib.personas(current.get("personas")),
         persona_groups=persona_lib.GROUPS,
@@ -797,9 +804,12 @@ def start_conversation():
     session_id = uuid.uuid4().hex[:12]
     event_queue: Queue = Queue(maxsize=300)
 
+    track_id = data.get("track") if data.get("track") in persona_lib.TRACK_IDS else current.get("default_track", persona_lib.DEFAULT_TRACK)
     session = {
         "seats": board_seats,
         "topic": topic,
+        "track": track_id,
+        "audience": persona_lib.track(track_id)["audience"],
         "rounds": current["rounds"],
         "event_queue": event_queue,
         "delay": current["delay"],
