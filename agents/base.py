@@ -359,7 +359,7 @@ class BaseAgent(ABC):
         role = (self.role or "").replace("\n", " ").strip()[:40]
         if not role:
             return self._contrarian_line()
-        brief = (self.role_brief or "").replace("\n", " ").strip()[:300]
+        brief = (self.role_brief or "").replace("\n", " ").strip()[:700]
         return (
             f"Your seat at the table is {role}. {brief} Argue from that seat in every "
             "reply, and keep your advice concrete for a small or medium business.\n"
@@ -444,7 +444,14 @@ class BaseAgent(ABC):
             '{"recommendation": "one or two sentences: the decision you recommend", '
             '"agreed": ["2 or 3 short points the advisors agreed on"], '
             '"watch_out": "one sentence on the main risk or open disagreement", '
-            '"next_steps": ["3 short, specific actions for this week or month"]}'
+            '"next_steps": ["3 short, specific actions for this week or month"], '
+            '"votes": [{"name": "advisor name exactly as listed", "vote": "Go or Wait or No", '
+            '"why": "one short sentence from that advisor\'s final position"}], '
+            '"agreement": "a whole number from 0 to 100 for how much the advisors agree"}\n'
+            "Give one vote for every advisor, judged from where each one ended the meeting."
+        )
+        advisors = ", ".join(
+            (f"{p['name']} ({p['role']})" if p.get("role") else p["name"]) for p in self.panel
         )
         try:
             messages = [
@@ -452,7 +459,8 @@ class BaseAgent(ABC):
                     "role": "user",
                     "content": (
                         f"The question was: {self._safe_topic()}\n\n"
-                        f"The meeting transcript:\n\n{transcript}\n\n"
+                        + (f"The advisors were: {advisors}.\n\n" if advisors else "")
+                        + f"The meeting transcript:\n\n{transcript}\n\n"
                         "Write the final recommendation as JSON now."
                     ),
                 }

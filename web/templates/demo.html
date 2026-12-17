@@ -133,17 +133,59 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .chip:hover { border-color: rgba(249,115,22,0.6); background: rgba(249,115,22,0.08); }
 .chip.active { border-color: var(--accent); background: rgba(249,115,22,0.16); color: #fed7aa; }
 
-.devil { margin-top: 1.3rem; padding: 1rem 1.1rem; border-radius: 16px; border: 1px dashed var(--line); }
-.devil-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .7rem; margin-bottom: .7rem; }
-.devil-head b { font-size: 1.05rem; }
-.devil-head span { font-size: .95rem; color: var(--muted); }
-.devil .chips + .chips { margin-top: .6rem; }
-.devil .chip { min-height: 46px; }
-.devil .chip.active { border-color: var(--devil); background: rgba(251,113,133,0.14); color: #fecdd3; }
-.devil .levels[hidden] { display: none; }
-.devil-help { margin-top: .6rem; font-size: .95rem; color: var(--muted); min-height: 1.3rem; }
-.msg .tag { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #1a0610; background: var(--devil); padding: .15rem .5rem; border-radius: 999px; }
-.msg.contrarian { border-color: rgba(251,113,133,0.45); background: linear-gradient(180deg, rgba(251,113,133,0.08), var(--panel)); }
+/* ---------- Pick your board ---------- */
+.step-title { display: flex; align-items: center; gap: .6rem; margin: 1.8rem 0 .85rem; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.01em; }
+.step-n { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 1rem; font-weight: 800; background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00; }
+.boards .chip { font-weight: 700; }
+.board-sub { margin-top: .7rem; color: var(--muted); font-size: 1rem; min-height: 1.5rem; }
+.table-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .8rem; margin-top: 1rem; }
+.seat-card {
+  position: relative; display: flex; flex-direction: column; border-radius: 20px; overflow: hidden;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--c) 22%, transparent), rgba(255,255,255,0.03) 60%);
+  border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent);
+}
+.seat-text { display: flex; flex-direction: column; align-items: center; gap: .2rem; }
+.seat-main {
+  flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: .2rem;
+  padding: 1rem .9rem .7rem; background: none; border: none; color: var(--text);
+}
+.seat-main:focus-visible, .flames:focus-visible, .persona-card:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.ai-name { font-size: .92rem; font-weight: 700; color: var(--c); }
+.p-icon { font-size: 2.3rem; line-height: 1.2; margin: .2rem 0; }
+.p-name { font-size: 1.15rem; font-weight: 800; line-height: 1.25; color: #fff; }
+.p-tag { font-size: .95rem; color: var(--muted); line-height: 1.35; }
+.swap { margin-top: .45rem; font-size: .85rem; font-weight: 700; color: var(--c); }
+.flames {
+  display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 50px;
+  background: rgba(0,0,0,0.25); border: none; border-top: 1px solid var(--line); color: var(--text);
+  font-size: 1rem; font-weight: 700;
+}
+.flames .fl { font-size: 1.15rem; letter-spacing: .05em; }
+.flames .fl i { font-style: normal; filter: grayscale(1); opacity: .3; }
+.deck { margin-top: 1rem; padding: 1rem; border-radius: 18px; background: rgba(0,0,0,0.3); border: 1px solid var(--line); }
+.deck[hidden] { display: none; }
+.deck-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.deck-head b { font-size: 1.1rem; }
+.deck-close { min-height: 44px; padding: .4rem 1rem; border-radius: 12px; background: transparent; border: 1px solid var(--line); color: var(--muted); font-weight: 700; }
+.deck-group { margin: 1rem 0 .5rem; font-size: .85rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.deck-row { display: flex; gap: .7rem; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .5rem; -webkit-overflow-scrolling: touch; }
+.persona-card {
+  flex: 0 0 170px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: flex-start; gap: .15rem;
+  padding: .85rem; border-radius: 16px; text-align: left; color: var(--text);
+  background: linear-gradient(170deg, color-mix(in srgb, var(--c) 20%, transparent), rgba(255,255,255,0.03));
+  border: 1.5px solid color-mix(in srgb, var(--c) 40%, transparent);
+}
+.persona-card .p-icon { font-size: 1.8rem; margin: 0; }
+.persona-card b { font-size: 1.02rem; line-height: 1.25; }
+.persona-card span:last-child { font-size: .88rem; color: var(--muted); line-height: 1.3; }
+.persona-card.active { border-color: #fff; box-shadow: 0 0 0 2px var(--c); }
+.fiction-note { margin-top: .9rem; font-size: .9rem; color: var(--dim); text-align: center; }
+.start-step { margin-top: 1.8rem; }
+.seat-card.flip { animation: flip .45s ease both; }
+@keyframes flip { 0% { transform: perspective(700px) rotateY(85deg); opacity: .3; } 100% { transform: none; opacity: 1; } }
+.flames.pop .fl { animation: pop .3s ease; }
+@keyframes pop { 50% { transform: scale(1.3); } }
+.boards .surprise { border-style: dashed; }
 
 .start-btn {
   width: 100%; margin-top: 1.6rem; min-height: 70px; border: none; border-radius: 18px;
@@ -209,6 +251,33 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .note { text-align: center; color: var(--muted); font-size: 1.05rem; margin: 1.25rem 0; }
 .note.err { color: #fecaca; }
 
+.live { display: flex; gap: .5rem; width: 100%; overflow-x: auto; }
+.live-seat {
+  display: flex; align-items: center; gap: .4rem; padding: .35rem .7rem; border-radius: 999px; white-space: nowrap;
+  font-size: .9rem; font-weight: 700; color: var(--muted); border: 1.5px solid transparent; transition: all .25s ease;
+}
+.live-seat small { font-weight: 600; opacity: .75; }
+.live-seat.speaking { color: #fff; border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: 0 0 18px -4px var(--c); }
+.progress { flex-wrap: wrap; }
+
+/* ---------- The vote ---------- */
+.score { margin-top: 2rem; padding: clamp(1.2rem, 4vw, 1.8rem); border-radius: 24px; background: var(--panel); border: 1px solid var(--line); animation: rise .5s ease both; }
+.vote { display: flex; align-items: flex-start; gap: .8rem; padding: .8rem 0; border-top: 1px solid var(--line); }
+.vote:first-of-type { border-top: none; }
+.vote .p-icon { font-size: 1.7rem; margin: 0; }
+.vote .who { flex: 1; min-width: 0; }
+.vote .who b { font-size: 1.05rem; }
+.vote .who .persona { color: var(--c); font-weight: 700; font-size: .95rem; }
+.vote .who p { color: var(--muted); font-size: 1rem; line-height: 1.45; margin-top: .15rem; }
+.badge { flex: none; min-width: 74px; text-align: center; padding: .35rem .8rem; border-radius: 999px; font-weight: 800; font-size: 1rem; }
+.badge.go { background: rgba(52,211,153,0.18); color: #6ee7b7; }
+.badge.wait { background: rgba(245,158,11,0.18); color: #fcd34d; }
+.badge.no { background: rgba(239,68,68,0.18); color: #fca5a5; }
+.meter { margin-top: 1rem; }
+.meter-top { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: .45rem; }
+.meter-bar { height: 14px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; }
+.meter-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ef4444, #f59e0b 50%, #34d399); background-size: var(--full, 100%) 100%; }
+
 /* ---------- Final recommendation ---------- */
 .reco {
   margin: 2rem 0 1.25rem; padding: clamp(1.4rem, 4.5vw, 2.2rem);
@@ -268,6 +337,16 @@ footer form { display: inline; }
   .msg .avatar { width: 38px; height: 38px; font-size: 1.05rem; }
   .msg .round { margin-left: 0; width: 100%; }
   .after .row > * { width: 100%; }
+  .boards { display: grid; grid-template-columns: 1fr 1fr; }
+  .boards .chip { width: 100%; text-align: center; justify-content: center; }
+  .table-grid { grid-template-columns: 1fr; gap: .65rem; }
+  .seat-card { flex-direction: row; }
+  .seat-main { flex-direction: row; align-items: center; text-align: left; gap: .8rem; padding: .8rem .9rem; }
+  .seat-main .p-icon { font-size: 2rem; margin: 0; }
+  .seat-text { align-items: flex-start; min-width: 0; }
+  .seat-main .swap { display: none; }
+  .flames { flex-direction: column; gap: .1rem; min-width: 92px; border-top: none; border-left: 1px solid var(--line); font-size: .9rem; }
+  .persona-card { flex-basis: 150px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -284,19 +363,11 @@ footer form { display: inline; }
 <main>
   <section class="hero" id="hero">
     <h1>AI Boardroom</h1>
-    <p>Ask a sales or marketing question. {{ {2: 'Two', 3: 'Three'}.get(seats|length, seats|length) }} AI advisors debate it in {{ max_rounds }} rounds, then give you one clear recommendation.</p>
-    <div class="seats" aria-label="Advisors at the table">
-      {% for s in seats %}
-      <div class="seat" style="--c: {{ s.color }}">
-        <div class="avatar" aria-hidden="true">{{ s.name[0] }}</div>
-        <div class="who"><b>{{ s.name }}</b><span>{{ s.role }}</span></div>
-      </div>
-      {% endfor %}
-    </div>
+    <p>Ask a sales or marketing question and pick your board. {{ {2: 'Two', 3: 'Three'}.get(seats|length, seats|length) }} AI advisors debate it in {{ max_rounds }} rounds, vote, and give you one clear recommendation.</p>
   </section>
 
   <section id="setup" class="card">
-    <label class="ask-label" for="topic-input">What should the boardroom decide?</label>
+    <label class="ask-label step-title" style="margin-top:0" for="topic-input"><span class="step-n">1</span>What should the boardroom decide?</label>
     <div class="ask-row">
       <textarea id="topic-input" maxlength="500" placeholder="Type your question, tap the red mic to say it, or pick one below."></textarea>
       <div class="mic-wrap">
@@ -318,22 +389,30 @@ footer form { display: inline; }
     {% endif %}
 
     {% if seats|length >= 2 %}
-    <div class="devil" id="devil">
-      <div class="devil-head"><b>Devil's advocate</b><span>Optional: one advisor pushes back on the others.</span></div>
-      <div class="chips" id="devil-pick" role="radiogroup" aria-label="Who plays devil's advocate">
-        <button class="chip active" type="button" role="radio" aria-checked="true" data-agent="none">None</button>
-        {% for s in seats %}{% if s.agent not in seats[:loop.index0]|map(attribute='agent')|list %}
-        <button class="chip" type="button" role="radio" aria-checked="false" data-agent="{{ s.agent }}">{{ s.name }}</button>
-        {% endif %}{% endfor %}
-      </div>
-      <div class="chips levels" id="devil-level" role="radiogroup" aria-label="How hard it pushes back" hidden>
-        <button class="chip" type="button" role="radio" aria-checked="false" data-level="gentle">Gentle</button>
-        <button class="chip active" type="button" role="radio" aria-checked="true" data-level="firm">Firm</button>
-        <button class="chip" type="button" role="radio" aria-checked="false" data-level="tough">Tough</button>
-      </div>
-      <div class="devil-help" id="devil-help"></div>
+    <div class="step-title"><span class="step-n">2</span>Pick your board</div>
+    <div class="chips boards" id="boards" role="group" aria-label="Ready made boards">
+      {% for b in boards %}
+      <button class="chip" type="button" data-board="{{ b.id }}">{{ b.icon }} {{ b.name }}</button>
+      {% endfor %}
+      <button class="chip surprise" type="button" data-board="surprise">🎲 Surprise me</button>
     </div>
+    <p class="board-sub" id="board-sub"></p>
+    <div class="table-grid" id="table-grid"></div>
+    <div class="deck" id="deck" hidden>
+      <div class="deck-head"><b id="deck-title">Pick a persona</b><button class="deck-close" id="deck-close" type="button">Done</button></div>
+      {% for g in persona_groups %}
+      <div class="deck-group">{{ g.name }}</div>
+      <div class="deck-row">
+        {% for pid, p in personas.items() if p.group == g.id %}
+        <button class="persona-card" type="button" data-persona="{{ pid }}" style="--c: {{ p.color }}"><span class="p-icon" aria-hidden="true">{{ p.icon }}</span><b>{{ p.name }}</b><span>{{ p.tagline }}</span></button>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    <p class="fiction-note">Personas are fictional characters played by AI, not real people.</p>
     {% endif %}
+
+    <div class="step-title start-step"><span class="step-n">3</span>Start the meeting</div>
 
     <button id="start-btn" class="start-btn" type="button"{% if seats|length < 2 %} disabled{% endif %}>Start the meeting</button>
     <p class="start-note">{{ max_rounds }} rounds. Each advisor speaks once per round.</p>
@@ -346,17 +425,19 @@ footer form { display: inline; }
       <h2 id="q-text"></h2>
     </div>
     <div class="progress">
+      <div class="live" id="live" aria-hidden="true"></div>
       <div class="label" id="round-label">Round 1 of {{ max_rounds }}</div>
       <div class="dots" id="dots" aria-hidden="true">{% for n in range(max_rounds) %}<i></i>{% endfor %}</div>
       <button class="stop-btn" id="stop-btn" type="button">Stop</button>
     </div>
     <div id="messages"></div>
+    <div id="score-slot"></div>
     <div id="reco-slot"></div>
     <div class="after" id="after">
       <p>Want help putting this into action?</p>
       <div class="row">
         <a class="btn-primary" href="{{ power_hour_url }}" target="_blank" rel="noopener">⚡ Book an AI Power Hour</a>
-        <button class="btn-ghost" id="again-btn" type="button">Ask another question</button>
+        <button class="btn-ghost" id="again-btn" type="button">🔁 Rematch with a new board</button>
         <button class="btn-ghost" id="copy-btn" type="button">Copy</button>
       </div>
     </div>
@@ -372,6 +453,7 @@ footer form { display: inline; }
 <div class="toast" id="toast" role="status"></div>
 
 <script id="seats-data" type="application/json">{{ seats|tojson }}</script>
+<script id="board-data" type="application/json">{{ {"personas": personas, "boards": boards, "default": default_board, "strengths": strengths}|tojson }}</script>
 <script>
 const SEATS = JSON.parse(document.getElementById('seats-data').textContent || '[]');
 const MAX_ROUNDS = {{ max_rounds|int }};
@@ -384,52 +466,95 @@ let thinkingEl = null;
 let chain = Promise.resolve();   // keeps the on-screen steps in order
 let transcript = [];
 let recoText = '';
-const DEVIL = { agent: 'none', level: 'firm' };   // the user's pick on the setup screen
-let meetingDevil = { agent: 'none', level: 'firm' }; // locked in when a meeting starts
-const LEVEL_NAMES = { gentle: 'Gentle', firm: 'Firm', tough: 'Tough' };
-const LEVEL_HELP = {
-  gentle: 'raises friendly doubts and points out risks.',
-  firm: 'pushes back on every idea and argues for another path.',
-  tough: 'takes the opposite side and stress tests everything.'
-};
+const BD = JSON.parse(document.getElementById('board-data').textContent || '{}');
+const PERSONAS = BD.personas || {};
+const BOARDS = BD.boards || [];
+const STRENGTHS = BD.strengths || { 1: 'Mild', 2: 'Strong', 3: 'Extreme' };
+let BOARD = [];          // the user's pick: one { persona, strength } per seat
+let meetingBoard = [];   // locked in when a meeting starts
+let deckSeat = -1;
 
-function isDevil(seat) {
-  if (!seat || meetingDevil.agent === 'none') return false;
-  return seat === SEATS.find(s => s.agent === meetingDevil.agent);
+function flames(n) {
+  let out = '';
+  for (let k = 1; k <= 3; k++) out += k <= n ? '🔥' : '<i>🔥</i>';
+  return out;
 }
 
-function pickInGroup(group, btn) {
-  group.querySelectorAll('.chip').forEach(c => {
-    const on = c === btn;
-    c.classList.toggle('active', on);
-    c.setAttribute('aria-checked', on ? 'true' : 'false');
-  });
+function boardFor(id) { return BOARDS.find(b => b.id === id) || BOARDS[0]; }
+
+function applyBoard(id, animate) {
+  const all = SEATS.map((_, i) => i);
+  if (id === 'surprise') {
+    const ids = Object.keys(PERSONAS);
+    for (let k = ids.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [ids[k], ids[r]] = [ids[r], ids[k]]; }
+    BOARD = SEATS.map((_, i) => ({ persona: ids[i % ids.length], strength: 1 + Math.floor(Math.random() * 3) }));
+    renderTable(all);
+    document.querySelector('#boards .surprise').classList.add('active');
+    return;
+  }
+  const b = boardFor(id);
+  if (!b) return;
+  BOARD = SEATS.map((_, i) => ({ persona: b.personas[i % b.personas.length], strength: 2 }));
+  renderTable(animate ? all : null);
 }
 
-function updateDevilHelp() {
-  const help = $('devil-help');
-  if (!help) return;
-  if (DEVIL.agent === 'none') { help.textContent = ''; return; }
-  const seat = SEATS.find(s => s.agent === DEVIL.agent);
-  help.textContent = (seat ? seat.name : 'This advisor') + ' ' + LEVEL_HELP[DEVIL.level];
+function activeBoard() {
+  return BOARDS.find(b => SEATS.every((_, i) => BOARD[i] && BOARD[i].persona === b.personas[i % b.personas.length]));
 }
 
-if ($('devil')) {
-  $('devil-pick').addEventListener('click', (e) => {
-    const btn = e.target.closest('.chip');
-    if (!btn) return;
-    pickInGroup($('devil-pick'), btn);
-    DEVIL.agent = btn.dataset.agent;
-    $('devil-level').hidden = DEVIL.agent === 'none';
-    updateDevilHelp();
-  });
-  $('devil-level').addEventListener('click', (e) => {
-    const btn = e.target.closest('.chip');
-    if (!btn) return;
-    pickInGroup($('devil-level'), btn);
-    DEVIL.level = btn.dataset.level;
-    updateDevilHelp();
-  });
+function renderTable(flip, pop) {
+  const grid = $('table-grid');
+  if (!grid) return;
+  grid.innerHTML = SEATS.map((seat, i) => {
+    const pick = BOARD[i];
+    const p = PERSONAS[pick.persona] || {};
+    const fx = (flip || []).includes(i) ? ' flip' : '';
+    return '<div class="seat-card' + fx + '" style="--c:' + esc(p.color || seat.color) + '">' +
+      '<button class="seat-main" type="button" data-seat="' + i + '" aria-label="' + esc(seat.name) + ' plays ' + esc(p.name) + '. Tap to change.">' +
+      '<span class="p-icon" aria-hidden="true">' + esc(p.icon || '') + '</span>' +
+      '<span class="seat-text"><b class="p-name">' + esc(p.name || '') + '</b>' +
+      '<span class="ai-name">played by ' + esc(seat.name) + '</span>' +
+      '<span class="p-tag">' + esc(p.tagline || '') + '</span>' +
+      '<span class="swap">Tap to change</span></span></button>' +
+      '<button class="flames' + (pop === i ? ' pop' : '') + '" type="button" data-flames="' + i + '" aria-label="Strength ' + esc(STRENGTHS[pick.strength]) + '. Tap to change.">' +
+      '<span class="fl" aria-hidden="true">' + flames(pick.strength) + '</span>' + esc(STRENGTHS[pick.strength]) + '</button></div>';
+  }).join('');
+  const active = activeBoard();
+  document.querySelectorAll('#boards .chip').forEach(c => c.classList.toggle('active', !!active && c.dataset.board === active.id));
+  const sub = $('board-sub');
+  if (sub) sub.textContent = (active && active.subtitle ? active.subtitle + '. ' : '') + 'Tap a card to swap in any persona, or the flames to set how strongly it argues.';
+}
+
+function openDeck(i) {
+  deckSeat = i;
+  $('deck-title').textContent = 'Who should ' + SEATS[i].name + ' play?';
+  document.querySelectorAll('.persona-card').forEach(c => c.classList.toggle('active', c.dataset.persona === BOARD[i].persona));
+  $('deck').hidden = false;
+  const current = document.querySelector('.persona-card.active');
+  if (current) current.scrollIntoView({ block: 'nearest', inline: 'center' });
+  $('deck').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function closeDeck() { deckSeat = -1; if ($('deck')) $('deck').hidden = true; }
+
+function personaOf(seat) {
+  const i = SEATS.indexOf(seat);
+  const pick = meetingBoard[i];
+  if (!pick) return null;
+  return Object.assign({ strength: pick.strength }, PERSONAS[pick.persona] || {});
+}
+
+function renderLive() {
+  $('live').innerHTML = SEATS.map((seat, i) => {
+    const p = personaOf(seat) || {};
+    return '<span class="live-seat" data-live="' + i + '" style="--c:' + esc(p.color || seat.color) + '">' +
+      esc(p.icon || '') + ' ' + esc(p.name || seat.name) + ' <small>(' + esc(seat.name) + ')</small></span>';
+  }).join('');
+}
+
+function setSpeaking(seat) {
+  const i = SEATS.indexOf(seat);
+  document.querySelectorAll('.live-seat').forEach(el => el.classList.toggle('speaking', String(i) === el.dataset.live));
 }
 
 function later(fn) { chain = chain.then(fn); }
@@ -475,14 +600,13 @@ function setRound(n, finished) {
 
 function bubble(seat, round) {
   const el = document.createElement('article');
-  const devil = isDevil(seat);
-  el.className = devil ? 'msg contrarian' : 'msg';
-  el.style.setProperty('--c', devil ? 'var(--devil)' : (seat.color || '#94a3b8'));
+  const p = personaOf(seat);
+  el.className = 'msg';
+  el.style.setProperty('--c', (p && p.color) || seat.color || '#94a3b8');
   el.innerHTML =
-    '<div class="avatar" aria-hidden="true">' + esc((seat.name || '?')[0]) + '</div>' +
-    '<div class="body"><div class="head"><span class="name">' + esc(seat.name) + '</span>' +
-    (seat.role ? '<span class="role">' + esc(seat.role) + '</span>' : '') +
-    (devil ? '<span class="tag">Devil\'s advocate · ' + esc(LEVEL_NAMES[meetingDevil.level] || '') + '</span>' : '') +
+    '<div class="avatar" aria-hidden="true">' + esc(p && p.icon ? p.icon : (seat.name || '?')[0]) + '</div>' +
+    '<div class="body"><div class="head"><span class="name">' + esc(p ? p.name : seat.name) + '</span>' +
+    (p ? '<span class="role">played by ' + esc(seat.name) + ' · ' + esc(STRENGTHS[p.strength] || '') + '</span>' : (seat.role ? '<span class="role">' + esc(seat.role) + '</span>' : '')) +
     (round ? '<span class="round">Round ' + round + '</span>' : '') +
     '</div><div class="text"></div></div>';
   return el;
@@ -494,9 +618,10 @@ function showThinking(agent, round) {
   removeThinking();
   if (round) setRound(round);
   const seat = seatFor(agent);
+  setSpeaking(seat);
   thinkingEl = bubble(seat, round);
   thinkingEl.classList.add('thinking');
-  thinkingEl.querySelector('.text').innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span>' + esc(seat.name) + ' is thinking</span>';
+  thinkingEl.querySelector('.text').innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span>' + esc((personaOf(seat) || seat).name) + ' is thinking</span>';
   $('messages').appendChild(thinkingEl);
   follow(thinkingEl);
 }
@@ -508,8 +633,10 @@ function revealMessage(sender, content, meta) {
     const seat = seatFor(sender);
     const round = (meta && meta.round) || 0;
     if (round) setRound(round);
-    const label = [seat.role, isDevil(seat) ? "devil's advocate" : ''].filter(Boolean).join(', ');
-    transcript.push(seat.name + (label ? ' (' + label + ')' : '') + ': ' + content);
+    setSpeaking(seat);
+    const p = personaOf(seat);
+    transcript.push(p ? p.name + ' (played by ' + seat.name + ', ' + (STRENGTHS[p.strength] || '') + '): ' + content
+                      : seat.name + (seat.role ? ' (' + seat.role + ')' : '') + ': ' + content);
     const el = bubble(seat, round);
     const text = el.querySelector('.text');
     $('messages').appendChild(el);
@@ -540,11 +667,12 @@ function note(text, isErr) {
 
 function recoLoading(agent) {
   removeThinking();
+  setSpeaking(null);
   setRound(MAX_ROUNDS, true);
   const seat = seatFor(agent);
   $('reco-slot').innerHTML =
     '<section class="reco loading"><div class="eyebrow">★ Final recommendation</div>' +
-    '<h3>' + esc(seat.name) + ' is writing up what the board decided</h3>' +
+    '<h3>' + esc(seat.name) + ' is counting the votes and writing up what the board decided</h3>' +
     '<div class="shimmer" style="width:92%"></div><div class="shimmer" style="width:78%"></div><div class="shimmer" style="width:64%"></div></section>';
   follow($('reco-slot'));
 }
@@ -565,10 +693,44 @@ function showReco(data, agent) {
     ((data.next_steps || []).length ? '\n\nNext steps:\n' + data.next_steps.map((a, i) => (i + 1) + '. ' + a).join('\n') : '') +
     ((data.agreed || []).length ? '\n\nWhere the board agrees:\n' + data.agreed.map(a => '* ' + a).join('\n') : '') +
     (data.watch_out ? '\n\nWatch out: ' + data.watch_out : '');
-  $('reco-slot').firstChild.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  showScore(data);
+  const votes = (data.votes || []).map(v => '* ' + v.name + ': ' + v.vote + (v.why ? ' (' + v.why + ')' : '')).join('\n');
+  if (votes) recoText = 'The vote:\n' + votes + (data.agreement != null ? '\nAgreement: ' + data.agreement + '%' : '') + '\n\n' + recoText;
+  ($('score-slot').firstChild || $('reco-slot').firstChild).scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+function voteSeat(name) {
+  const n = String(name || '').toLowerCase();
+  return SEATS.find(s => n === s.name.toLowerCase()) ||
+    SEATS.find(s => n.startsWith(s.name.toLowerCase())) ||
+    SEATS.find(s => { const p = personaOf(s); return p && n.includes(String(p.name).toLowerCase()); });
+}
+
+function showScore(data) {
+  const votes = data.votes || [];
+  if (!votes.length && data.agreement == null) { $('score-slot').innerHTML = ''; return; }
+  const rows = votes.map(v => {
+    const seat = voteSeat(v.name);
+    const p = seat ? personaOf(seat) : null;
+    const cls = { Go: 'go', Wait: 'wait', No: 'no' }[v.vote] || 'wait';
+    return '<div class="vote" style="--c:' + esc((p && p.color) || '#94a3b8') + '">' +
+      '<span class="p-icon" aria-hidden="true">' + esc(p ? p.icon : '🗳️') + '</span>' +
+      '<div class="who"><b>' + esc(p ? p.name : v.name) + '</b>' + (p ? ' <span class="persona">played by ' + esc(seat.name) + '</span>' : '') +
+      (v.why ? '<p>' + esc(v.why) + '</p>' : '') + '</div>' +
+      '<span class="badge ' + cls + '">' + esc(v.vote) + '</span></div>';
+  }).join('');
+  let meter = '';
+  if (data.agreement != null) {
+    const a = Math.max(0, Math.min(100, Number(data.agreement) || 0));
+    const word = a >= 70 ? 'Strong agreement' : (a >= 40 ? 'Split board' : 'Deep split');
+    meter = '<div class="meter"><div class="meter-top"><span>' + word + '</span><span>' + a + '%</span></div>' +
+      '<div class="meter-bar" role="img" aria-label="' + word + ', ' + a + ' percent"><i style="width:' + a + '%; --full:' + (a ? (10000 / a) : 100) + '%"></i></div></div>';
+  }
+  $('score-slot').innerHTML = '<section class="score"><div class="eyebrow">🗳️ The vote</div>' + rows + meter + '</section>';
 }
 
 function finish() {
+  setSpeaking(null);
   removeThinking();
   $('stop-btn').style.display = 'none';
   const loading = document.querySelector('.reco.loading');
@@ -593,19 +755,22 @@ async function start() {
     const res = await fetch('/api/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: topic, contrarian: DEVIL.agent, contrarian_level: DEVIL.level })
+      body: JSON.stringify({ topic: topic, board: BOARD })
     });
     if (res.status === 401) { window.location.href = '/login'; return; }
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.session_id) throw new Error(data.error || 'Something went wrong. Please try again.');
     sessionId = data.session_id;
-    meetingDevil = { agent: DEVIL.agent, level: DEVIL.level };
+    meetingBoard = BOARD.map(b => Object.assign({}, b));
+    closeDeck();
+    renderLive();
     transcript = [];
     recoText = '';
     chain = Promise.resolve();
     $('q-text').textContent = topic;
     $('messages').innerHTML = '';
     $('reco-slot').innerHTML = '';
+    $('score-slot').innerHTML = '';
     $('after').style.display = 'none';
     $('stop-btn').style.display = '';
     $('stop-btn').disabled = false;
@@ -665,7 +830,9 @@ function reset() {
   $('meeting').style.display = 'none';
   $('setup').style.display = '';
   $('hero').style.display = '';
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const boards = $('boards');
+  if (boards) boards.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  else window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 async function copyAll() {
@@ -742,6 +909,37 @@ function setupMic(input) {
   $('again-btn').addEventListener('click', reset);
   $('copy-btn').addEventListener('click', copyAll);
   setupMic(input);
+  if ($('table-grid')) {
+    applyBoard(BD.default);
+    $('boards').addEventListener('click', (e) => {
+      const chip = e.target.closest('.chip[data-board]');
+      if (chip) { applyBoard(chip.dataset.board, true); closeDeck(); }
+    });
+    $('table-grid').addEventListener('click', (e) => {
+      const fl = e.target.closest('[data-flames]');
+      if (fl) {
+        const i = Number(fl.dataset.flames);
+        BOARD[i].strength = BOARD[i].strength % 3 + 1;
+        renderTable(null, i);
+        const again = document.querySelector('[data-flames="' + i + '"]');
+        if (again) again.focus();
+        return;
+      }
+      const main = e.target.closest('[data-seat]');
+      if (main) openDeck(Number(main.dataset.seat));
+    });
+    $('deck').addEventListener('click', (e) => {
+      const card = e.target.closest('.persona-card');
+      if (!card || deckSeat < 0) return;
+      const i = deckSeat;
+      BOARD[i].persona = card.dataset.persona;
+      closeDeck();
+      renderTable([i]);
+      const again = document.querySelector('[data-seat="' + i + '"]');
+      if (again) again.focus();
+    });
+    $('deck-close').addEventListener('click', closeDeck);
+  }
 })();
 </script>
 </body>

@@ -17,6 +17,8 @@ import threading
 from pathlib import Path
 from typing import Any, Dict, List
 
+from web import personas as persona_lib
+
 DEFAULT_STARTERS: List[Dict[str, str]] = [
     {
         "label": "Replace or enhance our CRM?",
@@ -75,6 +77,10 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "delay": 2.0,
     "seats": DEFAULT_SEATS,
     "starters": DEFAULT_STARTERS,
+    # Preset board that is picked when the page opens.
+    "default_board": persona_lib.DEFAULT_BOARD,
+    # Admin edits to personas: id -> {"name", "tagline", "brief"}.
+    "personas": {},
 }
 
 MAX_SEATS = 3
@@ -121,6 +127,23 @@ def sanitize(raw: Dict[str, Any], base: Dict[str, Any] | None = None) -> Dict[st
             label = _clean_text(item.get("label"), q[:40], 40)
             starters.append({"label": label, "question": q})
         out["starters"] = starters
+    if raw.get("default_board") in persona_lib.BOARD_IDS:
+        out["default_board"] = raw["default_board"]
+    if isinstance(raw.get("personas"), dict):
+        edits = {}
+        for pid, item in raw["personas"].items():
+            if pid not in persona_lib.DEFAULT_PERSONAS or not isinstance(item, dict):
+                continue
+            base_p = persona_lib.DEFAULT_PERSONAS[pid]
+            clean = {
+                "name": _clean_text(item.get("name"), base_p["name"], 40),
+                "tagline": _clean_text(item.get("tagline"), base_p["tagline"], 60),
+                "brief": _clean_text(item.get("brief"), base_p["brief"], 300),
+            }
+            changed = {k: v for k, v in clean.items() if v != base_p[k]}
+            if changed:
+                edits[pid] = changed
+        out["personas"] = edits
     return out
 
 

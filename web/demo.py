@@ -36,6 +36,7 @@ from agents import create_agent, list_available_agents
 from core.common import setup_logging
 from core.config import config
 from core.queue import SQLiteQueue
+from web import personas as persona_lib
 from web import settings as board_settings
 
 # ---------------------------------------------------------------------------
@@ -256,14 +257,19 @@ def admin():
                     "rounds": f.get("rounds"),
                     "delay": f.get("delay"),
                     "seats": [
-                        {
-                            "agent": f.get(f"seat{n}_agent", "off"),
-                            "role": f.get(f"seat{n}_role", ""),
-                            "brief": f.get(f"seat{n}_brief", ""),
-                        }
+                        {"agent": f.get(f"seat{n}_agent", "off"), "role": "Advisor", "brief": ""}
                         for n in range(1, board_settings.MAX_SEATS + 1)
                     ],
                     "starters": board_settings.parse_starters(f.get("starters", "")),
+                    "default_board": f.get("default_board", ""),
+                    "personas": {
+                        pid: {
+                            "name": f.get(f"p_{pid}_name", ""),
+                            "tagline": f.get(f"p_{pid}_tagline", ""),
+                            "brief": f.get(f"p_{pid}_brief", ""),
+                        }
+                        for pid in persona_lib.DEFAULT_PERSONAS
+                    },
                 }
             )
             message = "Saved. New debates use these settings now."
@@ -283,6 +289,8 @@ def admin():
             for n in range(board_settings.MAX_SEATS)
         ],
         beta_password_set=bool(_password()),
+        personas=persona_lib.personas(current.get("personas")),
+        boards=persona_lib.BOARDS,
     )
 
 
@@ -474,7 +482,21 @@ def _parse_summary(text: str) -> Optional[Dict[str, Any]]:
         "agreed": as_list(data.get("agreed")),
         "watch_out": str(data.get("watch_out", "")).strip(),
         "next_steps": as_list(data.get("next_steps")),
+        "votes": [],
     }
+    votes = data.get("votes")
+    if isinstance(votes, list):
+        for v in votes[:6]:
+            if not isinstance(v, dict):
+                continue
+            vote = str(v.get("vote", "")).strip().capitalize()
+            name = str(v.get("name", "")).strip()[:40]
+            if name and vote in ("Go", "Wait", "No"):
+                out["votes"].append({"name": name, "vote": vote, "why": str(v.get("why", "")).strip()[:200]})
+    try:
+        out["agreement"] = max(0, min(100, int(round(float(data.get("agreement"))))))
+    except (TypeError, ValueError):
+        pass
     return out if out["recommendation"] else None
 
 
@@ -583,6 +605,9 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
         meta_dict["role"] = current.role
         if current.contrarian:
             meta_dict["contrarian"] = current.contrarian
+        seat_info = seats[agents.index(current)]
+        meta_dict["persona"] = seat_info.get("persona", "")
+        meta_dict["strength"] = seat_info.get("strength", 0)
         await queue.add_message(current.agent_name, content, meta_dict)
         current.turn_count += 1
         label = f"{current.role}, devil's advocate" if current.contrarian else current.role
@@ -647,18 +672,35 @@ def _active_seats(settings: Dict[str, Any]) -> list:
     return out
 
 
-CONTRARIAN_LEVELS = ("gentle", "firm", "tough")
+def _default_board(settings: Dict[str, Any], count: int) -> list:
+    ids = persona_lib.board(settings.get("default_board", persona_lib.DEFAULT_BOARD))["personas"]
+    return [{"persona": ids[i % len(ids)], "strength": persona_lib.DEFAULT_STRENGTH} for i in range(count)]
 
 
-def _seats_with_contrarian(seats: list, contrarian: str, level: str) -> list:
-    """Seat list for a meeting; the first seat with the chosen AI pushes back."""
-    out, marked = [], False
-    for x in seats:
-        seat = {"agent": x["agent"], "role": x["role"], "brief": x["brief"], "contrarian": ""}
-        if contrarian and not marked and x["agent"] == contrarian:
-            seat["contrarian"] = level
-            marked = True
-        out.append(seat)
+def _board_seats(seats: list, board: Any, settings: Dict[str, Any]) -> list:
+    """Seat list for a meeting: each AI plays the persona picked for its seat."""
+    if board is None or board == []:
+        board = _default_board(settings, len(seats))
+    if not isinstance(board, list) or len(board) != len(seats):
+        raise ValueError("Please pick a persona for every seat.")
+    all_personas = persona_lib.personas(settings.get("personas"))
+    out = []
+    for x, pick in zip(seats, board):
+        pid = str((pick or {}).get("persona", "") if isinstance(pick, dict) else "").strip()
+        if pid not in all_personas:
+            raise ValueError("Please pick a persona for every seat.")
+        strength = persona_lib.clamp_strength(pick.get("strength"))
+        p = all_personas[pid]
+        out.append(
+            {
+                "agent": x["agent"],
+                "role": p["name"],
+                "brief": persona_lib.seat_brief(p, strength),
+                "persona": pid,
+                "strength": strength,
+                "contrarian": persona_lib.CONTRARIAN_BY_STRENGTH[strength] if pid == "devils_advocate" else "",
+            }
+        )
     return out
 
 
@@ -671,6 +713,11 @@ def index():
         max_rounds=current["rounds"],
         starters=current["starters"],
         seats=_active_seats(current),
+        personas=persona_lib.personas(current.get("personas")),
+        persona_groups=persona_lib.GROUPS,
+        boards=persona_lib.BOARDS,
+        default_board=current.get("default_board", persona_lib.DEFAULT_BOARD),
+        strengths={n: v[0] for n, v in persona_lib.STRENGTHS.items()},
         is_admin=_is_admin(),
         power_hour_url=POWER_HOUR_URL,
     )
@@ -706,21 +753,17 @@ def start_conversation():
     if len(topic) > 500:
         topic = topic[:500]
 
-    # Optional devil's advocate: one seat (by its AI) and how hard it pushes back.
-    contrarian = str(data.get("contrarian", "") or "").strip().lower()
-    level = str(data.get("contrarian_level", "") or "").strip().lower()
-    if contrarian in ("", "none"):
-        contrarian = ""
-    elif not any(x["agent"] == contrarian for x in seats):
-        return jsonify({"error": "Please pick an advisor at the table as the devil's advocate."}), 400
-    if contrarian and level not in CONTRARIAN_LEVELS:
-        level = "firm"
+    # The board: one persona and a strength (1 to 3) per seat, in seat order.
+    try:
+        board_seats = _board_seats(seats, data.get("board"), current)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
     session_id = uuid.uuid4().hex[:12]
     event_queue: Queue = Queue(maxsize=300)
 
     session = {
-        "seats": _seats_with_contrarian(seats, contrarian, level),
+        "seats": board_seats,
         "topic": topic,
         "rounds": current["rounds"],
         "event_queue": event_queue,

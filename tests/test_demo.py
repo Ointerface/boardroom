@@ -213,7 +213,7 @@ class TestMeeting:
         assert "Gemini (Voice of the Customer) said:" in messages[-1]["content"]
 
 
-class TestDevilsAdvocate:
+class TestBoard:
     def _start(self, client, monkeypatch, **extra):
         from web import demo
 
@@ -226,46 +226,68 @@ class TestDevilsAdvocate:
     def _seats(self, response):
         from web import demo
 
-        assert response.status_code == 200
+        assert response.status_code == 200, response.get_json()
         return demo._sessions[response.get_json()["session_id"]]["seats"]
 
-    def test_default_is_no_devils_advocate(self, client, monkeypatch):
+    def test_default_board_is_classic(self, client, monkeypatch):
         seats = self._seats(self._start(client, monkeypatch))
+        assert [x["persona"] for x in seats] == ["growth_strategist", "customer_champion", "skeptical_cfo"]
+        assert [x["strength"] for x in seats] == [2, 2, 2]
         assert [x["contrarian"] for x in seats] == ["", "", ""]
+        assert "not any real person" in seats[0]["brief"]
 
-    def test_none_means_no_devils_advocate(self, client, monkeypatch):
-        seats = self._seats(self._start(client, monkeypatch, contrarian="none", contrarian_level="tough"))
-        assert [x["contrarian"] for x in seats] == ["", "", ""]
-
-    def test_pick_an_advisor_and_level(self, client, monkeypatch):
-        seats = self._seats(self._start(client, monkeypatch, contrarian="Gemini", contrarian_level="Tough"))
-        assert [x["contrarian"] for x in seats] == ["", "tough", ""]
-
-    def test_bad_level_falls_back_to_firm(self, client, monkeypatch):
-        seats = self._seats(self._start(client, monkeypatch, contrarian="chatgpt", contrarian_level="savage"))
-        assert [x["contrarian"] for x in seats] == ["", "", "firm"]
-
-    def test_advisor_not_at_table_is_rejected(self, client, monkeypatch):
-        response = self._start(client, monkeypatch, contrarian="grok", contrarian_level="firm")
-        assert response.status_code == 400
-
-    def test_only_first_matching_seat_is_marked(self):
-        from web import demo
-
-        seats = [
-            {"agent": "claude", "role": "A", "brief": ""},
-            {"agent": "claude", "role": "B", "brief": ""},
+    def test_pick_personas_and_strengths(self, client, monkeypatch):
+        board = [
+            {"persona": "royalty_dealmaker", "strength": 3},
+            {"persona": "numbers_hawk", "strength": 1},
+            {"persona": "devils_advocate", "strength": 3},
         ]
-        out = demo._seats_with_contrarian(seats, "claude", "gentle")
-        assert [x["contrarian"] for x in out] == ["gentle", ""]
-        assert "contrarian" not in seats[0]
+        seats = self._seats(self._start(client, monkeypatch, board=board))
+        assert [x["agent"] for x in seats] == ["claude", "gemini", "chatgpt"]
+        assert seats[0]["role"] == "The Royalty Deal Maker"
+        assert "cut of every sale" in seats[0]["brief"] and "to the hilt" in seats[0]["brief"]
+        assert "stay open" in seats[1]["brief"]
+        assert [x["contrarian"] for x in seats] == ["", "", "tough"]
 
-    def test_page_shows_the_picker(self, client, monkeypatch):
+    def test_bad_strength_falls_back_to_strong(self, client, monkeypatch):
+        board = [{"persona": "altruist", "strength": 9}, {"persona": "altruist"}, {"persona": "altruist", "strength": "x"}]
+        seats = self._seats(self._start(client, monkeypatch, board=board))
+        assert [x["strength"] for x in seats] == [2, 2, 2]
+
+    def test_unknown_persona_is_rejected(self, client, monkeypatch):
+        board = [{"persona": "a_real_person"}, {"persona": "altruist"}, {"persona": "altruist"}]
+        assert self._start(client, monkeypatch, board=board).status_code == 400
+
+    def test_wrong_seat_count_is_rejected(self, client, monkeypatch):
+        assert self._start(client, monkeypatch, board=[{"persona": "altruist"}]).status_code == 400
+
+    def test_admin_persona_edit_reaches_the_seat(self, client, monkeypatch, tmp_path):
+        from web import settings as board_settings
+
+        monkeypatch.setenv("DATA_DIR", str(tmp_path))
+        board_settings.save({"default_board": "buyers", "personas": {"cautious_buyer": {"name": "Wary Owner"}}})
+        seats = self._seats(self._start(client, monkeypatch))
+        assert [x["persona"] for x in seats] == ["cautious_buyer", "early_adopter", "customer_champion"]
+        assert seats[0]["role"] == "Wary Owner"
+
+    def test_page_shows_the_board_picker(self, client, monkeypatch):
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
         monkeypatch.setenv("OPENAI_API_KEY", "y")
         page = client.get("/").get_data(as_text=True)
-        assert "Devil's advocate" in page or "Devil&#39;s advocate" in page
-        assert 'data-level="tough"' in page and 'data-agent="none"' in page
+        assert "Pick your board" in page and "Investor Showdown" in page
+        assert 'data-persona="tech_mogul"' in page
+        assert "fictional characters played by AI, not real people" in page
+
+    def test_summary_votes_are_parsed(self):
+        from web import demo
+
+        out = demo._parse_summary(
+            '{"recommendation": "r", "votes": [{"name": "Claude", "vote": "go", "why": "w"},'
+            ' {"name": "Gemini", "vote": "maybe"}], "agreement": 72.6}'
+        )
+        assert out["votes"] == [{"name": "Claude", "vote": "Go", "why": "w"}]
+        assert out["agreement"] == 73
+        assert "agreement" not in demo._parse_summary('{"recommendation": "r", "agreement": "lots"}')
 
     @pytest.mark.parametrize("level,phrase", [
         ("gentle", "Raise thoughtful doubts"),
@@ -369,18 +391,24 @@ class TestAdmin:
                 "rounds": "2",
                 "delay": "4",
                 "seat1_agent": "chatgpt",
-                "seat1_role": "Sales Lead",
-                "seat1_brief": "Sell it.",
                 "seat2_agent": "claude",
-                "seat2_role": "Skeptical Buyer",
-                "seat2_brief": "Doubt it.",
                 "seat3_agent": "off",
                 "starters": "Short | Full question one?\nAnother question",
+                "default_board": "mission",
+                "p_altruist_name": "The Giver",
+                "p_altruist_tagline": "",
+                "p_altruist_brief": "",
             },
         )
         assert r.status_code == 200 and "Saved" in r.get_data(as_text=True)
         page = c.get("/").get_data(as_text=True)
-        assert "Sales Lead" in page and "Full question one?" in page and "2 rounds" in page
+        assert "The Giver" in page and "Full question one?" in page and "2 rounds" in page
+        assert '"default": "mission"' in page
+        from web import settings as board_settings
+
+        saved = board_settings.load()
+        assert saved["personas"] == {"altruist": {"name": "The Giver"}}
+        assert [x["agent"] for x in saved["seats"]] == ["chatgpt", "claude"]
 
     def test_admin_save_needs_csrf(self, anon_client):
         c = self._admin(anon_client)

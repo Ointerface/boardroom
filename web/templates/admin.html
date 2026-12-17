@@ -86,8 +86,8 @@
     </div>
 
     <div class="card">
-      <h2>The advisors at the table</h2>
-      <p class="hint" style="margin-bottom:.5rem;">They speak in this order every round. Set the third seat to Off for a two person debate. A seat whose AI has no key sits out. The first advisor also writes the final recommendation.</p>
+      <h2>The AIs at the table</h2>
+      <p class="hint" style="margin-bottom:.5rem;">They speak in this order every round. Set the third seat to Off for a two person debate. A seat whose AI has no key sits out. The first AI also writes the final recommendation and the votes.</p>
       <div class="row">
         {% for seat in seat_rows %}{% set n = loop.index %}
         <div>
@@ -98,13 +98,37 @@
             <option value="{{ key }}" {% if seat.agent == key %}selected{% endif %}>{{ p.name }}{% if not p.has_key %} (no key){% endif %}</option>
             {% endfor %}
           </select>
-          <label for="seat{{ n }}_role">Role</label>
-          <input id="seat{{ n }}_role" name="seat{{ n }}_role" maxlength="40" value="{{ seat.role }}">
-          <label for="seat{{ n }}_brief">How this role thinks</label>
-          <textarea id="seat{{ n }}_brief" name="seat{{ n }}_brief" rows="4" maxlength="300">{{ seat.brief }}</textarea>
         </div>
         {% endfor %}
       </div>
+      <label for="default_board">Board picked when the page opens (users can change it)</label>
+      <select id="default_board" name="default_board">
+        {% for b in boards %}
+        <option value="{{ b.id }}" {% if b.id == s.default_board %}selected{% endif %}>{{ b.icon }} {{ b.name }}: {% for pid in b.personas %}{{ personas[pid].name }}{% if not loop.last %}, {% endif %}{% endfor %}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="card">
+      <h2>Personas</h2>
+      <p class="hint" style="margin-bottom:.5rem;">Users seat these at the table. Keep them fictional: no real people's names. Leave a field as it is to keep the default.</p>
+      {% for pid, p in personas.items() %}
+      <details style="border-top:1px solid #263150;padding:.6rem 0;">
+        <summary style="cursor:pointer;font-weight:600;">{{ p.icon }} {{ p.name }} <span class="hint">{{ p.tagline }}</span></summary>
+        <div class="row">
+          <div>
+            <label for="p_{{ pid }}_name">Name</label>
+            <input id="p_{{ pid }}_name" name="p_{{ pid }}_name" maxlength="40" value="{{ p.name }}">
+          </div>
+          <div>
+            <label for="p_{{ pid }}_tagline">Short line on the card</label>
+            <input id="p_{{ pid }}_tagline" name="p_{{ pid }}_tagline" maxlength="60" value="{{ p.tagline }}">
+          </div>
+        </div>
+        <label for="p_{{ pid }}_brief">How this persona thinks and talks</label>
+        <textarea id="p_{{ pid }}_brief" name="p_{{ pid }}_brief" rows="3" maxlength="300">{{ p.brief }}</textarea>
+      </details>
+      {% endfor %}
     </div>
 
     <div class="card">
