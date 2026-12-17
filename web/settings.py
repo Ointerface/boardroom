@@ -52,18 +52,32 @@ DEFAULT_STARTERS: List[Dict[str, str]] = [
     },
 ]
 
+DEFAULT_SEATS: List[Dict[str, str]] = [
+    {
+        "agent": "claude",
+        "role": "Growth Strategist",
+        "brief": "You push for bold, practical moves that win customers and revenue for a small or medium business.",
+    },
+    {
+        "agent": "gemini",
+        "role": "Voice of the Customer",
+        "brief": "You speak for the buyer: what they care about, what earns their trust, and what makes them say yes or walk away.",
+    },
+    {
+        "agent": "chatgpt",
+        "role": "Skeptical CFO",
+        "brief": "You pressure test every idea for cost, time, risk and return before the business commits money.",
+    },
+]
+
 DEFAULT_SETTINGS: Dict[str, Any] = {
     "rounds": 3,
     "delay": 2.0,
-    "agent1": "claude",
-    "agent2": "chatgpt",
-    "role1": "Growth Strategist",
-    "role1_brief": "You push for bold, practical moves that win customers and revenue for a small or medium business.",
-    "role2": "Skeptical CFO",
-    "role2_brief": "You pressure test every idea for cost, time, risk and return before the business commits money.",
+    "seats": DEFAULT_SEATS,
     "starters": DEFAULT_STARTERS,
 }
 
+MAX_SEATS = 3
 MAX_ROUNDS_LIMIT = 6
 _lock = threading.Lock()
 
@@ -93,12 +107,9 @@ def sanitize(raw: Dict[str, Any], base: Dict[str, Any] | None = None) -> Dict[st
             out["delay"] = max(0.5, min(float(raw["delay"]), 10.0))
         except (TypeError, ValueError):
             pass
-    for key in ("agent1", "agent2"):
-        if key in raw:
-            out[key] = _clean_text(raw[key], base[key], 20).lower()
-    for key, limit in (("role1", 40), ("role2", 40), ("role1_brief", 300), ("role2_brief", 300)):
-        if key in raw:
-            out[key] = _clean_text(raw[key], base[key], limit)
+    seats = _seats_from(raw)
+    if seats is not None:
+        out["seats"] = seats
     if "starters" in raw and isinstance(raw["starters"], list):
         starters = []
         for item in raw["starters"][:12]:
@@ -111,6 +122,39 @@ def sanitize(raw: Dict[str, Any], base: Dict[str, Any] | None = None) -> Dict[st
             starters.append({"label": label, "question": q})
         out["starters"] = starters
     return out
+
+
+def _seats_from(raw: Dict[str, Any]):
+    """Read seats from the current list format, or from the older agent1/role1 keys."""
+    items = raw.get("seats")
+    if not isinstance(items, list):
+        if not any(k in raw for k in ("agent1", "agent2", "role1", "role2")):
+            return None
+        items = []
+        for n in (1, 2):
+            fallback = DEFAULT_SEATS[0] if n == 1 else DEFAULT_SEATS[2]
+            items.append(
+                {
+                    "agent": raw.get(f"agent{n}", fallback["agent"]),
+                    "role": raw.get(f"role{n}", fallback["role"]),
+                    "brief": raw.get(f"role{n}_brief", fallback["brief"]),
+                }
+            )
+    seats = []
+    for item in items[:MAX_SEATS]:
+        if not isinstance(item, dict):
+            continue
+        agent = _clean_text(item.get("agent"), "", 20).lower()
+        if not agent or agent == "off":
+            continue
+        seats.append(
+            {
+                "agent": agent,
+                "role": _clean_text(item.get("role"), "Advisor", 40),
+                "brief": _clean_text(item.get("brief"), "", 300),
+            }
+        )
+    return seats if len(seats) >= 2 else None
 
 
 def load() -> Dict[str, Any]:

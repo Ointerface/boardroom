@@ -10,7 +10,7 @@ PROVIDER_PATCH = {
     "chatgpt": "openai.OpenAI",
     "grok": "openai.OpenAI",  # xAI Grok via OpenAI-compatible client
     "perplexity": "openai.OpenAI",  # Perplexity via OpenAI-compatible client
-    "gemini": "google.generativeai.GenerativeModel",
+    "gemini": "agents.gemini.GeminiAgent._post",
 }
 
 # Explicit agent class names (avoid .capitalize() issues like "ChatgptAgent")
@@ -37,7 +37,7 @@ class RateLimitError(Exception):
 def success_for(agent_name: str, text: str = "ok"):
     """Return a provider-shaped success object for each SDK."""
     if agent_name == "gemini":
-        return MagicMock(text=text)
+        return (200, {"candidates": [{"content": {"parts": [{"text": text}]}}]})
     elif agent_name == "claude":
         # Anthropic messages.create result shape
         return MagicMock(
@@ -70,8 +70,8 @@ async def test_retry_on_timeout(agent_name):
 
     if agent_name == "gemini":
         mock_chat = MagicMock()
-        mock_chat.send_message.side_effect = [timeout_exc, success_for(agent_name, "success")]
-        mock_client.start_chat.return_value = mock_chat
+        mock_client = AsyncMock(side_effect=[timeout_exc, success_for(agent_name, "success")])
+        mock_chat.send_message = mock_client
     elif agent_name == "claude":
         mock_client.messages.create.side_effect = [timeout_exc, success_for(agent_name, "success")]
     else:
@@ -80,9 +80,10 @@ async def test_retry_on_timeout(agent_name):
             success_for(agent_name, "success"),
         ]
 
-    patches_to_apply = [patch(patch_path, return_value=mock_client)]
     if agent_name == "gemini":
-        patches_to_apply.append(patch("google.generativeai.configure", return_value=None))
+        patches_to_apply = [patch(patch_path, mock_client)]
+    else:
+        patches_to_apply = [patch(patch_path, return_value=mock_client)]
 
     with ExitStack() as stack:
         for p in patches_to_apply:
@@ -127,8 +128,8 @@ async def test_429_backoff_respects_retry_after(agent_name):
     mock_client = MagicMock()
     if agent_name == "gemini":
         mock_chat = MagicMock()
-        mock_chat.send_message.side_effect = [RateLimitError(0.1), success_for(agent_name, "ok")]
-        mock_client.start_chat.return_value = mock_chat
+        mock_client = AsyncMock(side_effect=[RateLimitError(0.1), success_for(agent_name, "ok")])
+        mock_chat.send_message = mock_client
     elif agent_name == "claude":
         mock_client.messages.create.side_effect = [
             RateLimitError(0.1),
@@ -140,9 +141,10 @@ async def test_429_backoff_respects_retry_after(agent_name):
             success_for(agent_name, "ok"),
         ]
 
-    patches_to_apply = [patch(patch_path, return_value=mock_client)]
     if agent_name == "gemini":
-        patches_to_apply.append(patch("google.generativeai.configure", return_value=None))
+        patches_to_apply = [patch(patch_path, mock_client)]
+    else:
+        patches_to_apply = [patch(patch_path, return_value=mock_client)]
 
     with ExitStack() as stack:
         for p in patches_to_apply:
@@ -191,8 +193,6 @@ async def test_circuit_breaker_skips_when_open(agent_name):
         patch(patch_path, return_value=mock_client),
         patch("agents.base.CircuitBreaker.is_open", return_value=True),
     ]
-    if agent_name == "gemini":
-        patches_to_apply.append(patch("google.generativeai.configure", return_value=None))
 
     with ExitStack() as stack:
         for p in patches_to_apply:

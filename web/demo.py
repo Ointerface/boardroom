@@ -95,7 +95,7 @@ LOGIN_MAX_FAILURES = 10
 # Where the "Book an AI Power Hour" button points.
 POWER_HOUR_URL = os.getenv("POWER_HOUR_URL", "https://www.ointerface.com/contact-us")
 
-# Debates are capped at 3 rounds; in each round both AIs speak once.
+# Debates default to 3 rounds; in each round every advisor speaks once.
 MAX_ROUNDS = 3
 
 
@@ -255,12 +255,14 @@ def admin():
                 {
                     "rounds": f.get("rounds"),
                     "delay": f.get("delay"),
-                    "agent1": f.get("agent1"),
-                    "agent2": f.get("agent2"),
-                    "role1": f.get("role1"),
-                    "role1_brief": f.get("role1_brief"),
-                    "role2": f.get("role2"),
-                    "role2_brief": f.get("role2_brief"),
+                    "seats": [
+                        {
+                            "agent": f.get(f"seat{n}_agent", "off"),
+                            "role": f.get(f"seat{n}_role", ""),
+                            "brief": f.get(f"seat{n}_brief", ""),
+                        }
+                        for n in range(1, board_settings.MAX_SEATS + 1)
+                    ],
                     "starters": board_settings.parse_starters(f.get("starters", "")),
                 }
             )
@@ -276,6 +278,10 @@ def admin():
         message=message,
         error=error,
         max_rounds_limit=board_settings.MAX_ROUNDS_LIMIT,
+        seat_rows=[
+            current["seats"][n] if n < len(current["seats"]) else {"agent": "off", "role": "", "brief": ""}
+            for n in range(board_settings.MAX_SEATS)
+        ],
         beta_password_set=bool(_password()),
     )
 
@@ -303,7 +309,7 @@ AGENT_DISPLAY = {
 AGENT_ENV_KEYS = {
     "chatgpt": "OPENAI_API_KEY",
     "claude": "ANTHROPIC_API_KEY",
-    "gemini": "GOOGLE_API_KEY",
+    "gemini": "GEMINI_API_KEY",
     "grok": "XAI_API_KEY",
     "perplexity": "PERPLEXITY_API_KEY",
 }
@@ -312,12 +318,11 @@ AGENT_ENV_KEYS = {
 AGENT_ENV_KEYS_ALT = {
     "chatgpt": ["CHATGPTAPIKEY", "CHATGPT_API_KEY"],
     "claude": ["CLAUDEAPIKEY", "CLAUDE_API_KEY"],
-    "gemini": ["GEMINI_API_KEY", "GEMINIAPIKEY"],
+    "gemini": ["GOOGLE_API_KEY", "GEMINIAPIKEY"],
     "grok": ["GROKAPIKEY", "GROK_API_KEY"],
     "perplexity": ["PERPLEXITYAPIKEY"],
 }
 
-DEMO_MAX_TURNS = MAX_ROUNDS * 2  # 3 rounds, both AIs speak once per round
 
 
 # ---------------------------------------------------------------------------
@@ -440,33 +445,70 @@ def _run_conversation(session_id: str, session: Dict[str, Any]):
         loop.close()
 
 
+def _parse_summary(text: str) -> Optional[Dict[str, Any]]:
+    """Pull the JSON recommendation out of the chair's reply."""
+    if not text:
+        return None
+    t = text.strip()
+    if t.startswith("```"):
+        t = t.strip("`")
+        if t.lower().startswith("json"):
+            t = t[4:]
+    start, end = t.find("{"), t.rfind("}")
+    if start < 0 or end <= start:
+        return None
+    try:
+        data = json.loads(t[start : end + 1])
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+
+    def as_list(v):
+        if isinstance(v, list):
+            return [str(x).strip() for x in v if str(x).strip()][:5]
+        return [str(v).strip()] if v else []
+
+    out = {
+        "recommendation": str(data.get("recommendation", "")).strip(),
+        "agreed": as_list(data.get("agreed")),
+        "watch_out": str(data.get("watch_out", "")).strip(),
+        "next_steps": as_list(data.get("next_steps")),
+    }
+    return out if out["recommendation"] else None
+
+
+async def _write_summary(chair, transcript: str, event_queue: Queue) -> None:
+    event_queue.put({"type": "summary_thinking", "agent": chair.agent_name})
+    try:
+        content, _tokens = await chair.summarize(transcript)
+    except Exception as exc:  # the debate itself already finished, so keep it
+        event_queue.put(
+            {"type": "summary_error", "message": f"The final summary could not be written ({type(exc).__name__})."}
+        )
+        return
+    data = _parse_summary(content)
+    if data is None:
+        data = {"recommendation": _strip_markers(content)[:1200], "agreed": [], "watch_out": "", "next_steps": []}
+    event_queue.put({"type": "summary", "agent": chair.agent_name, "data": data})
+
+
+def _strip_markers(text: str) -> str:
+    import re
+
+    return re.sub(r"\[(done|off_topic|FACTUAL_SUFFICIENT[^\]]*)\]", "", text or "", flags=re.I).strip()
+
+
 async def _async_conversation(session_id: str, session: Dict[str, Any]):
-    """The actual async conversation between two agents."""
-    agent1_type = session["agent1"]
-    agent2_type = session["agent2"]
+    """A boardroom meeting: each seat speaks once per round, then a summary."""
+    seats = session["seats"]
     topic = session["topic"]
-    max_turns = session["max_turns"]
-    api_keys = session["api_keys"]
+    rounds = session["rounds"]
     event_queue: Queue = session["event_queue"]
     delay = session.get("delay", 2.0)
 
     logger = setup_logging(f"demo_{session_id}")
 
-    async def should_defer_done(term_reason: str) -> bool:
-        """Defer [done] so the peer AI can respond at least once before ending."""
-        term_token = getattr(config, "TERMINATION_TOKEN", "[done]").lower()
-        if term_token not in term_reason.lower() and term_reason != "factual_answer_sufficient":
-            return False
-
-        min_total = max(1, int(getattr(config, "MIN_TOTAL_TURNS_BEFORE_DONE", 2)))
-        try:
-            data = await queue.load()
-            total_turns = int(data.get("metadata", {}).get("total_turns", 0))
-        except Exception:
-            total_turns = 0
-        return total_turns < min_total
-
-    # Create DB in a temp location
     data_dir = Path(config.DATA_DIR)
     data_dir.mkdir(exist_ok=True, parents=True)
     db_path = data_dir / f"demo_{session_id}.db"
@@ -474,140 +516,83 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
     sq = SQLiteQueue(db_path, logger)
     queue = StreamingQueue(sq, event_queue)
 
-    # Resolve API keys: user-supplied > environment variable (primary) > alternatives
-    def resolve_key(agent_type: str) -> str:
-        user_key = str(api_keys.get(agent_type, "") or "").strip()
-        if user_key:
-            return user_key
-        # Check primary env var
-        env_var = AGENT_ENV_KEYS.get(agent_type, "")
-        env_key = os.getenv(env_var, "")
-        if env_key:
-            return env_key
-        # Check alternative env var names
-        for alt_var in AGENT_ENV_KEYS_ALT.get(agent_type, []):
-            alt_key = os.getenv(alt_var, "")
-            if alt_key:
-                return alt_key
-        raise ValueError(
-            f"No API key for {agent_type}. "
-            f"Please provide your own {AGENT_ENV_KEYS.get(agent_type, '')} key."
-        )
-
+    agents = []
     try:
-        key1 = resolve_key(agent1_type)
-        key2 = resolve_key(agent2_type)
-    except ValueError as e:
-        event_queue.put({"type": "error", "message": str(e)})
+        for seat in seats:
+            key = _env_key(seat["agent"])
+            if not key:
+                raise ValueError(f"{_display_name(seat['agent'])} isn't set up yet.")
+            ag = create_agent(
+                agent_type=seat["agent"],
+                queue=queue,
+                logger=logger,
+                topic=topic,
+                timeout=config.DEFAULT_TIMEOUT_MINUTES,
+                api_key=key,
+            )
+            ag.role, ag.role_brief = seat["role"], seat["brief"]
+            agents.append(ag)
+    except Exception as exc:
+        event_queue.put({"type": "error", "message": str(exc)})
         return
 
-    agent1 = create_agent(
-        agent_type=agent1_type,
-        queue=queue,
-        logger=logger,
-        topic=topic,
-        timeout=config.DEFAULT_TIMEOUT_MINUTES,
-        api_key=key1,
-    )
-    agent2 = create_agent(
-        agent_type=agent2_type,
-        queue=queue,
-        logger=logger,
-        topic=topic,
-        timeout=config.DEFAULT_TIMEOUT_MINUTES,
-        api_key=key2,
-    )
+    # Same provider in two seats needs distinct names, or self vs other breaks down.
+    names = [a.agent_name for a in agents]
+    for i, ag in enumerate(agents):
+        if names.count(ag.agent_name) > 1:
+            ag.agent_name = f"{ag.agent_name}-{i + 1}"
+    panel = [{"name": a.agent_name, "role": a.role} for a in agents]
+    for ag in agents:
+        ag.panel = panel
+        ag.total_rounds = rounds
+        ag.start_time = __import__("datetime").datetime.now()
 
-    roles = session.get("roles") or []
-    for ag, seat in zip((agent1, agent2), roles):
-        ag.role, ag.role_brief = seat
+    from dataclasses import asdict
 
-    # Same-provider conversations need distinct names, or message role mapping
-    # (self vs partner) breaks down.
-    if agent1.agent_name == agent2.agent_name:
-        agent1.agent_name = f"{agent1.agent_name}-1"
-        agent2.agent_name = f"{agent2.agent_name}-2"
+    from agents.base import TurnMetadata
 
-    event_queue.put(
-        {
-            "type": "status",
-            "message": f'Starting conversation between {agent1.agent_name} and {agent2.agent_name} on "{topic}"...',
-        }
-    )
-
-    # Seed the conversation — agent1 goes first
-    event_queue.put({"type": "thinking", "agent": agent1.agent_name})
-
-    agent1.start_time = __import__("datetime").datetime.now()
-    agent2.start_time = __import__("datetime").datetime.now()
-
-    # Turn-based loop (sequential, not concurrent gather)
-    agents = [agent1, agent2]
-
-    for turn in range(max_turns):
+    transcript = []
+    total_turns = rounds * len(agents)
+    stopped = False
+    for turn in range(total_turns):
         if session.get("stop_requested"):
-            event_queue.put({"type": "terminated", "reason": "stopped_by_user"})
-            return
-
-        current = agents[turn % 2]
-
-        event_queue.put({"type": "thinking", "agent": current.agent_name})
-
-        # check termination
-        if await queue.is_terminated():
+            await queue.mark_terminated("stopped_by_user")
+            stopped = True
             break
-
+        current = agents[turn % len(agents)]
+        round_no = turn // len(agents) + 1
+        event_queue.put({"type": "thinking", "agent": current.agent_name, "round": round_no})
         try:
             content, tokens, response_time = await current.generate_response()
         except Exception as exc:
-            event_queue.put({"type": "error", "message": f"{current.agent_name} error: {exc}"})
+            event_queue.put({"type": "error", "message": f"{current.agent_name} couldn't answer just now. Please try again."})
+            logger.warning("agent error %s: %s", type(exc).__name__, str(exc)[:300])
+            stopped = True
             break
-
-        # Check similarity
-        if current._check_similarity(content):
-            await queue.mark_terminated("repetition_detected")
-            break
-
+        content = _strip_markers(content) or "(no reply)"
         current.recent_responses.append(content)
-
-        from dataclasses import asdict
-
-        from agents.base import TurnMetadata
-
         meta = TurnMetadata(
             model=current.model,
             tokens=tokens,
             response_time=round(response_time, 2),
             turn=turn + 1,
         )
-        await queue.add_message(current.agent_name, content, asdict(meta))
+        meta_dict = asdict(meta)
+        meta_dict["round"] = round_no
+        meta_dict["role"] = current.role
+        await queue.add_message(current.agent_name, content, meta_dict)
         current.turn_count += 1
+        transcript.append(f"{current.agent_name} ({current.role}), round {round_no}:\n{content}")
+        if turn < total_turns - 1:
+            await asyncio.sleep(delay)
 
-        # Check termination signals in content
-        if term_reason := current._check_termination_signals(content):
-            if await should_defer_done(term_reason):
-                event_queue.put(
-                    {
-                        "type": "status",
-                        "message": "Proposed ending detected; allowing the other AI one response before termination.",
-                    }
-                )
-            else:
-                await queue.mark_terminated(term_reason)
-                break
+    if not stopped:
+        await queue.mark_terminated("all_rounds_complete")
+        await _write_summary(agents[0], "\n\n".join(transcript), event_queue)
 
-        # Deliberate delay so viewers can follow
-        await asyncio.sleep(delay)
-
-    # If we finished normally
-    if not await queue.is_terminated():
-        await queue.mark_terminated("all_3_rounds_complete")
-
-    # Clean up temp db
     try:
         db_path.unlink(missing_ok=True)
-        lock_path = Path(f"{db_path}.lock")
-        lock_path.unlink(missing_ok=True)
+        Path(f"{db_path}.lock").unlink(missing_ok=True)
     except Exception:
         pass
 
@@ -623,53 +608,50 @@ def health():
     return jsonify({"status": "healthy", "service": "ai-conversation-demo"}), 200
 
 
+def _env_key(agent_type: str) -> str:
+    """The provider's key from Render's environment, checking the usual names."""
+    for var in [AGENT_ENV_KEYS.get(agent_type, "")] + AGENT_ENV_KEYS_ALT.get(agent_type, []):
+        value = os.getenv(var, "").strip() if var else ""
+        if value:
+            return value
+    return ""
+
+
 def _has_env_key(agent_type: str) -> bool:
-    if os.getenv(AGENT_ENV_KEYS.get(agent_type, ""), ""):
-        return True
-    return any(os.getenv(v, "") for v in AGENT_ENV_KEYS_ALT.get(agent_type, []))
+    return bool(_env_key(agent_type))
 
 
-def _seat(settings: Dict[str, Any], n: int) -> Dict[str, Any]:
-    agent_type = settings[f"agent{n}"]
-    display = AGENT_DISPLAY.get(agent_type, {})
-    return {
-        "type": agent_type,
-        "name": display.get("name", agent_type),
-        "icon": display.get("icon", "🤖"),
-        "color": display.get("color", "#666"),
-        "role": settings[f"role{n}"],
-    }
+def _display_name(agent_type: str) -> str:
+    return AGENT_DISPLAY.get(agent_type, {}).get("name", agent_type)
+
+
+def _active_seats(settings: Dict[str, Any]) -> list:
+    """Seats whose AI is known and has a key. Seats without a key sit out."""
+    available = list_available_agents()
+    out = []
+    for seat in settings["seats"]:
+        if seat["agent"] in available and _has_env_key(seat["agent"]):
+            display = AGENT_DISPLAY.get(seat["agent"], {})
+            out.append(
+                {
+                    **seat,
+                    "name": display.get("name", seat["agent"]),
+                    "icon": display.get("icon", "🤖"),
+                    "color": display.get("color", "#94a3b8"),
+                }
+            )
+    return out
 
 
 @app.route("/")
 def index():
-    """Serve the demo page."""
-    # Determine which agents have demo keys available
-    demo_agents = {}
-    for agent_type in list_available_agents():
-        env_var = AGENT_ENV_KEYS.get(agent_type, "")
-        has_key = bool(os.getenv(env_var, ""))
-        # Check alternative env var names
-        if not has_key:
-            for alt_var in AGENT_ENV_KEYS_ALT.get(agent_type, []):
-                if os.getenv(alt_var, ""):
-                    has_key = True
-                    break
-        demo_agents[agent_type] = {
-            "name": AGENT_DISPLAY.get(agent_type, {}).get("name", agent_type),
-            "icon": AGENT_DISPLAY.get(agent_type, {}).get("icon", "🤖"),
-            "color": AGENT_DISPLAY.get(agent_type, {}).get("color", "#666"),
-            "has_demo_key": has_key,
-        }
+    """Serve the boardroom page."""
     current = board_settings.load()
     return render_template(
         "demo.html",
-        agents=demo_agents,
-        max_turns=current["rounds"] * 2,
         max_rounds=current["rounds"],
         starters=current["starters"],
-        seat1=_seat(current, 1),
-        seat2=_seat(current, 2),
+        seats=_active_seats(current),
         is_admin=_is_admin(),
         power_hour_url=POWER_HOUR_URL,
     )
@@ -695,42 +677,25 @@ def start_conversation():
         return jsonify({"error": "Request body must be a JSON object."}), 400
 
     current = board_settings.load()
-    agent1 = current["agent1"]
-    agent2 = current["agent2"]
     topic = str(data.get("topic", "") or "").strip()
     if not topic:
         return jsonify({"error": "Please type or say a question first."}), 400
-    api_keys: Dict[str, str] = {}  # keys come only from environment variables
-    max_turns = current["rounds"] * 2
-    delay = current["delay"]
+    seats = _active_seats(current)
+    if len(seats) < 2:
+        return jsonify({"error": "The boardroom isn't set up yet. Please try again later."}), 503
 
-    available = list_available_agents()
-    for ag in (agent1, agent2):
-        if ag not in available:
-            return jsonify({"error": f"Unknown AI in settings: {ag}"}), 500
-        if not _has_env_key(ag):
-            name = AGENT_DISPLAY.get(ag, {}).get("name", ag)
-            return jsonify({"error": f"{name} isn't set up yet. Please try again later."}), 503
-
-    # Sanitise topic
     if len(topic) > 500:
         topic = topic[:500]
 
     session_id = uuid.uuid4().hex[:12]
-    event_queue: Queue = Queue(maxsize=200)
+    event_queue: Queue = Queue(maxsize=300)
 
     session = {
-        "agent1": agent1,
-        "agent2": agent2,
+        "seats": [{"agent": x["agent"], "role": x["role"], "brief": x["brief"]} for x in seats],
         "topic": topic,
-        "max_turns": max_turns,
-        "api_keys": api_keys,
-        "roles": [
-            (current["role1"], current["role1_brief"]),
-            (current["role2"], current["role2_brief"]),
-        ],
+        "rounds": current["rounds"],
         "event_queue": event_queue,
-        "delay": delay,
+        "delay": current["delay"],
         "stop_requested": False,
         "started_at": time.time(),
     }

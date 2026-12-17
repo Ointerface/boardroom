@@ -112,6 +112,7 @@ class TestPasswordGate:
 
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
         monkeypatch.setenv("OPENAI_API_KEY", "y")
+        monkeypatch.setenv("GEMINI_API_KEY", "z")
         monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
         response = client.post(
             "/api/start",
@@ -120,10 +121,96 @@ class TestPasswordGate:
         assert response.status_code == 200
         sid = response.get_json()["session_id"]
         sess = demo._sessions[sid]
-        assert sess["max_turns"] == 6
-        assert (sess["agent1"], sess["agent2"]) == ("claude", "chatgpt")
+        assert sess["rounds"] == 3
+        assert [x["agent"] for x in sess["seats"]] == ["claude", "gemini", "chatgpt"]
         assert sess["delay"] == 2.0
-        assert sess["roles"][1][0] == "Skeptical CFO"
+        assert sess["seats"][2]["role"] == "Skeptical CFO"
+
+    def test_seat_without_key_sits_out(self, client, monkeypatch):
+        from web import demo
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        for var in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINIAPIKEY"):
+            monkeypatch.delenv(var, raising=False)
+        monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
+        page = client.get("/").get_data(as_text=True)
+        assert "Two AI advisors" in page and "Voice of the Customer" not in page
+        response = client.post("/api/start", json={"topic": "t"})
+        sess = demo._sessions[response.get_json()["session_id"]]
+        assert [x["agent"] for x in sess["seats"]] == ["claude", "chatgpt"]
+
+    def test_no_keys_means_not_set_up(self, client, monkeypatch):
+        for var in ("ANTHROPIC_API_KEY", "CLAUDE_API_KEY", "CLAUDEAPIKEY", "OPENAI_API_KEY",
+                    "CHATGPT_API_KEY", "CHATGPTAPIKEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINIAPIKEY"):
+            monkeypatch.delenv(var, raising=False)
+        response = client.post("/api/start", json={"topic": "t"})
+        assert response.status_code == 503
+
+
+class TestMeeting:
+    def test_parse_summary_json_and_fences(self):
+        from web.demo import _parse_summary
+
+        raw = '```json\n{"recommendation": "Do X.", "agreed": ["a", "b"], "watch_out": "Risk.", "next_steps": ["1", "2", "3"]}\n```'
+        data = _parse_summary(raw)
+        assert data["recommendation"] == "Do X." and data["next_steps"] == ["1", "2", "3"]
+        assert _parse_summary("not json at all") is None
+
+    def test_three_seats_take_turns_then_summary(self, monkeypatch, tmp_path):
+        import asyncio
+        from queue import Queue
+
+        from web import demo
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        monkeypatch.setenv("GEMINI_API_KEY", "z")
+        monkeypatch.setattr(demo.config, "DATA_DIR", str(tmp_path))
+        calls = []
+
+        async def fake_call(self, messages):
+            if self._system_override:
+                return '{"recommendation": "Run a 30 day pilot.", "agreed": ["Start small"], "watch_out": "Cost", "next_steps": ["Pick one task"]}', 5
+            calls.append((self.agent_name, self._build_system_prompt(), messages))
+            return f"{self.agent_name} view [done]", 5
+
+        from agents.base import BaseAgent
+        from agents.chatgpt import ChatGPTAgent
+        from agents.claude import ClaudeAgent
+        from agents.gemini import GeminiAgent
+
+        for cls in (ClaudeAgent, ChatGPTAgent, GeminiAgent):
+            monkeypatch.setattr(cls, "_call_api", fake_call)
+        monkeypatch.setattr(BaseAgent, "_check_similarity", lambda self, c: False)
+
+        eq = Queue()
+        session = {
+            "seats": [
+                {"agent": "claude", "role": "Growth Strategist", "brief": "b"},
+                {"agent": "gemini", "role": "Voice of the Customer", "brief": "b"},
+                {"agent": "chatgpt", "role": "Skeptical CFO", "brief": "b"},
+            ],
+            "topic": "How do I get leads?",
+            "rounds": 2,
+            "event_queue": eq,
+            "delay": 0,
+            "stop_requested": False,
+        }
+        asyncio.run(demo._async_conversation("t1", session))
+        events = []
+        while not eq.empty():
+            events.append(eq.get())
+        msgs = [e for e in events if e["type"] == "message"]
+        assert [m["sender"] for m in msgs] == ["Claude", "Gemini", "ChatGPT"] * 2
+        assert [m["metadata"]["round"] for m in msgs] == [1, 1, 1, 2, 2, 2]
+        assert all("[done]" not in m["content"] for m in msgs)
+        summary = [e for e in events if e["type"] == "summary"]
+        assert summary and summary[0]["data"]["recommendation"] == "Run a 30 day pilot."
+        # Each advisor knows the others and the role, and hears who said what.
+        name, prompt, messages = calls[-1]
+        assert name == "ChatGPT" and "Skeptical CFO" in prompt and "Gemini as Voice of the Customer" in prompt
+        assert "Gemini (Voice of the Customer) said:" in messages[-1]["content"]
 
 
 class TestAdmin:
@@ -163,12 +250,13 @@ class TestAdmin:
                 "csrf": self._csrf(c),
                 "rounds": "2",
                 "delay": "4",
-                "agent1": "chatgpt",
-                "agent2": "claude",
-                "role1": "Sales Lead",
-                "role1_brief": "Sell it.",
-                "role2": "Skeptical Buyer",
-                "role2_brief": "Doubt it.",
+                "seat1_agent": "chatgpt",
+                "seat1_role": "Sales Lead",
+                "seat1_brief": "Sell it.",
+                "seat2_agent": "claude",
+                "seat2_role": "Skeptical Buyer",
+                "seat2_brief": "Doubt it.",
+                "seat3_agent": "off",
                 "starters": "Short | Full question one?\nAnother question",
             },
         )

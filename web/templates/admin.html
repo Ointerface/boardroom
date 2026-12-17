@@ -8,7 +8,7 @@
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0b1222;
            color: #e4e6f0; line-height: 1.6; padding: 2rem 1.25rem; }
-    .wrap { max-width: 820px; margin: 0 auto; }
+    .wrap { max-width: 1000px; margin: 0 auto; }
     .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; gap: 1rem; flex-wrap: wrap; }
     .wordmark { font-weight: 700; font-size: 1.1rem; }
     .wordmark span { color: #f97316; }
@@ -18,7 +18,7 @@
     .card { background: #151d31; border: 1px solid #263150; border-radius: 14px; padding: 1.5rem; margin-bottom: 1.25rem; }
     .card h2 { font-size: 1.05rem; margin-bottom: .9rem; }
     .row { display: flex; gap: 1rem; flex-wrap: wrap; }
-    .row > div { flex: 1; min-width: 200px; }
+    .row > div { flex: 1; min-width: 220px; }
     label { display: block; font-size: .85rem; color: #9aa0b4; margin: .6rem 0 .3rem; }
     input, select, textarea { width: 100%; padding: .65rem .8rem; border-radius: 8px; border: 1px solid #2e3a5c;
            background: #1c2640; color: #e4e6f0; font: inherit; font-size: .95rem; }
@@ -71,7 +71,7 @@
       <h2>Debate length and pace</h2>
       <div class="row">
         <div>
-          <label for="rounds">Rounds (both AIs speak once per round)</label>
+          <label for="rounds">Rounds (every advisor speaks once per round)</label>
           <select id="rounds" name="rounds">
             {% for n in range(1, max_rounds_limit + 1) %}
             <option value="{{ n }}" {% if n == s.rounds %}selected{% endif %}>{{ n }}</option>
@@ -86,20 +86,22 @@
     </div>
 
     <div class="card">
-      <h2>The two advisors</h2>
+      <h2>The advisors at the table</h2>
+      <p class="hint" style="margin-bottom:.5rem;">They speak in this order every round. Set the third seat to Off for a two person debate. A seat whose AI has no key sits out. The first advisor also writes the final recommendation.</p>
       <div class="row">
-        {% for n in [1, 2] %}
+        {% for seat in seat_rows %}{% set n = loop.index %}
         <div>
-          <label for="agent{{ n }}">{{ 'First' if n == 1 else 'Second' }} AI</label>
-          <select id="agent{{ n }}" name="agent{{ n }}">
+          <label for="seat{{ n }}_agent">Seat {{ n }}</label>
+          <select id="seat{{ n }}_agent" name="seat{{ n }}_agent">
+            {% if n > 2 %}<option value="off" {% if seat.agent == 'off' %}selected{% endif %}>Off</option>{% endif %}
             {% for key, p in providers.items() %}
-            <option value="{{ key }}" {% if s['agent' ~ n] == key %}selected{% endif %}>{{ p.name }}{% if not p.has_key %} (no key){% endif %}</option>
+            <option value="{{ key }}" {% if seat.agent == key %}selected{% endif %}>{{ p.name }}{% if not p.has_key %} (no key){% endif %}</option>
             {% endfor %}
           </select>
-          <label for="role{{ n }}">Role</label>
-          <input id="role{{ n }}" name="role{{ n }}" maxlength="40" value="{{ s['role' ~ n] }}">
-          <label for="role{{ n }}_brief">How this role thinks</label>
-          <textarea id="role{{ n }}_brief" name="role{{ n }}_brief" rows="3" maxlength="300">{{ s['role' ~ n ~ '_brief'] }}</textarea>
+          <label for="seat{{ n }}_role">Role</label>
+          <input id="seat{{ n }}_role" name="seat{{ n }}_role" maxlength="40" value="{{ seat.role }}">
+          <label for="seat{{ n }}_brief">How this role thinks</label>
+          <textarea id="seat{{ n }}_brief" name="seat{{ n }}_brief" rows="4" maxlength="300">{{ seat.brief }}</textarea>
         </div>
         {% endfor %}
       </div>

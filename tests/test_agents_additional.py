@@ -178,26 +178,35 @@ class TestGeminiAgent:
 
     @pytest.mark.asyncio
     async def test_gemini_api_call(self, mock_queue, logger):
-        """Test Gemini API call."""
+        """Test Gemini API call over REST, with fallback when a model is retired."""
         from agents import GeminiAgent
 
-        with patch.dict("os.environ", {"GOOGLE_API_KEY": "test-key"}):
-            # Patch at source: google.generativeai module
-            with patch("google.generativeai.configure"):
-                with patch("google.generativeai.GenerativeModel", DummyGenAIModel):
-                    agent = GeminiAgent(
-                        api_key="test-key",
-                        queue=mock_queue,
-                        logger=logger,
-                        model="gemini-1.5-pro",
-                        topic="test",
-                        timeout_minutes=30,
-                    )
-                    content, tokens = await agent._call_api(
-                        [{"role": "user", "content": "hi"}],
-                    )
-                    assert "gemini" in content.lower()
-                    assert tokens >= 0
+        agent = GeminiAgent(
+            api_key="test-key",
+            queue=mock_queue,
+            logger=logger,
+            model="gemini-retired",
+            topic="test",
+            timeout_minutes=30,
+        )
+        calls = []
+
+        async def fake_post(model, body):
+            calls.append(model)
+            if model == "gemini-retired":
+                return 404, {"error": {"message": "not found"}}
+            assert body["contents"][0]["role"] == "user"
+            return 200, {
+                "candidates": [{"content": {"parts": [{"text": "Gemini says hi"}]}}],
+                "usageMetadata": {"totalTokenCount": 7},
+            }
+
+        with patch.object(agent, "_post", side_effect=fake_post):
+            content, tokens = await agent._call_api([{"role": "user", "content": "hi"}])
+        assert "gemini" in content.lower()
+        assert tokens == 7
+        assert calls[0] == "gemini-retired" and len(calls) == 2
+        assert agent.model == calls[1]
 
 
 class MockQueue:

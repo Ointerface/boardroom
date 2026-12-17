@@ -1,1485 +1,666 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI Boardroom | O'Interface</title>
-  <style>
-    /* ---- Reset & Base ---- */
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a1020">
+<title>AI Boardroom | O'Interface</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a1020;
+  --panel: rgba(255,255,255,0.045);
+  --line: rgba(255,255,255,0.09);
+  --text: #f3f5fb;
+  --muted: #a7b0c6;
+  --dim: #7c86a0;
+  --accent: #f97316;
+  --accent-2: #f59e0b;
+  --red: #ef4444;
+  --green: #34d399;
+  --radius: 22px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 18px; -webkit-text-size-adjust: 100%; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background:
+    radial-gradient(900px 500px at 10% -10%, rgba(249,115,22,0.16), transparent 60%),
+    radial-gradient(800px 500px at 100% 0%, rgba(66,133,244,0.12), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+button { font: inherit; cursor: pointer; }
 
-    :root {
-      --bg: #0b1222;
-      --bg-grad: radial-gradient(1200px 600px at 20% -10%, rgba(249,115,22,.10), transparent 60%),
-                 radial-gradient(900px 500px at 90% 0%, rgba(56,189,248,.07), transparent 55%),
-                 #0b1222;
-      --surface: #1a1d27;
-      --surface2: #242836;
-      --surface3: #2a2f3f;
-      --border: #2e3345;
-      --border-strong: #3a4055;
-      --text: #e4e6f0;
-      --text-muted: #9aa0b4;   /* ≥4.5:1 on all surfaces (WCAG AA) */
-      --text-dim: #939aae;     /* ≥4.5:1 on all surfaces (WCAG AA) */
-      --accent: #f97316;        /* O'Interface orange */
-      --accent-strong: #c2410c; /* badge bg: white text passes AA */
-      --accent-text: #fdba74;   /* accent-colored text on dark surfaces */
-      --accent-2: #f59e0b;
-      --accent-glow: rgba(249,115,22,.28);
-      --danger: #ef4444;
-      --warning: #f59e0b;
-      --success: #22c55e;
-      --radius: 12px;
-      --radius-sm: 8px;
-      --shadow-sm: 0 1px 2px rgba(0,0,0,.2);
-      --shadow-md: 0 4px 16px rgba(0,0,0,.25);
-      --shadow-lg: 0 10px 30px rgba(0,0,0,.35);
-      --ring: 0 0 0 3px var(--accent-glow);
-      --ease: cubic-bezier(.22,.61,.36,1);
-    }
+/* ---------- Top bar ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .85rem clamp(1rem, 4vw, 2.5rem);
+  background: rgba(10,16,32,0.72);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.wordmark { font-weight: 800; font-size: 1.2rem; letter-spacing: -0.01em; text-decoration: none; }
+.wordmark span { color: var(--accent); }
+.pill {
+  display: inline-flex; align-items: center; gap: .45rem;
+  padding: .7rem 1.2rem; min-height: 48px; border-radius: 999px;
+  background: rgba(249,115,22,0.14); border: 1px solid rgba(249,115,22,0.45);
+  color: #fdba74; font-weight: 700; font-size: .95rem; text-decoration: none; white-space: nowrap;
+}
+.pill:hover { background: rgba(249,115,22,0.24); }
 
-    html { scroll-behavior: smooth; }
+main { max-width: 860px; margin: 0 auto; padding: clamp(1.5rem, 5vw, 3rem) clamp(1rem, 4vw, 1.5rem) 4rem; }
 
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: var(--bg-grad);
-      color: var(--text);
-      min-height: 100vh;
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-      font-feature-settings: "cv02","cv03","cv04","cv11";
-    }
+/* ---------- Hero ---------- */
+.hero { text-align: center; margin-bottom: 2rem; }
+.hero h1 {
+  font-size: clamp(2.4rem, 8vw, 3.6rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05;
+  background: linear-gradient(120deg, #fff 30%, #fdba74 70%, var(--accent-2));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero p { margin: .9rem auto 0; font-size: clamp(1.1rem, 3.6vw, 1.3rem); color: var(--muted); max-width: 36rem; }
 
-    /* Global focus ring for keyboard users */
-    :focus-visible {
-      outline: none;
-      box-shadow: var(--ring);
-      border-radius: 6px;
-    }
+/* ---------- Seats ---------- */
+.seats { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-top: 1.6rem; }
+.seat {
+  display: flex; align-items: center; gap: .7rem;
+  padding: .6rem 1.1rem .6rem .6rem; border-radius: 999px;
+  background: var(--panel); border: 1px solid var(--line);
+}
+.avatar {
+  width: 44px; height: 44px; flex: none; border-radius: 50%;
+  display: grid; place-items: center; font-size: 1.25rem; font-weight: 800; color: #0a1020;
+  background: var(--c, #94a3b8);
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.06), 0 6px 18px -6px var(--c, #94a3b8);
+}
+.seat .who { line-height: 1.25; text-align: left; }
+.seat .who b { display: block; font-size: 1.05rem; }
+.seat .who span { font-size: .9rem; color: var(--muted); }
 
-    /* Selection */
-    ::selection { background: var(--accent-glow); color: #fff; }
+/* ---------- Ask card ---------- */
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: clamp(1.25rem, 4vw, 2rem);
+  box-shadow: 0 30px 80px -40px rgba(0,0,0,0.7);
+}
+.ask-label { display: block; font-size: 1.35rem; font-weight: 700; margin-bottom: .9rem; letter-spacing: -0.01em; }
+.ask-row { display: flex; gap: 1rem; align-items: stretch; }
+textarea#topic-input {
+  flex: 1; min-height: 132px; resize: vertical;
+  padding: 1rem 1.1rem; border-radius: 16px;
+  background: rgba(0,0,0,0.28); border: 1.5px solid var(--line); color: var(--text);
+  font: inherit; font-size: 1.2rem; line-height: 1.5;
+}
+textarea#topic-input::placeholder { color: var(--dim); }
+textarea#topic-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(249,115,22,0.18); }
+.mic-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .45rem; }
+.mic-btn {
+  width: 88px; height: 88px; border-radius: 50%; border: none; flex: none;
+  display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, #f87171, var(--red) 55%, #b91c1c);
+  color: #fff; box-shadow: 0 12px 30px -8px rgba(239,68,68,0.7), inset 0 -4px 10px rgba(0,0,0,0.2);
+  transition: transform .15s ease;
+}
+.mic-btn[hidden], .mic-caption[hidden] { display: none; }
+.mic-btn:hover { transform: scale(1.05); }
+.mic-btn:focus-visible { outline: 4px solid rgba(239,68,68,0.45); outline-offset: 4px; }
+.mic-btn svg { width: 40px; height: 40px; }
+.mic-btn.listening { animation: pulse 1.3s ease-out infinite; }
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.65); }
+  100% { box-shadow: 0 0 0 26px rgba(239,68,68,0); }
+}
+.mic-caption { font-size: .9rem; color: var(--muted); font-weight: 600; }
+.mic-status { min-height: 1.5rem; margin-top: .6rem; font-size: 1rem; color: #fca5a5; }
 
-    /* ---- Layout ---- */
-    .container { max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem; }
+.starters-title { margin: 1.2rem 0 .75rem; font-size: 1.05rem; color: var(--muted); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: .6rem; }
+.chip {
+  min-height: 50px; padding: .65rem 1.1rem; border-radius: 14px;
+  background: rgba(255,255,255,0.05); border: 1px solid var(--line); color: var(--text);
+  font-size: 1.02rem; font-weight: 500; text-align: left; transition: all .15s ease;
+}
+.chip:hover { border-color: rgba(249,115,22,0.6); background: rgba(249,115,22,0.08); }
+.chip.active { border-color: var(--accent); background: rgba(249,115,22,0.16); color: #fed7aa; }
 
-    header {
-      text-align: center;
-      margin-bottom: 2.5rem;
-    }
-    header h1 {
-      font-size: 2rem;
-      font-weight: 700;
-      background: linear-gradient(135deg, #fb923c, #f59e0b);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
-    header p { color: var(--text-muted); margin-top: .4rem; font-size: .95rem; }
+.start-btn {
+  width: 100%; margin-top: 1.6rem; min-height: 70px; border: none; border-radius: 18px;
+  font-size: 1.35rem; font-weight: 800; letter-spacing: -0.01em;
+  background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00;
+  box-shadow: 0 18px 40px -16px rgba(249,115,22,0.8);
+  transition: transform .15s ease, filter .15s ease;
+}
+.start-btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+.start-btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+.start-note { text-align: center; color: var(--dim); font-size: .95rem; margin-top: .7rem; }
+.error { margin-top: 1rem; padding: .9rem 1.1rem; border-radius: 14px; background: rgba(239,68,68,0.12); color: #fecaca; font-size: 1.05rem; }
+.error:empty { display: none; }
 
-    /* ---- Cards ---- */
-    .card {
-      background: linear-gradient(180deg, var(--surface), var(--surface) 30%, rgba(26,29,39,.92));
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1.5rem;
-      margin-bottom: 1.5rem;
-      box-shadow: var(--shadow-md);
-      backdrop-filter: blur(8px);
-    }
-    .card h2 {
-      font-size: 1.1rem;
-      margin-bottom: 1rem;
-      display: flex;
-      align-items: center;
-      gap: .5rem;
-      letter-spacing: -.01em;
-    }
-    .card h2 .badge {
-      font-size: .7rem;
-      background: var(--accent-strong);
-      color: #fff;
-      padding: 2px 8px;
-      border-radius: 99px;
-      font-weight: 500;
-      letter-spacing: .02em;
-    }
+/* ---------- Meeting ---------- */
+#meeting { display: none; }
+.question-banner { margin-bottom: 1.25rem; }
+.eyebrow { font-size: .85rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
+.question-banner h2 { font-size: clamp(1.45rem, 4.8vw, 1.95rem); line-height: 1.3; font-weight: 700; margin-top: .35rem; letter-spacing: -0.015em; }
 
-    /* ---- Form Elements ---- */
-    label {
-      display: block;
-      font-size: .85rem;
-      color: var(--text-muted);
-      margin-bottom: .35rem;
-      font-weight: 500;
-      letter-spacing: .01em;
-    }
+.progress {
+  position: sticky; top: 76px; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .8rem 1rem; margin-bottom: 1.25rem; border-radius: 16px;
+  background: rgba(18,26,46,0.9); border: 1px solid var(--line);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.progress .label { font-weight: 700; font-size: 1.05rem; white-space: nowrap; }
+.dots { display: flex; gap: .4rem; flex: 1; justify-content: center; }
+.dots i { width: 34px; height: 8px; border-radius: 99px; background: rgba(255,255,255,0.12); display: block; transition: background .3s ease; }
+.dots i.on { background: linear-gradient(90deg, #fb923c, var(--accent-2)); }
+.dots i.done { background: var(--green); }
+.stop-btn {
+  min-height: 46px; padding: .5rem 1.1rem; border-radius: 12px;
+  background: transparent; border: 1px solid var(--line); color: var(--muted); font-size: .95rem; font-weight: 600;
+}
+.stop-btn:hover { color: #fecaca; border-color: rgba(239,68,68,0.5); }
 
-    select, input[type="text"], input[type="password"] {
-      width: 100%;
-      padding: .7rem .9rem;
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      color: var(--text);
-      font-size: .95rem;
-      font-family: inherit;
-      outline: none;
-      transition: border-color .2s var(--ease), box-shadow .2s var(--ease), background .2s var(--ease);
-    }
-    select:hover, input:hover { border-color: var(--border-strong); }
-    select:focus, input:focus {
-      border-color: var(--accent);
-      box-shadow: var(--ring);
-      background: var(--surface3);
-    }
-    select { cursor: pointer; appearance: auto; }
-    ::placeholder { color: var(--text-dim); opacity: 1; }
+.msg {
+  position: relative; display: flex; gap: .9rem; align-items: flex-start;
+  padding: 1.2rem 1.25rem; margin-bottom: 1rem; border-radius: 20px;
+  background: var(--panel); border: 1px solid var(--line);
+  animation: rise .35s ease both;
+}
+.msg::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 4px; border-radius: 0 4px 4px 0; background: var(--c); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.msg .body { flex: 1; min-width: 0; }
+.msg .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; margin-bottom: .35rem; }
+.msg .name { font-weight: 800; font-size: 1.12rem; }
+.msg .role { font-size: .92rem; font-weight: 700; color: var(--c); }
+.msg .round { margin-left: auto; font-size: .82rem; color: var(--dim); font-weight: 600; }
+.msg .text { font-size: 1.14rem; line-height: 1.7; color: #e6e9f3; overflow-wrap: anywhere; }
+.msg .text p + p { margin-top: .75rem; }
+.caret > p:last-child::after { content: ""; display: inline-block; width: .5em; height: 1.05em; margin-left: 3px; vertical-align: -0.15em; background: var(--c); border-radius: 2px; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
 
-    /* Screen-reader-only text */
-    .sr-only {
-      position: absolute;
-      width: 1px; height: 1px;
-      padding: 0; margin: -1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      white-space: nowrap;
-      border: 0;
-    }
+.thinking .text { color: var(--muted); display: flex; align-items: center; gap: .7rem; }
+.typing { display: inline-flex; gap: 5px; }
+.typing i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); animation: bounce 1.2s infinite ease-in-out; display: block; }
+.typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .4; } 40% { transform: translateY(-6px); opacity: 1; } }
 
-    .row { display: flex; gap: 1rem; }
-    .row > * { flex: 1; }
+.note { text-align: center; color: var(--muted); font-size: 1.05rem; margin: 1.25rem 0; }
+.note.err { color: #fecaca; }
 
-    .form-group { margin-bottom: 1rem; }
+/* ---------- Final recommendation ---------- */
+.reco {
+  margin: 2rem 0 1.25rem; padding: clamp(1.4rem, 4.5vw, 2.2rem);
+  border-radius: 26px; background: linear-gradient(160deg, rgba(249,115,22,0.18), rgba(18,26,46,0.96) 45%);
+  border: 1.5px solid rgba(249,115,22,0.55);
+  box-shadow: 0 40px 90px -40px rgba(249,115,22,0.55);
+  animation: rise .5s ease both;
+}
+.reco .eyebrow { color: #fdba74; font-size: .95rem; }
+.reco h3 { font-size: clamp(1.4rem, 4.6vw, 1.8rem); line-height: 1.4; font-weight: 700; margin: .7rem 0 .4rem; letter-spacing: -0.01em; }
+.reco h4 { font-size: .95rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 1.5rem 0 .7rem; }
+.reco ul, .reco ol { list-style: none; display: grid; gap: .7rem; }
+.reco li { display: flex; gap: .8rem; font-size: 1.14rem; line-height: 1.55; }
+.reco .tick, .reco .num { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .95rem; margin-top: .05rem; }
+.reco .tick { background: rgba(52,211,153,0.16); color: var(--green); }
+.reco .num { background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00; }
+.reco .watch { margin-top: 1.5rem; padding: 1rem 1.15rem; border-radius: 16px; background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.35); font-size: 1.08rem; }
+.reco .watch b { color: #fcd34d; }
+.reco .by { margin-top: 1.3rem; font-size: .9rem; color: var(--dim); }
+.reco.loading h3 { color: var(--muted); font-weight: 600; font-size: 1.2rem; margin-bottom: 1rem; }
+.shimmer { height: 14px; border-radius: 8px; margin-top: .8rem; background: linear-gradient(90deg, rgba(255,255,255,0.06), rgba(255,255,255,0.16), rgba(255,255,255,0.06)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
 
-    /* Topic input wrapper with counter */
-    .topic-wrap { position: relative; }
-    .topic-wrap input { padding-right: 4.5rem; } /* keep text clear of the counter */
-    .topic-counter {
-      position: absolute;
-      right: 10px; bottom: 8px;
-      font-size: .7rem;
-      color: var(--text-dim);
-      pointer-events: none;
-      background: var(--surface2);
-      padding: 1px 6px;
-      border-radius: 4px;
-    }
+.after { display: none; text-align: center; margin-top: 1.5rem; }
+.after p { font-size: 1.2rem; color: var(--muted); margin-bottom: 1rem; }
+.after .row { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: center; }
+.btn-primary, .btn-ghost {
+  min-height: 60px; padding: .9rem 1.6rem; border-radius: 16px; font-size: 1.1rem; font-weight: 800; text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+}
+.btn-primary { background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00; border: none; box-shadow: 0 18px 40px -16px rgba(249,115,22,0.8); }
+.btn-ghost { background: transparent; color: var(--text); border: 1.5px solid var(--line); }
+.btn-ghost:hover { border-color: rgba(255,255,255,0.3); }
 
-    /* Topic suggestion chips */
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: .4rem;
-      margin-top: .5rem;
-    }
-    .chip {
-      font-size: .78rem;
-      min-height: 2rem;
-      padding: .45rem .8rem;
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: 99px;
-      color: var(--text-muted);
-      cursor: pointer;
-      transition: all .15s var(--ease);
-      white-space: nowrap;
-    }
-    .chip:hover {
-      background: var(--surface3);
-      border-color: var(--accent);
-      color: var(--text);
-      transform: translateY(-1px);
-    }
-    .chip:active { transform: translateY(0); }
+footer { text-align: center; color: var(--dim); font-size: .9rem; padding: 2rem 1rem 3rem; }
+footer a, footer button { color: var(--muted); background: none; border: none; text-decoration: underline; font-size: .9rem; }
+footer form { display: inline; }
 
-    /* ---- Agent Selectors ---- */
-    .agent-select-wrapper {
-      position: relative;
-    }
-    .agent-icon {
-      position: absolute;
-      left: 10px; top: 50%;
-      transform: translateY(-50%);
-      font-size: 1.2rem;
-      pointer-events: none;
-    }
+.toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%) translateY(20px); opacity: 0; padding: .8rem 1.2rem; border-radius: 14px; background: #1f2a44; border: 1px solid var(--line); font-weight: 600; transition: all .25s ease; z-index: 50; pointer-events: none; }
+.toast.show { opacity: 1; transform: translateX(-50%); }
 
-    /* ---- API Key Section ---- */
-    .api-keys-toggle {
-      display: flex;
-      align-items: center;
-      gap: .5rem;
-      cursor: pointer;
-      color: var(--accent-text);
-      font-size: .85rem;
-      margin-bottom: .75rem;
-      user-select: none;
-      background: none;
-      border: none;
-      padding: .25rem 0;
-      font-family: inherit;
-      font-weight: 500;
-    }
-    .api-keys-toggle:hover { text-decoration: underline; }
-    .api-keys-section { display: none; }
-    .api-keys-section.open { display: block; }
-    .key-input-wrap {
-      position: relative;
-    }
-    .key-input-wrap input { padding-right: 3.25rem; }
-    .key-toggle-vis {
-      position: absolute;
-      right: 4px; top: 50%;
-      transform: translateY(-50%);
-      width: 2.5rem; height: 2.5rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: none;
-      border: none;
-      border-radius: var(--radius-sm);
-      color: var(--text-muted);
-      cursor: pointer;
-      font-size: 1rem;
-    }
-    .demo-badge {
-      display: inline-block;
-      font-size: .7rem;
-      background: var(--success);
-      color: #000;
-      padding: 1px 6px;
-      border-radius: 4px;
-      margin-left: .4rem;
-      font-weight: 600;
-    }
-    .no-key-badge {
-      display: inline-block;
-      font-size: .7rem;
-      background: var(--danger);
-      color: #000; /* ≥4.5:1 on red at this size */
-      padding: 1px 6px;
-      border-radius: 4px;
-      margin-left: .4rem;
-      font-weight: 600;
-    }
-
-    /* ---- Buttons ---- */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: .5rem;
-      padding: .75rem 1.75rem;
-      border: none;
-      border-radius: var(--radius-sm);
-      font-size: .95rem;
-      font-weight: 600;
-      font-family: inherit;
-      cursor: pointer;
-      letter-spacing: .01em;
-      transition: transform .15s var(--ease), box-shadow .2s var(--ease),
-                  background .2s var(--ease), opacity .2s var(--ease);
-      will-change: transform;
-    }
-    .btn:active:not(:disabled) { transform: translateY(1px); }
-    .btn-primary {
-      background: linear-gradient(135deg, #fb923c, #f59e0b);
-      color: #1a1000;
-      box-shadow: 0 4px 15px var(--accent-glow);
-    }
-    .btn-primary:hover:not(:disabled) {
-      transform: translateY(-1px);
-      box-shadow: 0 8px 24px var(--accent-glow);
-    }
-    .btn-primary:disabled { opacity: .55; cursor: not-allowed; }
-    .btn-danger {
-      background: var(--danger);
-      color: #fff;
-      box-shadow: 0 2px 8px rgba(239,68,68,.25);
-    }
-    .btn-danger:hover { opacity: .9; transform: translateY(-1px); }
-    .btn-secondary {
-      background: var(--surface2);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-    .btn-secondary:hover { background: var(--surface3); border-color: var(--border-strong); }
-    .btn-secondary.copied {
-      background: var(--success);
-      color: #000;
-      border-color: var(--success);
-    }
-    .kbd-hint {
-      font-size: .72rem;
-      color: var(--text-dim);
-      margin-left: .25rem;
-    }
-    .kbd {
-      font-family: ui-monospace, "SF Mono", Menlo, monospace;
-      font-size: .7rem;
-      background: var(--surface3);
-      border: 1px solid var(--border);
-      border-bottom-width: 2px;
-      padding: 1px 5px;
-      border-radius: 4px;
-      color: var(--text-muted);
-    }
-
-    .btn-row {
-      display: flex;
-      gap: 1rem;
-      align-items: center;
-      margin-top: 1rem;
-      flex-wrap: wrap;
-    }
-
-    /* ---- Conversation Area ---- */
-    #conversation-area { display: none; }
-
-    .status-bar {
-      display: flex;
-      align-items: center;
-      gap: .65rem;
-      padding: .65rem 1rem;
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      margin-bottom: 1rem;
-      font-size: .85rem;
-      color: var(--text-muted);
-      flex-wrap: wrap;
-    }
-    .status-bar .stats {
-      margin-left: auto;
-      display: flex;
-      gap: 1rem;
-      font-variant-numeric: tabular-nums;
-      color: var(--text-dim);
-    }
-    .status-bar .stats span strong {
-      color: var(--text);
-      font-weight: 600;
-    }
-    .status-dot {
-      width: 8px; height: 8px;
-      border-radius: 50%;
-      background: var(--success);
-      box-shadow: 0 0 0 0 rgba(34,197,94,.6);
-      animation: pulse 1.6s infinite var(--ease);
-    }
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); }
-      70% { box-shadow: 0 0 0 8px rgba(34,197,94,0); }
-      100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
-    }
-    .status-dot.ended { background: var(--text-muted); animation: none; box-shadow: none; }
-
-    /* Messages container */
-    .messages-wrap { position: relative; }
-    #messages {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      max-height: 65vh;
-      overflow-y: auto;
-      padding-right: .5rem;
-      scroll-behavior: smooth;
-      scrollbar-width: thin;
-      scrollbar-color: var(--border) transparent;
-    }
-    #messages::-webkit-scrollbar { width: 8px; }
-    #messages::-webkit-scrollbar-track { background: transparent; }
-    #messages::-webkit-scrollbar-thumb {
-      background: var(--border);
-      border-radius: 4px;
-      border: 2px solid transparent;
-      background-clip: padding-box;
-    }
-    #messages::-webkit-scrollbar-thumb:hover { background: var(--border-strong); background-clip: padding-box; }
-
-    /* Empty state */
-    .empty-state {
-      text-align: center;
-      padding: 2rem 1rem;
-      color: var(--text-dim);
-      font-size: .9rem;
-    }
-    .empty-state .pulse-ring {
-      display: inline-block;
-      width: 14px; height: 14px;
-      border-radius: 50%;
-      background: var(--accent);
-      margin-bottom: .5rem;
-      animation: pulse 1.4s infinite;
-    }
-
-    /* Scroll-to-bottom button */
-    .scroll-bottom {
-      position: absolute;
-      right: 12px; bottom: 12px;
-      width: 40px; height: 40px;
-      border-radius: 50%;
-      background: var(--accent);
-      color: #fff;
-      border: none;
-      cursor: pointer;
-      box-shadow: var(--shadow-md);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      font-size: 1rem;
-      transition: transform .15s var(--ease), opacity .2s var(--ease);
-      z-index: 5;
-    }
-    .scroll-bottom.show { display: flex; }
-    .scroll-bottom:hover { transform: translateY(-2px); }
-
-    .msg {
-      max-width: 85%;
-      padding: 1rem 1.25rem;
-      border-radius: var(--radius);
-      position: relative;
-      animation: fadeSlideIn .4s var(--ease);
-      line-height: 1.65;
-      font-size: .94rem;
-      box-shadow: var(--shadow-sm);
-    }
-    @keyframes fadeSlideIn {
-      from { opacity: 0; transform: translateY(10px) scale(.99); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-
-    .msg.left {
-      align-self: flex-start;
-      background: var(--surface2);
-      border-bottom-left-radius: 4px;
-    }
-    .msg.right {
-      align-self: flex-end;
-      border-bottom-right-radius: 4px;
-    }
-    .msg .sender {
-      font-weight: 700;
-      font-size: .8rem;
-      margin-bottom: .4rem;
-      display: flex;
-      align-items: center;
-      gap: .35rem;
-      letter-spacing: .01em;
-    }
-    .msg .sender .timestamp {
-      margin-left: auto;
-      font-size: .7rem;
-      color: var(--text-dim);
-      font-weight: 400;
-      font-variant-numeric: tabular-nums;
-    }
-    .msg .meta {
-      font-size: .72rem;
-      color: var(--text-dim);
-      margin-top: .55rem;
-      padding-top: .5rem;
-      border-top: 1px dashed var(--border);
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* ---- Markdown rendering inside messages ---- */
-    .msg .content > *:first-child { margin-top: 0; }
-    .msg .content > *:last-child { margin-bottom: 0; }
-    .msg .content p { margin: .5rem 0; }
-    .msg .content strong { color: #fff; font-weight: 700; }
-    .msg .content em { color: #d6d8e6; font-style: italic; }
-    .msg .content code {
-      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-      font-size: .85em;
-      background: rgba(0,0,0,.35);
-      padding: 1px 6px;
-      border-radius: 4px;
-      color: #f0a8ff;
-    }
-    .msg .content pre {
-      background: rgba(0,0,0,.4);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: .75rem 1rem;
-      margin: .6rem 0;
-      overflow-x: auto;
-      font-size: .82rem;
-    }
-    .msg .content pre code {
-      background: transparent;
-      padding: 0;
-      color: var(--text);
-    }
-    .msg .content ul, .msg .content ol {
-      margin: .5rem 0 .5rem 1.4rem;
-      padding: 0;
-    }
-    .msg .content li { margin: .2rem 0; }
-    .msg .content blockquote {
-      border-left: 3px solid var(--accent);
-      padding: .25rem .75rem;
-      margin: .5rem 0;
-      color: var(--text-muted);
-      background: rgba(99,102,241,.06);
-      border-radius: 0 6px 6px 0;
-    }
-    .msg .content a { color: var(--accent-text); text-decoration: underline; }
-    .msg .content .marker {
-      display: inline-block;
-      font-size: .72rem;
-      padding: 1px 7px;
-      border-radius: 99px;
-      margin: 0 .25rem;
-      font-weight: 600;
-      vertical-align: middle;
-    }
-    .msg .content .marker.factual { background: rgba(34,197,94,.18); color: #6ee7a8; border: 1px solid rgba(34,197,94,.35); }
-    .msg .content .marker.done { background: rgba(99,102,241,.18); color: #a5a8ff; border: 1px solid rgba(99,102,241,.35); }
-
-    /* ---- Toast ---- */
-    .toast-wrap {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 1000;
-      pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      gap: .5rem;
-      align-items: center;
-    }
-    .toast {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: .65rem 1rem;
-      border-radius: var(--radius-sm);
-      box-shadow: var(--shadow-lg);
-      font-size: .88rem;
-      animation: toastIn .3s var(--ease), toastOut .3s var(--ease) forwards;
-      animation-delay: 0s, 2.4s;
-      pointer-events: auto;
-    }
-    .toast.success { border-color: rgba(34,197,94,.4); }
-    .toast.error   { border-color: rgba(239,68,68,.4); }
-    @keyframes toastIn  { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-    @keyframes toastOut { to   { opacity: 0; transform: translateY(8px); } }
-
-    /* Thinking indicator */
-    .thinking {
-      display: flex;
-      align-items: center;
-      gap: .5rem;
-      padding: .6rem 1rem;
-      font-size: .85rem;
-      color: var(--text-muted);
-      animation: fadeSlideIn .3s ease;
-    }
-    .thinking .dots span {
-      display: inline-block;
-      width: 6px; height: 6px;
-      border-radius: 50%;
-      background: var(--text-muted);
-      animation: dotBounce 1.4s infinite ease-in-out;
-    }
-    .thinking .dots span:nth-child(2) { animation-delay: .2s; }
-    .thinking .dots span:nth-child(3) { animation-delay: .4s; }
-    @keyframes dotBounce {
-      0%, 80%, 100% { transform: translateY(0); }
-      40% { transform: translateY(-6px); }
-    }
-
-    /* ---- Footer ---- */
-    .footer {
-      text-align: center;
-      margin-top: 2rem;
-      font-size: .8rem;
-      color: var(--text-muted);
-    }
-
-    /* ---- Responsive ---- */
-    @media (max-width: 640px) {
-      .row { flex-direction: column; gap: .75rem; }
-      .msg { max-width: 95%; }
-      header h1 { font-size: 1.5rem; }
-      /* 16px inputs prevent iOS Safari from zooming on focus */
-      select, input[type="text"], input[type="password"] { font-size: 1rem; }
-    }
-
-    /* Touch devices: keyboard shortcut hint is meaningless */
-    @media (hover: none) and (pointer: coarse) {
-      .kbd-hint { display: none; }
-    }
-
-    /* ---- Reduced motion (WCAG 2.3.3) ---- */
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation-duration: .01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: .01ms !important;
-      }
-      html, #messages { scroll-behavior: auto; }
-    }
-    /* ---- O'Interface brand bar ---- */
-    .topbar {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap;
-    }
-    .wordmark { font-weight: 700; font-size: 1.15rem; color: var(--text); text-decoration: none; letter-spacing: -.01em; }
-    .wordmark span { color: var(--accent); }
-    .topbar-actions { display: flex; align-items: center; gap: .75rem; }
-    .btn-power {
-      display: inline-flex; align-items: center; gap: .4rem;
-      padding: .55rem 1.1rem; border-radius: 99px;
-      background: var(--accent); color: #1a1000; font-weight: 700; font-size: .9rem;
-      text-decoration: none; box-shadow: 0 4px 15px var(--accent-glow);
-      transition: transform .15s var(--ease);
-    }
-    .btn-power:hover { transform: translateY(-1px); }
-    .link-btn {
-      background: none; border: none; color: var(--text-muted); font: inherit;
-      font-size: .85rem; cursor: pointer; text-decoration: underline;
-    }
-    .rounds-note { color: var(--text-muted); font-size: .85rem; }
-    .cta-card {
-      display: none; margin-top: 1.25rem; padding: 1.25rem; border-radius: var(--radius);
-      border: 1px solid var(--accent); background: rgba(249,115,22,.08); text-align: center;
-    }
-    .seats {
-      display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
-      gap: .6rem; margin-bottom: 1.25rem; font-size: .92rem; color: var(--text-muted);
-    }
-    .seat { background: var(--surface2); border: 1px solid var(--border); padding: .35rem .8rem; border-radius: 99px; }
-    .seat strong { color: var(--text); }
-    .vs { color: var(--accent-text); font-weight: 700; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
-    .ask-label { font-size: 1.05rem; color: var(--text); font-weight: 600; margin-bottom: .6rem; }
-    .ask-row { display: flex; gap: 1rem; align-items: center; }
-    .ask-row .topic-wrap { flex: 1; }
-    textarea#topic-input {
-      width: 100%; resize: vertical; min-height: 5.5rem; padding: .85rem 1rem 1.6rem;
-      background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm);
-      color: var(--text); font: inherit; font-size: 1rem; line-height: 1.5; outline: none;
-    }
-    textarea#topic-input:focus { border-color: var(--accent); box-shadow: var(--ring); background: var(--surface3); }
-    .mic-btn {
-      flex: 0 0 auto; width: 76px; height: 76px; border-radius: 50%; border: none; cursor: pointer;
-      background: #dc2626; color: #fff; display: inline-flex; align-items: center; justify-content: center;
-      box-shadow: 0 6px 20px rgba(220,38,38,.45); transition: transform .15s var(--ease), background .2s;
-    }
-    .mic-btn[hidden] { display: none; }
-    .mic-btn:hover { transform: scale(1.05); background: #ef4444; }
-    .mic-btn.listening { background: #ef4444; animation: micpulse 1.2s infinite; }
-    @keyframes micpulse {
-      0% { box-shadow: 0 0 0 0 rgba(239,68,68,.6); }
-      70% { box-shadow: 0 0 0 18px rgba(239,68,68,0); }
-      100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
-    }
-    .mic-status { min-height: 1.3rem; font-size: .85rem; color: #fca5a5; margin-top: .4rem; }
-    .starters-title { font-size: .85rem; color: var(--text-muted); margin: .75rem 0 .1rem; }
-    .start-row { margin-top: 1.5rem; flex-wrap: wrap; }
-    .btn-big { padding: .95rem 2.4rem; font-size: 1.05rem; }
-    .start-error { color: var(--danger); font-size: .88rem; margin-top: .6rem; }
-    @media (max-width: 560px) {
-      .mic-btn { width: 64px; height: 64px; }
-    }
-    .cta-card p { color: var(--text-muted); margin: .35rem 0 .9rem; font-size: .92rem; }
-  </style>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+/* ---------- Phones ---------- */
+@media (max-width: 640px) {
+  html { font-size: 17px; }
+  .pill .long { display: none; }
+  .ask-row { flex-direction: column; }
+  .mic-wrap { flex-direction: row; justify-content: flex-start; gap: .9rem; }
+  .mic-btn { width: 80px; height: 80px; }
+  .mic-caption { font-size: 1rem; }
+  .chips { flex-direction: column; }
+  .chip { width: 100%; font-size: 1.05rem; }
+  .seats { flex-direction: column; align-items: stretch; }
+  .seat { border-radius: 18px; }
+  .progress { top: 72px; }
+  .dots i { width: 20px; }
+  .msg { padding: 1.05rem 1rem; gap: .75rem; }
+  .msg .avatar { width: 38px; height: 38px; font-size: 1.05rem; }
+  .msg .round { margin-left: 0; width: 100%; }
+  .after .row > * { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
 </head>
 <body>
-<main class="container">
 
-  <!-- Brand bar -->
-  <div class="topbar">
-    <a class="wordmark" href="https://www.ointerface.com" target="_blank" rel="noopener">O'<span>Interface</span></a>
-    <div class="topbar-actions">
-      <a class="btn-power" href="{{ power_hour_url }}" target="_blank" rel="noopener">⚡ Book an AI Power Hour</a>
-      {% if is_admin %}<a class="link-btn" href="/admin">Admin</a>{% endif %}
-      <form method="post" action="/logout" style="display:inline;">
-        <button type="submit" class="link-btn">Sign out</button>
-      </form>
-    </div>
-  </div>
+<header class="topbar">
+  <a class="wordmark" href="https://www.ointerface.com" target="_blank" rel="noopener">O'<span>Interface</span></a>
+  <a class="pill" href="{{ power_hour_url }}" target="_blank" rel="noopener">⚡ <span class="long">Book an AI&nbsp;</span>Power Hour</a>
+</header>
 
-  <!-- Header -->
-  <header>
+<main>
+  <section class="hero" id="hero">
     <h1>AI Boardroom</h1>
-    <p>Ask a sales or marketing question. Two AI advisors debate it for you in {{ max_rounds }} rounds.</p>
-  </header>
-
-  <!-- Setup Card -->
-  <div class="card" id="setup-card">
-    <div class="seats" aria-label="The two AI advisors">
-      <span class="seat"><span aria-hidden="true">{{ seat1.icon }}</span> <strong>{{ seat1.name }}</strong> as {{ seat1.role }}</span>
-      <span class="vs">vs</span>
-      <span class="seat"><span aria-hidden="true">{{ seat2.icon }}</span> <strong>{{ seat2.name }}</strong> as {{ seat2.role }}</span>
-    </div>
-
-    <label for="topic-input" class="ask-label">What should the boardroom debate?</label>
-    <div class="ask-row">
-      <div class="topic-wrap">
-        <textarea id="topic-input" rows="3" maxlength="500" autocomplete="off"
-                  placeholder="Type your business question, tap a starter below, or press the red mic and speak"
-                  aria-describedby="topic-counter"></textarea>
-        <span class="topic-counter" id="topic-counter" aria-live="polite">0 / 500</span>
+    <p>Ask a sales or marketing question. {{ {2: 'Two', 3: 'Three'}.get(seats|length, seats|length) }} AI advisors debate it in {{ max_rounds }} rounds, then give you one clear recommendation.</p>
+    <div class="seats" aria-label="Advisors at the table">
+      {% for s in seats %}
+      <div class="seat" style="--c: {{ s.color }}">
+        <div class="avatar" aria-hidden="true">{{ s.name[0] }}</div>
+        <div class="who"><b>{{ s.name }}</b><span>{{ s.role }}</span></div>
       </div>
-      <button type="button" class="mic-btn" id="mic-btn" aria-label="Speak your question" aria-pressed="false" hidden>
-        <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="currentColor">
-          <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
-        </svg>
-      </button>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section id="setup" class="card">
+    <label class="ask-label" for="topic-input">What should the boardroom decide?</label>
+    <div class="ask-row">
+      <textarea id="topic-input" maxlength="500" placeholder="Type your question, tap the red mic to say it, or pick one below."></textarea>
+      <div class="mic-wrap">
+        <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
+        </button>
+        <span class="mic-caption" id="mic-caption" hidden>Tap to speak</span>
+      </div>
     </div>
     <div class="mic-status" id="mic-status" aria-live="polite"></div>
 
     {% if starters %}
-    <div class="starters-title">Or pick a starter question</div>
-    <div class="chips" id="topic-chips" role="group" aria-label="Starter questions">
-      {% for st in starters %}
-      <button type="button" class="chip" data-topic="{{ st.question }}" title="{{ st.question }}">{{ st.label }}</button>
+    <div class="starters-title">Or pick a question</div>
+    <div class="chips">
+      {% for s in starters %}
+      <button class="chip" type="button" data-topic="{{ s.question }}">{{ s.label }}</button>
       {% endfor %}
     </div>
     {% endif %}
 
-    <input type="hidden" id="turns-select" value="{{ max_turns }}">
-    <input type="hidden" id="delay-select" value="2">
+    <button id="start-btn" class="start-btn" type="button"{% if seats|length < 2 %} disabled{% endif %}>Start the meeting</button>
+    <p class="start-note">{{ max_rounds }} rounds. Each advisor speaks once per round.</p>
+    <div id="start-error" class="error" role="alert">{% if seats|length < 2 %}The boardroom isn't set up yet. Please check back soon.{% endif %}</div>
+  </section>
 
-    <div class="btn-row start-row">
-      <button class="btn btn-primary btn-big" id="start-btn" onclick="startConversation()">
-        Start the debate
-      </button>
-      <span class="rounds-note">{{ max_rounds }} rounds, both advisors speak once per round</span>
+  <section id="meeting" aria-live="polite">
+    <div class="question-banner">
+      <div class="eyebrow">Your question</div>
+      <h2 id="q-text"></h2>
     </div>
-    <div id="start-error" role="alert" class="start-error"></div>
-  </div>
-
-  <!-- Conversation Card -->
-  <div id="conversation-area">
-    <div class="card">
-      <h2 id="conversation-heading" tabindex="-1">
-        Live debate
-        <span class="badge" id="turn-badge">Round 0 of {{ max_rounds }}</span>
-      </h2>
-
-      <div class="status-bar">
-        <div class="status-dot" id="status-dot" aria-hidden="true"></div>
-        <span id="status-text" role="status" aria-live="polite">Connecting…</span>
-        <div class="stats">
-          <span title="Messages exchanged"><span aria-hidden="true">💬</span>
-            <span class="sr-only">Messages exchanged:</span> <strong id="stat-msgs">0</strong></span>
-          <span title="Total tokens used"><span aria-hidden="true">🪙</span>
-            <span class="sr-only">Total tokens used:</span> <strong id="stat-tokens">0</strong></span>
-          <span title="Elapsed time"><span aria-hidden="true">⏱</span>
-            <span class="sr-only">Elapsed time:</span> <strong id="stat-time">0s</strong></span>
-        </div>
-      </div>
-
-      <div class="messages-wrap">
-        <div id="messages" role="log" aria-live="polite" aria-label="Conversation messages">
-          <div class="empty-state" id="empty-state">
-            <div class="pulse-ring"></div>
-            <div>Waiting for the first response…</div>
-          </div>
-        </div>
-        <button class="scroll-bottom" id="scroll-bottom-btn" type="button"
-                onclick="scrollToBottom(true)" aria-label="Scroll to latest message" title="Scroll to latest">↓</button>
-      </div>
-
-      <div class="btn-row" style="margin-top:1.25rem;">
-        <button class="btn btn-danger" id="stop-btn" onclick="stopConversation()">⏹ Stop</button>
-        <button class="btn btn-primary" id="new-btn" onclick="resetUI()" style="display:none;">New debate</button>
-        <button class="btn btn-secondary" id="copy-btn" onclick="copyConversation()" style="display:none;">📋 Copy Conversation</button>
-      </div>
-
-      <div class="cta-card" id="cta-card">
-        <strong>Want AI working on your own business decisions?</strong>
-        <p>In an AI Power Hour we take one real challenge from your business and build a working result together.</p>
-        <a class="btn-power" href="{{ power_hour_url }}" target="_blank" rel="noopener">⚡ Book an AI Power Hour</a>
+    <div class="progress">
+      <div class="label" id="round-label">Round 1 of {{ max_rounds }}</div>
+      <div class="dots" id="dots" aria-hidden="true">{% for n in range(max_rounds) %}<i></i>{% endfor %}</div>
+      <button class="stop-btn" id="stop-btn" type="button">Stop</button>
+    </div>
+    <div id="messages"></div>
+    <div id="reco-slot"></div>
+    <div class="after" id="after">
+      <p>Want help putting this into action?</p>
+      <div class="row">
+        <a class="btn-primary" href="{{ power_hour_url }}" target="_blank" rel="noopener">⚡ Book an AI Power Hour</a>
+        <button class="btn-ghost" id="again-btn" type="button">Ask another question</button>
+        <button class="btn-ghost" id="copy-btn" type="button">Copy</button>
       </div>
     </div>
-  </div>
-
-  <footer class="footer">
-    © O'Interface, Inc. · <a href="https://www.ointerface.com" target="_blank" rel="noopener" style="color:inherit;">ointerface.com</a> · Beta
-  </footer>
+  </section>
 </main>
 
-<!-- Toasts -->
-<div class="toast-wrap" id="toast-wrap" aria-live="polite" aria-atomic="true"></div>
+<footer>
+  © O'Interface, Inc. · <a href="https://www.ointerface.com" target="_blank" rel="noopener">ointerface.com</a> · Beta
+  {% if is_admin %} · <a href="/admin">Admin</a>{% endif %}
+  · <form method="post" action="/logout"><button type="submit">Sign out</button></form>
+</footer>
 
+<div class="toast" id="toast" role="status"></div>
+
+<script id="seats-data" type="application/json">{{ seats|tojson }}</script>
 <script>
-// ============================================================
-// State
-// ============================================================
+const SEATS = JSON.parse(document.getElementById('seats-data').textContent || '[]');
+const MAX_ROUNDS = {{ max_rounds|int }};
+const $ = (id) => document.getElementById(id);
+
 let sessionId = null;
-let eventSource = null;
-let turnCount = 0;
-let streamClosedByApp = false;
+let source = null;
+let closedByApp = false;
+let thinkingEl = null;
+let chain = Promise.resolve();   // keeps the on-screen steps in order
+let transcript = [];
+let recoText = '';
 
-// Live stats
-let totalTokens = 0;
-let startTimestamp = 0;
-let timerInterval = null;
+function later(fn) { chain = chain.then(fn); }
 
-// Scroll behavior
-let userScrolledUp = false;
-
-// Tab-title flash
-const ORIGINAL_TITLE = document.title;
-let unreadCount = 0;
-let titleFlashTimer = null;
-
-// Agent metadata from server
-const AGENTS = {{ agents | tojson }};
-const MAX_ROUNDS = {{ max_rounds }};
-const SEATS = [{{ seat1 | tojson }}, {{ seat2 | tojson }}];
-let firstSender = null;
-
-// ============================================================
-// UI Helpers
-// ============================================================
-function toggleApiKeys() {
-  const sec = document.getElementById('api-keys-section');
-  const chev = document.getElementById('api-chevron');
-  const btn = document.getElementById('api-keys-toggle');
-  const isOpen = sec.classList.toggle('open');
-  chev.textContent = isOpen ? '▼' : '▶';
-  btn.setAttribute('aria-expanded', String(isOpen));
-}
-
-function toggleKeyVis(agent) {
-  const inp = document.getElementById('key-' + agent);
-  const btn = inp.parentElement.querySelector('.key-toggle-vis');
-  const show = inp.type === 'password';
-  inp.type = show ? 'text' : 'password';
-  if (btn) btn.setAttribute('aria-pressed', String(show));
-}
-
-function setStatus(text, alive) {
-  document.getElementById('status-text').textContent = text;
-  const dot = document.getElementById('status-dot');
-  if (alive) { dot.classList.remove('ended'); } else { dot.classList.add('ended'); }
-}
-
-function isAtBottom() {
-  const el = document.getElementById('messages');
-  return (el.scrollHeight - el.scrollTop - el.clientHeight) < 60;
-}
-
-function scrollToBottom(force) {
-  const el = document.getElementById('messages');
-  if (force || !userScrolledUp) {
-    el.scrollTop = el.scrollHeight;
-    userScrolledUp = false;
-    document.getElementById('scroll-bottom-btn').classList.remove('show');
+function seatFor(sender) {
+  const name = String(sender || '');
+  let seat = SEATS.find(s => s.name === name);
+  if (!seat) {
+    const m = name.match(/^(.*)-(\d+)$/);
+    if (m) seat = SEATS[parseInt(m[2], 10) - 1] || SEATS.find(s => s.name === m[1]);
   }
+  return seat || { name: name, role: '', color: '#94a3b8' };
 }
 
-function clearEmptyState() {
-  const el = document.getElementById('empty-state');
-  if (el) el.remove();
+function esc(t) {
+  const d = document.createElement('div');
+  d.textContent = t == null ? '' : String(t);
+  return d.innerHTML;
 }
 
-function addThinking(agent) {
-  removeThinking();
-  clearEmptyState();
-  const div = document.createElement('div');
-  div.className = 'thinking';
-  div.id = 'thinking-indicator';
-  const info = Object.values(AGENTS).find(a => a.name === agent) || {};
-  div.innerHTML = `<strong>${info.icon || '🤖'} ${escapeHtml(agent)}</strong> is thinking <span class="dots"><span></span><span></span><span></span></span>`;
-  document.getElementById('messages').appendChild(div);
-  scrollToBottom();
+function toHtml(raw) {
+  const s = esc(raw).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  return s.split(/\n{2,}/).map(p => '<p>' + p.replace(/\n/g, '<br>') + '</p>').join('');
 }
 
-function removeThinking() {
-  const el = document.getElementById('thinking-indicator');
-  if (el) el.remove();
+function nearBottom() { return window.innerHeight + window.scrollY >= document.body.scrollHeight - 260; }
+function follow(el) { if (nearBottom()) el.scrollIntoView({ block: 'end', behavior: 'smooth' }); }
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
 }
 
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
-
-// ---------- Lightweight Markdown renderer (escape first, then format) -------
-function renderMarkdown(raw) {
-  let s = escapeHtml(raw);
-
-  // Highlight protocol markers from system prompt
-  s = s.replace(/\[FACTUAL_SUFFICIENT:[^\]]*\]/gi, '<span class="marker factual">✓ Factual answer sufficient</span>');
-  s = s.replace(/\[done\]/gi, '<span class="marker done">[done]</span>');
-  s = s.replace(/\[off_topic\]/gi, '<span class="marker">[off-topic]</span>');
-
-  // Code fences ```lang\n...\n```
-  s = s.replace(/```([\s\S]*?)```/g, (_, code) => {
-    return '<pre><code>' + code.replace(/^\n/, '').replace(/\n$/, '') + '</code></pre>';
+function setRound(n, finished) {
+  const r = Math.min(Math.max(n, 1), MAX_ROUNDS);
+  $('round-label').textContent = finished ? 'All ' + MAX_ROUNDS + ' rounds done' : 'Round ' + r + ' of ' + MAX_ROUNDS;
+  [...$('dots').children].forEach((d, i) => {
+    d.className = (finished || i < r - 1) ? 'done' : (i === r - 1 ? 'on' : '');
   });
-  // Inline code `code`
-  s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>');
-  // Bold **text**
-  s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-  // Italic *text* (avoid matching list bullets at line start)
-  s = s.replace(/(^|[^\*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
-  // Blockquotes
-  s = s.replace(/(^|\n)&gt; ?(.+)/g, '$1<blockquote>$2</blockquote>');
+}
 
-  // Lists — convert lines starting with -, *, or number.
-  const lines = s.split('\n');
-  const out = [];
-  let inUl = false, inOl = false, paraBuf = [];
-  const flushPara = () => {
-    if (paraBuf.length) { out.push('<p>' + paraBuf.join(' ') + '</p>'); paraBuf = []; }
-  };
-  const closeLists = () => {
-    if (inUl) { out.push('</ul>'); inUl = false; }
-    if (inOl) { out.push('</ol>'); inOl = false; }
-  };
-  for (const line of lines) {
-    if (/^<(pre|blockquote)/.test(line)) { flushPara(); closeLists(); out.push(line); continue; }
-    const ul = line.match(/^\s*[-*]\s+(.*)$/);
-    const ol = line.match(/^\s*\d+\.\s+(.*)$/);
-    if (ul) {
-      flushPara();
-      if (inOl) { out.push('</ol>'); inOl = false; }
-      if (!inUl) { out.push('<ul>'); inUl = true; }
-      out.push('<li>' + ul[1] + '</li>');
-    } else if (ol) {
-      flushPara();
-      if (inUl) { out.push('</ul>'); inUl = false; }
-      if (!inOl) { out.push('<ol>'); inOl = true; }
-      out.push('<li>' + ol[1] + '</li>');
-    } else if (line.trim() === '') {
-      flushPara(); closeLists();
-    } else {
-      paraBuf.push(line);
+function bubble(seat, round) {
+  const el = document.createElement('article');
+  el.className = 'msg';
+  el.style.setProperty('--c', seat.color || '#94a3b8');
+  el.innerHTML =
+    '<div class="avatar" aria-hidden="true">' + esc((seat.name || '?')[0]) + '</div>' +
+    '<div class="body"><div class="head"><span class="name">' + esc(seat.name) + '</span>' +
+    (seat.role ? '<span class="role">' + esc(seat.role) + '</span>' : '') +
+    (round ? '<span class="round">Round ' + round + '</span>' : '') +
+    '</div><div class="text"></div></div>';
+  return el;
+}
+
+function removeThinking() { if (thinkingEl) { thinkingEl.remove(); thinkingEl = null; } }
+
+function showThinking(agent, round) {
+  removeThinking();
+  if (round) setRound(round);
+  const seat = seatFor(agent);
+  thinkingEl = bubble(seat, round);
+  thinkingEl.classList.add('thinking');
+  thinkingEl.querySelector('.text').innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span>' + esc(seat.name) + ' is thinking</span>';
+  $('messages').appendChild(thinkingEl);
+  follow(thinkingEl);
+}
+
+// Replies arrive whole; reveal them word by word so the meeting reads like it is happening live.
+function revealMessage(sender, content, meta) {
+  return new Promise(resolve => {
+    removeThinking();
+    const seat = seatFor(sender);
+    const round = (meta && meta.round) || 0;
+    if (round) setRound(round);
+    transcript.push(seat.name + (seat.role ? ' (' + seat.role + ')' : '') + ': ' + content);
+    const el = bubble(seat, round);
+    const text = el.querySelector('.text');
+    $('messages').appendChild(el);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      text.innerHTML = toHtml(content); follow(el); resolve(); return;
     }
-  }
-  flushPara(); closeLists();
-  return out.join('\n');
+    const words = content.split(/(\s+)/);
+    const step = Math.max(1, Math.ceil(words.length / 150));
+    let i = 0;
+    text.classList.add('caret');
+    const timer = setInterval(() => {
+      i = Math.min(words.length, i + step);
+      text.innerHTML = toHtml(words.slice(0, i).join(''));
+      follow(el);
+      if (i >= words.length) { clearInterval(timer); text.classList.remove('caret'); resolve(); }
+    }, 26);
+  });
 }
 
-function fmtTime(secs) {
-  if (secs < 60) return Math.floor(secs) + 's';
-  const m = Math.floor(secs / 60), s = Math.floor(secs % 60);
-  return `${m}m ${s}s`;
-}
-
-function nowHHMM() {
-  const d = new Date();
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
-
-function updateStats() {
-  document.getElementById('stat-msgs').textContent = turnCount;
-  document.getElementById('stat-tokens').textContent = totalTokens.toLocaleString();
-  if (startTimestamp) {
-    document.getElementById('stat-time').textContent = fmtTime((Date.now() - startTimestamp) / 1000);
-  }
-}
-
-function startTimer() {
-  startTimestamp = Date.now();
-  if (timerInterval) clearInterval(timerInterval);
-  timerInterval = setInterval(updateStats, 1000);
-}
-function stopTimer() {
-  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
-}
-
-// ---------- Toasts ----------
-function toast(message, kind) {
-  const wrap = document.getElementById('toast-wrap');
-  const el = document.createElement('div');
-  el.className = 'toast ' + (kind || '');
-  el.textContent = message;
-  wrap.appendChild(el);
-  setTimeout(() => el.remove(), 3000);
-}
-
-// ---------- Tab title flash ----------
-function flashTitle() {
-  if (!document.hidden) return;
-  unreadCount++;
-  document.title = `(${unreadCount}) ${ORIGINAL_TITLE}`;
-}
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
-    unreadCount = 0;
-    document.title = ORIGINAL_TITLE;
-    if (titleFlashTimer) { clearInterval(titleFlashTimer); titleFlashTimer = null; }
-  }
-});
-
-function addMessage(sender, content, metadata) {
+function note(text, isErr) {
   removeThinking();
-  clearEmptyState();
-  turnCount++;
-  document.getElementById('turn-badge').textContent =
-    'Round ' + Math.min(MAX_ROUNDS, Math.ceil(turnCount / 2)) + ' of ' + MAX_ROUNDS;
-  if (metadata && metadata.tokens) totalTokens += Number(metadata.tokens) || 0;
-  updateStats();
-  flashTitle();
-
-  if (!firstSender) firstSender = sender;
-  const isLeft = (sender === firstSender);
-  const seat = isLeft ? SEATS[0] : SEATS[1];
-
-  // Find agent info by name (same-provider debates add -1 / -2)
-  const baseName = String(sender).replace(/-[12]$/, '');
-  let agentInfo = null;
-  for (const [k, v] of Object.entries(AGENTS)) {
-    if (v.name === baseName) { agentInfo = v; break; }
-  }
-  const icon = agentInfo?.icon || '🤖';
-  const color = agentInfo?.color || '#666';
-
-  const div = document.createElement('div');
-  div.className = 'msg ' + (isLeft ? 'left' : 'right');
-  if (!isLeft) {
-    div.style.background = color + '18';
-    div.style.borderLeft = `3px solid ${color}`;
-  }
-
-  // Sender row with timestamp
-  const senderDiv = document.createElement('div');
-  senderDiv.className = 'sender';
-  senderDiv.style.color = color;
-  const senderText = document.createElement('span');
-  senderText.textContent = `${icon} ${sender}, ${seat.role}`;
-  const ts = document.createElement('span');
-  ts.className = 'timestamp';
-  ts.textContent = nowHHMM();
-  senderDiv.appendChild(senderText);
-  senderDiv.appendChild(ts);
-  div.appendChild(senderDiv);
-
-  // Content with safe markdown rendering (escape happens inside renderMarkdown)
-  const contentEl = document.createElement('div');
-  contentEl.className = 'content';
-  contentEl.innerHTML = renderMarkdown(content);
-  div.appendChild(contentEl);
-
-  if (metadata && metadata.tokens) {
-    const metaDiv = document.createElement('div');
-    metaDiv.className = 'meta';
-    metaDiv.textContent = `${metadata.model || ''} · ${metadata.tokens} tokens · ${metadata.response_time || '?'}s`;
-    div.appendChild(metaDiv);
-  }
-
-  document.getElementById('messages').appendChild(div);
-  if (userScrolledUp) {
-    document.getElementById('scroll-bottom-btn').classList.add('show');
-  } else {
-    scrollToBottom();
-  }
+  const p = document.createElement('p');
+  p.className = 'note' + (isErr ? ' err' : '');
+  p.textContent = text;
+  $('messages').appendChild(p);
+  follow(p);
 }
 
-function addSystemMessage(text, isError) {
+function recoLoading(agent) {
   removeThinking();
-  clearEmptyState();
-  const div = document.createElement('div');
-  div.className = 'msg left';
-  div.style.background = isError ? 'rgba(239,68,68,.12)' : 'rgba(99,102,241,.1)';
-  div.style.borderLeft = `3px solid ${isError ? 'var(--danger)' : 'var(--accent)'}`;
-  div.style.maxWidth = '100%';
-
-  const senderDiv = document.createElement('div');
-  senderDiv.className = 'sender';
-  // Lightened tints keep >=4.5:1 contrast on the tinted message background
-  senderDiv.style.color = isError ? '#fca5a5' : 'var(--accent-text)';
-  senderDiv.textContent = (isError ? '❌' : 'ℹ️') + ' System';
-  div.appendChild(senderDiv);
-
-  const p = document.createElement('div');
-  p.className = 'content';
-  const pp = document.createElement('p');
-  pp.textContent = text;
-  p.appendChild(pp);
-  div.appendChild(p);
-
-  document.getElementById('messages').appendChild(div);
-  if (!userScrolledUp) scrollToBottom();
+  setRound(MAX_ROUNDS, true);
+  const seat = seatFor(agent);
+  $('reco-slot').innerHTML =
+    '<section class="reco loading"><div class="eyebrow">★ Final recommendation</div>' +
+    '<h3>' + esc(seat.name) + ' is writing up what the board decided</h3>' +
+    '<div class="shimmer" style="width:92%"></div><div class="shimmer" style="width:78%"></div><div class="shimmer" style="width:64%"></div></section>';
+  follow($('reco-slot'));
 }
 
-// ============================================================
-// Conversation Control
-// ============================================================
-async function startConversation() {
-  const topic = document.getElementById('topic-input').value.trim();
-  const errEl = document.getElementById('start-error');
+function showReco(data, agent) {
+  removeThinking();
+  const seat = seatFor(agent);
+  const agreed = (data.agreed || []).map(a => '<li><span class="tick">✓</span><span>' + esc(a) + '</span></li>').join('');
+  const steps = (data.next_steps || []).map((a, i) => '<li><span class="num">' + (i + 1) + '</span><span>' + esc(a) + '</span></li>').join('');
+  $('reco-slot').innerHTML =
+    '<section class="reco"><div class="eyebrow">★ Final recommendation</div>' +
+    '<h3>' + esc(data.recommendation || '') + '</h3>' +
+    (steps ? '<h4>Your next steps</h4><ol>' + steps + '</ol>' : '') +
+    (agreed ? '<h4>Where the board agrees</h4><ul>' + agreed + '</ul>' : '') +
+    (data.watch_out ? '<div class="watch"><b>Watch out:</b> ' + esc(data.watch_out) + '</div>' : '') +
+    '<div class="by">Summed up by ' + esc(seat.name) + ' from the full meeting.</div></section>';
+  recoText = 'Final recommendation: ' + (data.recommendation || '') +
+    ((data.next_steps || []).length ? '\n\nNext steps:\n' + data.next_steps.map((a, i) => (i + 1) + '. ' + a).join('\n') : '') +
+    ((data.agreed || []).length ? '\n\nWhere the board agrees:\n' + data.agreed.map(a => '* ' + a).join('\n') : '') +
+    (data.watch_out ? '\n\nWatch out: ' + data.watch_out : '');
+  $('reco-slot').firstChild.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+function finish() {
+  removeThinking();
+  $('stop-btn').style.display = 'none';
+  const loading = document.querySelector('.reco.loading');
+  if (loading) loading.remove();
+  $('after').style.display = 'block';
+}
+
+async function start() {
+  const topic = $('topic-input').value.trim();
+  const errEl = $('start-error');
   errEl.textContent = '';
-
   if (!topic) {
-    errEl.textContent = 'Please type or say a question first.';
+    errEl.textContent = 'Please type or say a question first, or pick one above.';
+    $('topic-input').focus();
     return;
   }
-
   stopListening();
-
-  const startBtn = document.getElementById('start-btn');
-  startBtn.disabled = true;
-  startBtn.innerHTML = '<span aria-hidden="true">⏳</span> Starting…';
-
+  const btn = $('start-btn');
+  btn.disabled = true;
+  btn.textContent = 'Starting';
   try {
-    const resp = await fetch('/api/start', {
+    const res = await fetch('/api/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic }),
+      body: JSON.stringify({ topic: topic })
     });
-    const data = await resp.json();
-    if (!resp.ok) {
-      errEl.textContent = data.error || 'Failed to start conversation.';
-      startBtn.disabled = false;
-      startBtn.innerHTML = 'Start the debate';
-      return;
-    }
-
+    if (res.status === 401) { window.location.href = '/login'; return; }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.session_id) throw new Error(data.error || 'Something went wrong. Please try again.');
     sessionId = data.session_id;
-    firstSender = null;
-    turnCount = 0;
-    totalTokens = 0;
-    streamClosedByApp = false;
-    userScrolledUp = false;
-
-    // Persist topic for next visit
-    try { localStorage.setItem('aic-last-topic', topic); } catch {}
-
-    // Switch UI
-    document.getElementById('setup-card').style.display = 'none';
-    document.getElementById('conversation-area').style.display = 'block';
-    document.getElementById('messages').innerHTML =
-      '<div class="empty-state" id="empty-state"><div class="pulse-ring"></div>' +
-      '<div>Waiting for the first response…</div></div>';
-    document.getElementById('stop-btn').style.display = '';
-    document.getElementById('new-btn').style.display = 'none';
-    document.getElementById('turn-badge').textContent = 'Round 0 of ' + MAX_ROUNDS;
-    document.getElementById('cta-card').style.display = 'none';
-    document.getElementById('stat-msgs').textContent = '0';
-    document.getElementById('stat-tokens').textContent = '0';
-    document.getElementById('stat-time').textContent = '0s';
-    setStatus('Connected. Waiting for the first response…', true);
-    startTimer();
-
-    // Move keyboard focus into the new view (the setup card, including the
-    // previously focused button, is now hidden).
-    document.getElementById('conversation-heading').focus();
-
-    // Connect SSE
-    connectSSE(sessionId);
-
-  } catch (err) {
-    errEl.textContent = 'Network error: ' + err.message;
-    startBtn.disabled = false;
-    startBtn.innerHTML = 'Start the debate';
+    transcript = [];
+    recoText = '';
+    chain = Promise.resolve();
+    $('q-text').textContent = topic;
+    $('messages').innerHTML = '';
+    $('reco-slot').innerHTML = '';
+    $('after').style.display = 'none';
+    $('stop-btn').style.display = '';
+    $('stop-btn').disabled = false;
+    $('setup').style.display = 'none';
+    $('hero').style.display = 'none';
+    $('meeting').style.display = 'block';
+    setRound(1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    listen(sessionId);
+  } catch (e) {
+    errEl.textContent = e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Start the meeting';
   }
 }
 
-function connectSSE(sid) {
-  if (eventSource) eventSource.close();
-  eventSource = new EventSource('/api/stream/' + sid);
-
-  eventSource.onopen = () => {
-    if (!streamClosedByApp && turnCount === 0) {
-      setStatus('Connected. Waiting for the first response…', true);
-    }
-  };
-
-  eventSource.onmessage = (e) => {
-    let event;
-    try { event = JSON.parse(e.data); } catch { return; }
-
-    switch (event.type) {
-      case 'message':
-        setStatus('Conversation in progress…', true);
-        addMessage(event.sender, event.content, event.metadata);
-        break;
-
-      case 'thinking':
-        setStatus(`${event.agent} is thinking…`, true);
-        addThinking(event.agent);
-        break;
-
-      case 'status':
-        setStatus(event.message, true);
-        addSystemMessage(event.message, false);
-        break;
-
+function listen(sid) {
+  closedByApp = false;
+  source = new EventSource('/api/stream/' + sid);
+  source.onmessage = (e) => {
+    let ev;
+    try { ev = JSON.parse(e.data); } catch { return; }
+    switch (ev.type) {
+      case 'thinking': later(() => showThinking(ev.agent, ev.round)); break;
+      case 'message': later(() => revealMessage(ev.sender, ev.content, ev.metadata)); break;
       case 'terminated':
-        setStatus('Conversation ended: ' + (event.reason || 'completed'), false);
-        addSystemMessage('Debate ended: ' + (event.reason || 'completed').replace(/_/g, ' '), false);
-        streamClosedByApp = true;
-        endConversation();
+        if (ev.reason === 'stopped_by_user') later(() => note('You stopped the meeting.', false));
         break;
-
-      case 'error':
-        setStatus('Error occurred', false);
-        addSystemMessage(event.message, true);
-        streamClosedByApp = true;
-        endConversation();
-        break;
-
+      case 'summary_thinking': later(() => recoLoading(ev.agent)); break;
+      case 'summary': later(() => showReco(ev.data || {}, ev.agent)); break;
+      case 'summary_error': later(() => note(ev.message || 'The final summary could not be written.', true)); break;
+      case 'error': later(() => note(ev.message || 'Something went wrong. Please try again.', true)); break;
       case 'done':
-        streamClosedByApp = true;
-        if (eventSource) eventSource.close();
-        endConversation();
-        break;
-
-      case 'keepalive':
+        closedByApp = true;
+        source.close();
+        later(finish);
         break;
     }
   };
-
-  eventSource.onerror = () => {
-    // Ignore error callbacks after intentional close (done/terminated/reset).
-    if (streamClosedByApp) return;
-
-    // EventSource automatically retries while CONNECTING; don't tear down UI.
-    if (eventSource && eventSource.readyState === EventSource.CONNECTING) {
-      setStatus('Reconnecting…', true);
-      return;
-    }
-
-    // CLOSED means browser stopped retrying or stream is unavailable.
-    setStatus('Connection lost', false);
-    addSystemMessage('Stream disconnected. Start a new conversation to continue.', true);
-    streamClosedByApp = true;
-    endConversation();
+  source.onerror = () => {
+    if (closedByApp || source.readyState === EventSource.CONNECTING) return;
+    closedByApp = true;
+    later(() => { note('The connection dropped. Please try again.', true); finish(); });
   };
 }
 
-async function stopConversation() {
+async function stopMeeting() {
   if (!sessionId) return;
-  try {
-    await fetch('/api/stop/' + sessionId, { method: 'POST' });
-  } catch { /* ignore */ }
-  setStatus('Stopping…', false);
+  $('stop-btn').disabled = true;
+  try { await fetch('/api/stop/' + sessionId, { method: 'POST' }); } catch {}
 }
 
-function endConversation() {
-  streamClosedByApp = true;
-  if (eventSource) { eventSource.close(); eventSource = null; }
-  stopTimer();
-  updateStats();
-  document.getElementById('stop-btn').style.display = 'none';
-  document.getElementById('new-btn').style.display = '';
-  document.getElementById('copy-btn').style.display = '';
-  document.getElementById('cta-card').style.display = 'block';
-  removeThinking();
-}
-
-function copyConversation() {
-  const messages = document.getElementById('messages');
-  const topic = document.getElementById('topic-input').value.trim();
-  let text = '=== AI Conversation ===\n';
-  if (topic) text += 'Topic: ' + topic + '\n';
-  text += '\n';
-
-  // Extract text from each message
-  messages.querySelectorAll('.msg').forEach((msg) => {
-    const senderEl = msg.querySelector('.sender');
-    const sender = senderEl ? senderEl.textContent.trim() : 'Unknown';
-    
-    // Get content (skip sender and meta divs)
-    let content = '';
-    msg.childNodes.forEach((node) => {
-      if (node.nodeType === Node.ELEMENT_NODE && 
-          !node.classList.contains('sender') && 
-          !node.classList.contains('meta')) {
-        content += node.textContent;
-      }
-    });
-    content = content.trim();
-    
-    // Check if system message
-    if (sender.includes('System')) {
-      text += '[' + sender + ']\n' + content + '\n\n';
-    } else {
-      text += sender + ':\n' + content + '\n\n';
-    }
-  });
-
-  text += '=== End of Conversation ===';
-
-  // Copy to clipboard
-  navigator.clipboard.writeText(text).then(() => {
-    const btn = document.getElementById('copy-btn');
-    const origText = btn.innerHTML;
-    btn.innerHTML = '✅ Copied!';
-    btn.classList.add('copied');
-    toast('Conversation copied to clipboard', 'success');
-    setTimeout(() => {
-      btn.innerHTML = origText;
-      btn.classList.remove('copied');
-    }, 2000);
-  }).catch(() => {
-    // Fallback for older browsers
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    document.body.removeChild(textarea);
-    const btn = document.getElementById('copy-btn');
-    btn.innerHTML = '✅ Copied!';
-    btn.classList.add('copied');
-    toast('Conversation copied to clipboard', 'success');
-    setTimeout(() => {
-      btn.innerHTML = '📋 Copy Conversation';
-      btn.classList.remove('copied');
-    }, 2000);
-  });
-}
-
-function resetUI() {
+function reset() {
+  if (source) { closedByApp = true; source.close(); }
   sessionId = null;
-  turnCount = 0;
-  streamClosedByApp = true;
-  if (eventSource) { eventSource.close(); eventSource = null; }
-  document.getElementById('conversation-area').style.display = 'none';
-  document.getElementById('setup-card').style.display = '';
-  document.getElementById('start-btn').disabled = false;
-  document.getElementById('start-btn').innerHTML = 'Start the debate';
-  document.getElementById('start-error').textContent = '';
-  document.getElementById('messages').innerHTML = '';
-  document.getElementById('copy-btn').style.display = 'none';
-  document.getElementById('copy-btn').innerHTML = '📋 Copy Conversation';
-  document.getElementById('copy-btn').classList.remove('copied');
-  document.getElementById('cta-card').style.display = 'none';
-  // Return keyboard focus to the setup form (the conversation view is gone)
-  document.getElementById('topic-input').focus();
+  $('meeting').style.display = 'none';
+  $('setup').style.display = '';
+  $('hero').style.display = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// ============================================================
-// Init — wire chips, counter, scroll, keyboard, persistence
-// ============================================================
-(function init() {
+async function copyAll() {
+  const text = 'Question: ' + $('q-text').textContent + '\n\n' + (recoText ? recoText + '\n\n' : '') +
+    'The meeting:\n\n' + transcript.join('\n\n');
+  try { await navigator.clipboard.writeText(text); toast('Copied'); }
+  catch { toast("Couldn't copy on this device"); }
+}
 
-  const topicInput = document.getElementById('topic-input');
-  const counter = document.getElementById('topic-counter');
-
-  // Restore last-used topic
-  try {
-    const last = localStorage.getItem('aic-last-topic');
-    if (last && !topicInput.value) topicInput.value = last;
-  } catch {}
-
-  const updateCounter = () => {
-    const len = topicInput.value.length;
-    counter.textContent = `${len} / 500`;
-    counter.style.color = len > 450 ? 'var(--warning)' : 'var(--text-dim)';
-  };
-  topicInput.addEventListener('input', updateCounter);
-  updateCounter();
-
-  // Topic suggestion chips
-  document.querySelectorAll('.chip[data-topic]').forEach(chip => {
-    chip.addEventListener('click', () => {
-      topicInput.value = chip.dataset.topic;
-      topicInput.focus();
-      updateCounter();
-    });
-  });
-
-  // Smart scroll: detect user scroll-up to suppress auto-scroll
-  const messagesEl = document.getElementById('messages');
-  messagesEl.addEventListener('scroll', () => {
-    if (isAtBottom()) {
-      userScrolledUp = false;
-      document.getElementById('scroll-bottom-btn').classList.remove('show');
-    } else {
-      userScrolledUp = true;
-    }
-  });
-
-  // Keyboard shortcuts
-  document.addEventListener('keydown', (e) => {
-    // Ctrl/Cmd + Enter → start (when setup card visible)
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-      const setupVisible = document.getElementById('setup-card').style.display !== 'none';
-      if (setupVisible && !document.getElementById('start-btn').disabled) {
-        e.preventDefault();
-        startConversation();
-      }
-    }
-    // Escape → stop conversation
-    if (e.key === 'Escape') {
-      const stopBtn = document.getElementById('stop-btn');
-      if (stopBtn && stopBtn.style.display !== 'none' && sessionId) {
-        stopConversation();
-      }
-    }
-  });
-
-  // Plain Enter inside topic field also starts
-  topicInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      if (!document.getElementById('start-btn').disabled) startConversation();
-    }
-  });
-
-  setupMic(topicInput, updateCounter);
-})();
-
-// ============================================================
-// Voice input (browser speech recognition, no extra service or keys)
-// ============================================================
+// ---------- Voice input: the browser's own speech recognition, no extra service ----------
 let recognition = null;
 let listening = false;
+function stopListening() { if (recognition && listening) { try { recognition.stop(); } catch {} } }
 
-function stopListening() {
-  if (recognition && listening) { try { recognition.stop(); } catch {} }
-}
-
-function setupMic(topicInput, updateCounter) {
+function setupMic(input) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const btn = document.getElementById('mic-btn');
-  const statusEl = document.getElementById('mic-status');
-  if (!SR || !btn) return;  // browser can't do it: keep the mic hidden
+  const btn = $('mic-btn');
+  const statusEl = $('mic-status');
+  if (!SR || !btn) return;  // not supported in this browser: keep the mic hidden
   btn.hidden = false;
-
+  $('mic-caption').hidden = false;
   recognition = new SR();
   recognition.lang = navigator.language || 'en-US';
   recognition.interimResults = true;
   recognition.continuous = false;
-
   let baseText = '';
-  const setListening = (on) => {
+  const setOn = (on) => {
     listening = on;
     btn.classList.toggle('listening', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.setAttribute('aria-label', on ? 'Stop listening' : 'Speak your question');
-    statusEl.textContent = on ? 'Listening… tap the mic again to stop.' : '';
+    $('mic-caption').textContent = on ? 'Listening' : 'Tap to speak';
+    statusEl.style.color = 'var(--muted)';
+    statusEl.textContent = on ? 'Listening. Tap the mic again when you are done.' : '';
   };
-
-  recognition.onstart = () => setListening(true);
-  recognition.onend = () => { setListening(false); topicInput.focus(); };
+  recognition.onstart = () => setOn(true);
+  recognition.onend = () => setOn(false);
   recognition.onerror = (e) => {
-    setListening(false);
+    setOn(false);
+    statusEl.style.color = '#fca5a5';
     statusEl.textContent = (e.error === 'not-allowed' || e.error === 'service-not-allowed')
-      ? 'Please allow microphone access in your browser to speak your question.'
+      ? 'Please allow the microphone in your browser to speak your question.'
       : (e.error === 'no-speech' ? "I didn't hear anything. Tap the mic and try again." : '');
   };
   recognition.onresult = (e) => {
     let text = '';
     for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
-    topicInput.value = (baseText ? baseText + ' ' : '') + text.trim();
-    topicInput.value = topicInput.value.slice(0, 500);
-    updateCounter();
+    input.value = ((baseText ? baseText + ' ' : '') + text.trim()).slice(0, 500);
+    document.querySelectorAll('.chip.active').forEach(c => c.classList.remove('active'));
   };
-
   btn.addEventListener('click', () => {
     if (listening) { recognition.stop(); return; }
-    baseText = topicInput.value.trim();
+    baseText = input.value.trim();
     try { recognition.start(); } catch {}
   });
 }
+
+(function init() {
+  const input = $('topic-input');
+  document.querySelectorAll('.chip[data-topic]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.chip.active').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      input.value = chip.dataset.topic;
+      $('start-error').textContent = '';
+    });
+  });
+  input.addEventListener('input', () => document.querySelectorAll('.chip.active').forEach(c => c.classList.remove('active')));
+  input.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); start(); }
+  });
+  $('start-btn').addEventListener('click', start);
+  $('stop-btn').addEventListener('click', stopMeeting);
+  $('again-btn').addEventListener('click', reset);
+  $('copy-btn').addEventListener('click', copyAll);
+  setupMic(input);
+})();
 </script>
 </body>
 </html>

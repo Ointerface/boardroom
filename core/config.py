@@ -46,7 +46,7 @@ class Config:
     # Default models
     CLAUDE_DEFAULT_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-4-6")
     CHATGPT_DEFAULT_MODEL = os.getenv("CHATGPT_MODEL", "gpt-4o")
-    GEMINI_DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+    GEMINI_DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
     GROK_DEFAULT_MODEL = os.getenv("GROK_MODEL", "grok-3")
     PERPLEXITY_DEFAULT_MODEL = os.getenv("PERPLEXITY_MODEL", "sonar-pro")
 

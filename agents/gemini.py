@@ -1,11 +1,22 @@
-"""Google Gemini Agent v5.0 with async support"""
+"""Google Gemini agent.
+
+Calls the Gemini REST API directly (generateContent), so it does not depend on
+the retired google-generativeai SDK. If the configured model has been retired,
+it falls back through a short list of current Flash models.
+"""
 
 import asyncio
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
+
+import httpx
 
 from core.config import config
 
 from .base import BaseAgent
+
+GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+# Tried in order after the configured model, if that one is not found.
+FALLBACK_MODELS = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash"]
 
 
 class GeminiAgent(BaseAgent):
@@ -15,69 +26,73 @@ class GeminiAgent(BaseAgent):
     DEFAULT_MODEL = config.GEMINI_DEFAULT_MODEL
 
     def __init__(self, api_key: str, *args, **kwargs):
-        # --- THIS IS THE FIX ---
-        # 1. Call super() FIRST. 'api_key' is not passed up.
         super().__init__(*args, **kwargs)
-        # --- END OF FIX ---
+        self._api_key = api_key
+        self.client = True  # marker: configured
+        self._working_model: Optional[str] = None
 
+    def _contents(self, messages: List[Dict]) -> List[Dict]:
+        contents: List[Dict] = []
+        for msg in messages:
+            role = "user" if msg["role"] == "user" else "model"
+            if contents and contents[-1]["role"] == role:
+                contents[-1]["parts"][0]["text"] += "\n\n" + msg["content"]
+            else:
+                contents.append({"role": role, "parts": [{"text": msg["content"]}]})
+        # Gemini wants the conversation to start with a user turn.
+        if not contents or contents[0]["role"] != "user":
+            contents.insert(0, {"role": "user", "parts": [{"text": self._kickoff_message()}]})
+        return contents
+
+    def _candidate_models(self) -> List[str]:
+        if self._working_model:
+            return [self._working_model]
+        models = [self.model] + [m for m in FALLBACK_MODELS if m != self.model]
+        return [m for m in models if m]
+
+    async def _post(self, model: str, body: Dict) -> Tuple[int, Dict]:
+        """POST one generateContent request. Returns (status code, JSON body)."""
+        headers = {"x-goog-api-key": self._api_key, "Content-Type": "application/json"}
+        async with httpx.AsyncClient(timeout=90) as client:
+            resp = await client.post(
+                f"{GEMINI_API_BASE}/{model}:generateContent", json=body, headers=headers
+            )
         try:
-            import google.generativeai as genai
-
-            # 2. Use the local 'api_key' variable to configure
-            genai.configure(api_key=api_key)
-
-            # --- THIS IS THE FIX ---
-            # Add system prompt to the model configuration
-            system_instruction = self._build_system_prompt()
-            self.client = genai.GenerativeModel(self.model, system_instruction=system_instruction)
-            # --- END OF FIX ---
-
-        except ImportError:
-            raise ImportError("Install: pip install google-generativeai") from None
+            data = resp.json()
+        except ValueError:
+            data = {}
+        return resp.status_code, data if isinstance(data, dict) else {}
 
     async def _call_api(self, messages: List[Dict]) -> Tuple[str, int]:
-        """Call Gemini API asynchronously"""
-        assert self.client is not None, "Client not initialized"
-        client = self.client  # Capture for closure
+        body = {
+            "systemInstruction": {"parts": [{"text": self._build_system_prompt()}]},
+            "contents": self._contents(messages),
+            "generationConfig": {"temperature": config.TEMPERATURE},
+        }
+        last_error = "no model available"
+        for model in self._candidate_models():
+            status, data = await self._post(model, body)
+            if status == 404:
+                last_error = f"model {model} not found"
+                continue
+            if status >= 400:
+                detail = str((data.get("error") or {}).get("message", ""))
+                err = RuntimeError(f"Gemini API error {status}: {detail[:200]}")
+                err.status = status  # lets the base agent spot rate limits
+                raise err
+            self._working_model = model
+            self.model = model
+            parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts", [])
+            content = "".join(
+                p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought")
+            ).strip()
+            usage = data.get("usageMetadata") or {}
+            tokens = usage.get("totalTokenCount") or (
+                len(content) // 4 + sum(len(m["content"]) // 4 for m in messages)
+            )
+            return content, int(tokens)
+        raise RuntimeError(f"Gemini: {last_error}")
 
-        # --- THIS IS THE FIX ---
-        # Gemini wants history in a specific format.
-        # The system prompt is already in self.client.
-        # BaseAgent's _build_messages gives us user/assistant roles.
 
-        history = []
-        last_message = None
-
-        # Process all but the last message into history
-        for msg in messages[:-1]:
-            # map 'assistant' to 'model'
-            role = "user" if msg["role"] == "user" else "model"
-            history.append({"role": role, "parts": [msg["content"]]})
-
-        # Gemini requires chat history to start with a user turn.
-        if history and history[0]["role"] == "model":
-            history.insert(0, {"role": "user", "parts": [self._kickoff_message()]})
-
-        # The last message is the one we are "sending"
-        if messages:
-            last_message = messages[-1]["content"]
-        # --- END OF FIX ---
-
-        # Run blocking API call in executor
-        loop = asyncio.get_running_loop()
-
-        def _sync_call():
-            chat = client.start_chat(history=history)
-            return chat.send_message(last_message or self._kickoff_message())
-
-        response = await loop.run_in_executor(None, _sync_call)
-
-        content = response.text
-
-        # Prefer real usage info when the API provides it; fall back to estimate
-        usage = getattr(response, "usage_metadata", None)
-        tokens = getattr(usage, "total_token_count", 0) if usage else 0
-        if not isinstance(tokens, int) or tokens <= 0:
-            tokens = len(content) // 4 + sum(len(m["content"]) // 4 for m in messages)
-
-        return content, tokens
+# Keep asyncio imported for subclasses/tests that patch the event loop.
+__all__ = ["GeminiAgent", "asyncio"]
