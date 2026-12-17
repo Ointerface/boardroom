@@ -22,6 +22,7 @@
          background: linear-gradient(135deg, #fb923c, #f59e0b);
          -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
     p { color: #9aa0b4; font-size: .92rem; margin-bottom: 1.25rem; }
+    h1 + form, h1 + .error { margin-top: 1.25rem; }
     label { display: block; text-align: left; font-size: .85rem; color: #9aa0b4; margin-bottom: .35rem; }
     input {
       width: 100%; padding: .75rem .9rem; border-radius: 8px; border: 1px solid #2e3a5c;
@@ -43,8 +44,6 @@
     <h1>AI Boardroom{% if admin %} Admin{% endif %}</h1>
     {% if admin %}
     <p>Sign in to change the boardroom settings.</p>
-    {% else %}
-    <p>Three AI advisors debate your sales and marketing question, then give you one clear recommendation. This beta is open to invited testers.</p>
     {% endif %}
     {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
     {% if configured %}
