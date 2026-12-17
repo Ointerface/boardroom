@@ -483,7 +483,7 @@ footer form { display: inline; }
   <section class="hero" id="hero">
     <h1>AI Boardroom</h1>
     <p class="tagline">You'd ask family and friends before a big life decision. Ask your AI board before a big business one.</p>
-    <p>Ask <span id="hero-kind">{% if default_track == "startup" %}a startup or career question{% else %}a sales or marketing question{% endif %}</span> and pick your board of AI advisors. They debate it in {{ max_rounds }} rounds, vote, and give you one clear recommendation.</p>
+    <p>Ask any business, startup or career question and pick your board of AI advisors. They debate it in {{ max_rounds }} rounds, vote, and give you one clear recommendation.</p>
   </section>
 
   <section id="setup" class="card">
@@ -1442,7 +1442,6 @@ function setupMic(input) {
   $('copy-btn').addEventListener('click', copyAll);
   setupMic(input);
   // The switch at the top: changes the starter questions and the recommended board.
-  const KIND = { sales: 'a sales or marketing question', startup: 'a startup or career question' };
   function setTrack(id) {
     if (!TRACKS.find(t => t.id === id)) return;
     TRACK = id;
@@ -1450,7 +1449,6 @@ function setupMic(input) {
     document.querySelectorAll('[data-starters]').forEach(g => { g.hidden = g.dataset.starters !== id; });
     const oldTopic = document.querySelector('.chip[data-topic].active');
     if (oldTopic) { oldTopic.classList.remove('active'); if (input.value === oldTopic.dataset.topic) input.value = ''; }
-    if ($('hero-kind') && KIND[id]) $('hero-kind').textContent = KIND[id];
     if ($('table-grid') && SEATS.length) { applyBoard('track', true); closeDeck(); }
   }
   document.querySelectorAll('#track .track-btn').forEach(b => b.addEventListener('click', () => setTrack(b.dataset.track)));
