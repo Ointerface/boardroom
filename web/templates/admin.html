@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin | AI Boardroom | O'Interface</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0b1222;
+           color: #e4e6f0; line-height: 1.6; padding: 2rem 1.25rem; }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; gap: 1rem; flex-wrap: wrap; }
+    .wordmark { font-weight: 700; font-size: 1.1rem; }
+    .wordmark span { color: #f97316; }
+    .top a, .link-btn { color: #9aa0b4; font-size: .9rem; background: none; border: none; font: inherit; cursor: pointer; text-decoration: underline; }
+    h1 { font-size: 1.6rem; margin-bottom: .25rem; }
+    .sub { color: #9aa0b4; margin-bottom: 1.5rem; }
+    .card { background: #151d31; border: 1px solid #263150; border-radius: 14px; padding: 1.5rem; margin-bottom: 1.25rem; }
+    .card h2 { font-size: 1.05rem; margin-bottom: .9rem; }
+    .row { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .row > div { flex: 1; min-width: 200px; }
+    label { display: block; font-size: .85rem; color: #9aa0b4; margin: .6rem 0 .3rem; }
+    input, select, textarea { width: 100%; padding: .65rem .8rem; border-radius: 8px; border: 1px solid #2e3a5c;
+           background: #1c2640; color: #e4e6f0; font: inherit; font-size: .95rem; }
+    textarea { resize: vertical; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #f97316; }
+    .hint { font-size: .8rem; color: #8b93a8; margin-top: .3rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    td { padding: .4rem 0; border-bottom: 1px solid #263150; }
+    .yes { color: #86efac; font-weight: 600; } .no { color: #fca5a5; font-weight: 600; }
+    .btn { padding: .8rem 2rem; border: none; border-radius: 8px; font-size: 1rem; font-weight: 700; cursor: pointer;
+           background: linear-gradient(135deg, #fb923c, #f59e0b); color: #1a1000; }
+    .msg { padding: .7rem 1rem; border-radius: 8px; margin-bottom: 1rem; }
+    .ok { background: rgba(34,197,94,.12); color: #86efac; } .err { background: rgba(239,68,68,.12); color: #fca5a5; }
+    code { background: #1c2640; padding: 1px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="wordmark">O'<span>Interface</span> AI Boardroom</div>
+    <div>
+      <a href="/">Open the boardroom</a>
+      &nbsp;
+      <form method="post" action="/admin/logout" style="display:inline;"><button class="link-btn" type="submit">Sign out</button></form>
+    </div>
+  </div>
+  <h1>Admin settings</h1>
+  <p class="sub">Changes apply to the next debate anyone starts.</p>
+
+  {% if message %}<div class="msg ok" role="status">{{ message }}</div>{% endif %}
+  {% if error %}<div class="msg err" role="alert">{{ error }}</div>{% endif %}
+
+  <div class="card">
+    <h2>AI keys</h2>
+    <table>
+      {% for key, p in providers.items() %}
+      <tr><td>{{ p.icon }} {{ p.name }}</td><td><code>{{ p.env_var }}</code></td>
+          <td class="{{ 'yes' if p.has_key else 'no' }}">{{ 'Key set' if p.has_key else 'No key' }}</td></tr>
+      {% endfor %}
+      <tr><td>Beta password</td><td><code>BOARDROOM_PASSWORD</code></td>
+          <td class="{{ 'yes' if beta_password_set else 'no' }}">{{ 'Set' if beta_password_set else 'Not set, app locked' }}</td></tr>
+    </table>
+    <p class="hint">Keys are added or changed only in Render, under the service's Environment page. This page never shows or stores them.</p>
+  </div>
+
+  <form method="post" action="/admin">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+
+    <div class="card">
+      <h2>Debate length and pace</h2>
+      <div class="row">
+        <div>
+          <label for="rounds">Rounds (both AIs speak once per round)</label>
+          <select id="rounds" name="rounds">
+            {% for n in range(1, max_rounds_limit + 1) %}
+            <option value="{{ n }}" {% if n == s.rounds %}selected{% endif %}>{{ n }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="delay">Pause between messages (seconds)</label>
+          <input id="delay" name="delay" type="number" min="0.5" max="10" step="0.5" value="{{ s.delay }}">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>The two advisors</h2>
+      <div class="row">
+        {% for n in [1, 2] %}
+        <div>
+          <label for="agent{{ n }}">{{ 'First' if n == 1 else 'Second' }} AI</label>
+          <select id="agent{{ n }}" name="agent{{ n }}">
+            {% for key, p in providers.items() %}
+            <option value="{{ key }}" {% if s['agent' ~ n] == key %}selected{% endif %}>{{ p.name }}{% if not p.has_key %} (no key){% endif %}</option>
+            {% endfor %}
+          </select>
+          <label for="role{{ n }}">Role</label>
+          <input id="role{{ n }}" name="role{{ n }}" maxlength="40" value="{{ s['role' ~ n] }}">
+          <label for="role{{ n }}_brief">How this role thinks</label>
+          <textarea id="role{{ n }}_brief" name="role{{ n }}_brief" rows="3" maxlength="300">{{ s['role' ~ n ~ '_brief'] }}</textarea>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Starter questions</h2>
+      <label for="starters">One per line: short button label | full question (up to 12)</label>
+      <textarea id="starters" name="starters" rows="10">{{ starters_text }}</textarea>
+    </div>
+
+    <button class="btn" type="submit">Save settings</button>
+  </form>
+
+  <div class="card" style="margin-top:1.5rem;">
+    <h2>Keep these settings after a restart</h2>
+    <p class="hint" style="margin-bottom:.6rem;">The free Render plan clears saved settings when the app restarts or redeploys. To keep them, copy this text into a Render environment variable named <code>BOARDROOM_SETTINGS</code>.</p>
+    <textarea rows="4" readonly onclick="this.select()">{{ settings_json }}</textarea>
+  </div>
+</div>
+</body>
+</html>

@@ -36,6 +36,7 @@ from agents import create_agent, list_available_agents
 from core.common import setup_logging
 from core.config import config
 from core.queue import SQLiteQueue
+from web import settings as board_settings
 
 # ---------------------------------------------------------------------------
 # App setup
@@ -52,10 +53,15 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 # The whole app is locked behind one shared password read from the
 # BOARDROOM_PASSWORD environment variable. If it is empty, the app stays locked.
 PASSWORD_ENV = "BOARDROOM_PASSWORD"
+ADMIN_PASSWORD_ENV = "ADMIN_PASSWORD"
 
 
 def _password() -> str:
     return os.getenv(PASSWORD_ENV, "").strip()
+
+
+def _admin_password() -> str:
+    return os.getenv(ADMIN_PASSWORD_ENV, "").strip()
 
 
 def _fingerprint(password: str) -> str:
@@ -93,11 +99,33 @@ POWER_HOUR_URL = os.getenv("POWER_HOUR_URL", "https://www.ointerface.com/contact
 MAX_ROUNDS = 3
 
 
+def _is_admin() -> bool:
+    pw = _admin_password()
+    if not pw:
+        return False
+    return hmac.compare_digest(str(session.get("admin", "")), _fingerprint("admin:" + pw))
+
+
 def _is_authed() -> bool:
+    if _is_admin():
+        return True
     pw = _password()
     if not pw:
         return False
     return hmac.compare_digest(str(session.get("auth", "")), _fingerprint(pw))
+
+
+def _csrf_token() -> str:
+    token = session.get("csrf")
+    if not token:
+        token = uuid.uuid4().hex
+        session["csrf"] = token
+    return token
+
+
+def _csrf_ok() -> bool:
+    sent = str(request.form.get("csrf", ""))
+    return bool(sent) and hmac.compare_digest(sent, str(session.get("csrf", "")))
 
 
 def _login_blocked(ip: str) -> bool:
@@ -112,7 +140,7 @@ def _login_blocked(ip: str) -> bool:
 @app.before_request
 def require_password():
     """Lock every route except health and login behind the beta password."""
-    if request.endpoint in ("health", "login", "static"):
+    if request.endpoint in ("health", "login", "static", "admin_login", "admin", "admin_logout"):
         return None
     if _is_authed():
         return None
@@ -156,6 +184,100 @@ def login():
 def logout():
     session.clear()
     return redirect("/login")
+
+
+# ---------------------------------------------------------------------------
+# Admin section (separate password: ADMIN_PASSWORD)
+# ---------------------------------------------------------------------------
+def _provider_status() -> Dict[str, Dict[str, Any]]:
+    status = {}
+    for agent_type in list_available_agents():
+        status[agent_type] = {
+            "name": AGENT_DISPLAY.get(agent_type, {}).get("name", agent_type),
+            "icon": AGENT_DISPLAY.get(agent_type, {}).get("icon", "🤖"),
+            "has_key": _has_env_key(agent_type),
+            "env_var": AGENT_ENV_KEYS.get(agent_type, ""),
+        }
+    return status
+
+
+@app.route("/admin/login", methods=["GET", "POST"])
+def admin_login():
+    configured = bool(_admin_password())
+    error = ""
+    status = 200
+    if request.method == "POST":
+        ip = request.remote_addr or "unknown"
+        status = 401
+        if not configured:
+            error = "The admin section is locked until ADMIN_PASSWORD is set in Render."
+        elif _login_blocked(ip):
+            error = "Too many tries. Please wait 15 minutes and try again."
+        else:
+            attempt = str(request.form.get("password", "")).strip()
+            if hmac.compare_digest(_fingerprint(attempt), _fingerprint(_admin_password())):
+                session.clear()
+                session.permanent = True
+                session["admin"] = _fingerprint("admin:" + _admin_password())
+                _login_failures.pop(ip, None)
+                return redirect("/admin")
+            _login_failures[ip].append(time.time())
+            error = "That password didn't work. Please try again."
+    elif _is_admin():
+        return redirect("/admin")
+    return render_template(
+        "login.html",
+        error=error,
+        configured=configured,
+        power_hour_url=POWER_HOUR_URL,
+        admin=True,
+    ), status
+
+
+@app.route("/admin/logout", methods=["POST"])
+def admin_logout():
+    session.clear()
+    return redirect("/admin/login")
+
+
+@app.route("/admin", methods=["GET", "POST"])
+def admin():
+    if not _is_admin():
+        return redirect("/admin/login")
+    message = ""
+    error = ""
+    if request.method == "POST":
+        if not _csrf_ok():
+            error = "Your session expired. Please try again."
+        else:
+            f = request.form
+            board_settings.save(
+                {
+                    "rounds": f.get("rounds"),
+                    "delay": f.get("delay"),
+                    "agent1": f.get("agent1"),
+                    "agent2": f.get("agent2"),
+                    "role1": f.get("role1"),
+                    "role1_brief": f.get("role1_brief"),
+                    "role2": f.get("role2"),
+                    "role2_brief": f.get("role2_brief"),
+                    "starters": board_settings.parse_starters(f.get("starters", "")),
+                }
+            )
+            message = "Saved. New debates use these settings now."
+    current = board_settings.load()
+    return render_template(
+        "admin.html",
+        s=current,
+        providers=_provider_status(),
+        starters_text=board_settings.starters_to_text(current["starters"]),
+        settings_json=json.dumps(current, separators=(",", ":")),
+        csrf=_csrf_token(),
+        message=message,
+        error=error,
+        max_rounds_limit=board_settings.MAX_ROUNDS_LIMIT,
+        beta_password_set=bool(_password()),
+    )
 
 
 # Active sessions: session_id -> session state dict
@@ -396,6 +518,10 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
         api_key=key2,
     )
 
+    roles = session.get("roles") or []
+    for ag, seat in zip((agent1, agent2), roles):
+        ag.role, ag.role_brief = seat
+
     # Same-provider conversations need distinct names, or message role mapping
     # (self vs partner) breaks down.
     if agent1.agent_name == agent2.agent_name:
@@ -497,6 +623,24 @@ def health():
     return jsonify({"status": "healthy", "service": "ai-conversation-demo"}), 200
 
 
+def _has_env_key(agent_type: str) -> bool:
+    if os.getenv(AGENT_ENV_KEYS.get(agent_type, ""), ""):
+        return True
+    return any(os.getenv(v, "") for v in AGENT_ENV_KEYS_ALT.get(agent_type, []))
+
+
+def _seat(settings: Dict[str, Any], n: int) -> Dict[str, Any]:
+    agent_type = settings[f"agent{n}"]
+    display = AGENT_DISPLAY.get(agent_type, {})
+    return {
+        "type": agent_type,
+        "name": display.get("name", agent_type),
+        "icon": display.get("icon", "🤖"),
+        "color": display.get("color", "#666"),
+        "role": settings[f"role{n}"],
+    }
+
+
 @app.route("/")
 def index():
     """Serve the demo page."""
@@ -517,11 +661,16 @@ def index():
             "color": AGENT_DISPLAY.get(agent_type, {}).get("color", "#666"),
             "has_demo_key": has_key,
         }
+    current = board_settings.load()
     return render_template(
         "demo.html",
         agents=demo_agents,
-        max_turns=DEMO_MAX_TURNS,
-        max_rounds=MAX_ROUNDS,
+        max_turns=current["rounds"] * 2,
+        max_rounds=current["rounds"],
+        starters=current["starters"],
+        seat1=_seat(current, 1),
+        seat2=_seat(current, 2),
+        is_admin=_is_admin(),
         power_hour_url=POWER_HOUR_URL,
     )
 
@@ -545,43 +694,23 @@ def start_conversation():
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be a JSON object."}), 400
 
-    agent1 = str(data.get("agent1", "") or "").strip().lower()
-    agent2 = str(data.get("agent2", "") or "").strip().lower()
-    topic = str(data.get("topic", "") or "").strip() or "general"
-    api_keys = data.get("api_keys", {})
-    if not isinstance(api_keys, dict):
-        return jsonify({"error": "api_keys must be an object."}), 400
-    try:
-        max_turns = int(data.get("max_turns", DEMO_MAX_TURNS))
-        delay = float(data.get("delay", 2.0))
-    except (TypeError, ValueError):
-        return jsonify({"error": "max_turns and delay must be numbers."}), 400
-    # Hard cap: never more than 3 rounds, whatever the browser sends.
-    max_turns = max(1, min(max_turns, DEMO_MAX_TURNS))
-    delay = max(0.5, min(delay, 10.0))
+    current = board_settings.load()
+    agent1 = current["agent1"]
+    agent2 = current["agent2"]
+    topic = str(data.get("topic", "") or "").strip()
+    if not topic:
+        return jsonify({"error": "Please type or say a question first."}), 400
+    api_keys: Dict[str, str] = {}  # keys come only from environment variables
+    max_turns = current["rounds"] * 2
+    delay = current["delay"]
 
     available = list_available_agents()
-    if agent1 not in available:
-        return jsonify({"error": f"Unknown agent: {agent1}"}), 400
-    if agent2 not in available:
-        return jsonify({"error": f"Unknown agent: {agent2}"}), 400
-
-    # Check that we have keys for both agents
-    for ag in [agent1, agent2]:
-        user_key = str(api_keys.get(ag, "") or "").strip()
-        env_var = AGENT_ENV_KEYS.get(ag, "")
-        has_env = bool(os.getenv(env_var, ""))
-        # Check alternative env var names
-        if not has_env:
-            for alt_var in AGENT_ENV_KEYS_ALT.get(ag, []):
-                if os.getenv(alt_var, ""):
-                    has_env = True
-                    break
-        if not user_key and not has_env:
+    for ag in (agent1, agent2):
+        if ag not in available:
+            return jsonify({"error": f"Unknown AI in settings: {ag}"}), 500
+        if not _has_env_key(ag):
             name = AGENT_DISPLAY.get(ag, {}).get("name", ag)
-            return jsonify(
-                {"error": f"No API key for {name}. Please enter your {env_var} key."}
-            ), 400
+            return jsonify({"error": f"{name} isn't set up yet. Please try again later."}), 503
 
     # Sanitise topic
     if len(topic) > 500:
@@ -596,6 +725,10 @@ def start_conversation():
         "topic": topic,
         "max_turns": max_turns,
         "api_keys": api_keys,
+        "roles": [
+            (current["role1"], current["role1_brief"]),
+            (current["role2"], current["role2_brief"]),
+        ],
         "event_queue": event_queue,
         "delay": delay,
         "stop_requested": False,

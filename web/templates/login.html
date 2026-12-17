@@ -40,17 +40,21 @@
 <body>
   <main class="box">
     <div class="wordmark">O'<span>Interface</span></div>
-    <h1>AI Boardroom</h1>
-    <p>Two AI advisors debate your business question in 3 rounds. This beta is open to invited testers.</p>
+    <h1>AI Boardroom{% if admin %} Admin{% endif %}</h1>
+    {% if admin %}
+    <p>Sign in to change the boardroom settings.</p>
+    {% else %}
+    <p>Two AI advisors debate your sales and marketing question. This beta is open to invited testers.</p>
+    {% endif %}
     {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
     {% if configured %}
-    <form method="post" action="/login">
-      <label for="password">Beta password</label>
+    <form method="post" action="{{ '/admin/login' if admin else '/login' }}">
+      <label for="password">{{ 'Admin password' if admin else 'Beta password' }}</label>
       <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
       <button type="submit">Enter the boardroom</button>
     </form>
     {% else %}
-    <div class="error" role="alert">The beta is not open yet. Please check back soon.</div>
+    <div class="error" role="alert">{{ 'The admin section is locked until ADMIN_PASSWORD is set in Render.' if admin else 'The beta is not open yet. Please check back soon.' }}</div>
     {% endif %}
     <div class="foot">No password yet? <a href="{{ power_hour_url }}" target="_blank" rel="noopener">Contact O'Interface</a></div>
   </main>

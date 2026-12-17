@@ -1,0 +1,160 @@
+"""
+Boardroom settings the admin can change at /admin.
+
+Order of precedence (later wins):
+  1. DEFAULT_SETTINGS below
+  2. BOARDROOM_SETTINGS env var (JSON), which survives restarts on Render
+  3. The settings file saved from the admin page (DATA_DIR/boardroom_settings.json),
+     which is lost when a free Render instance restarts or redeploys
+API keys are never stored here: they live only in environment variables.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import threading
+from pathlib import Path
+from typing import Any, Dict, List
+
+DEFAULT_STARTERS: List[Dict[str, str]] = [
+    {
+        "label": "Replace or enhance our CRM?",
+        "question": "Should a 30 person company replace Salesforce with AI agents, or keep it and add AI agents on top to cut cost?",
+    },
+    {
+        "label": "First sales task for AI",
+        "question": "Which sales follow up tasks should a small business hand to an AI agent first, and what should stay with people?",
+    },
+    {
+        "label": "Leads without paid ads",
+        "question": "How can a small business get 20 qualified leads a month without paying for ads?",
+    },
+    {
+        "label": "Cold email that gets meetings",
+        "question": "What should a cold email say to get a busy small business owner to book an hour long call?",
+    },
+    {
+        "label": "Pricing a first pilot",
+        "question": "How should a consultant price a first paid 30 day pilot for a new small business client?",
+    },
+    {
+        "label": "Land a conference talk",
+        "question": "How do I present my service or product so I get picked as a speaker at the conferences my buyers attend?",
+    },
+    {
+        "label": "Networking worth my time",
+        "question": "How do I find networking events in my city that are actually worth attending for my business?",
+    },
+    {
+        "label": "Partnerships to apply for",
+        "question": "How do I find strategic partnerships, programs and grants worth applying for this quarter?",
+    },
+]
+
+DEFAULT_SETTINGS: Dict[str, Any] = {
+    "rounds": 3,
+    "delay": 2.0,
+    "agent1": "claude",
+    "agent2": "chatgpt",
+    "role1": "Growth Strategist",
+    "role1_brief": "You push for bold, practical moves that win customers and revenue for a small or medium business.",
+    "role2": "Skeptical CFO",
+    "role2_brief": "You pressure test every idea for cost, time, risk and return before the business commits money.",
+    "starters": DEFAULT_STARTERS,
+}
+
+MAX_ROUNDS_LIMIT = 6
+_lock = threading.Lock()
+
+
+def _settings_path() -> Path:
+    return Path(os.getenv("DATA_DIR", "data")) / "boardroom_settings.json"
+
+
+def _clean_text(value: Any, default: str, limit: int) -> str:
+    text = str(value if value is not None else "").replace("\r", " ").replace("\n", " ").strip()
+    return text[:limit] if text else default
+
+
+def sanitize(raw: Dict[str, Any], base: Dict[str, Any] | None = None) -> Dict[str, Any]:
+    """Merge raw values over base, clamping every field to a safe range."""
+    base = dict(base or DEFAULT_SETTINGS)
+    out = dict(base)
+    if not isinstance(raw, dict):
+        return out
+    if "rounds" in raw:
+        try:
+            out["rounds"] = max(1, min(int(raw["rounds"]), MAX_ROUNDS_LIMIT))
+        except (TypeError, ValueError):
+            pass
+    if "delay" in raw:
+        try:
+            out["delay"] = max(0.5, min(float(raw["delay"]), 10.0))
+        except (TypeError, ValueError):
+            pass
+    for key in ("agent1", "agent2"):
+        if key in raw:
+            out[key] = _clean_text(raw[key], base[key], 20).lower()
+    for key, limit in (("role1", 40), ("role2", 40), ("role1_brief", 300), ("role2_brief", 300)):
+        if key in raw:
+            out[key] = _clean_text(raw[key], base[key], limit)
+    if "starters" in raw and isinstance(raw["starters"], list):
+        starters = []
+        for item in raw["starters"][:12]:
+            if not isinstance(item, dict):
+                continue
+            q = _clean_text(item.get("question"), "", 300)
+            if not q:
+                continue
+            label = _clean_text(item.get("label"), q[:40], 40)
+            starters.append({"label": label, "question": q})
+        out["starters"] = starters
+    return out
+
+
+def load() -> Dict[str, Any]:
+    settings = dict(DEFAULT_SETTINGS)
+    env_json = os.getenv("BOARDROOM_SETTINGS", "").strip()
+    if env_json:
+        try:
+            settings = sanitize(json.loads(env_json), settings)
+        except (ValueError, TypeError):
+            pass
+    path = _settings_path()
+    if path.exists():
+        try:
+            settings = sanitize(json.loads(path.read_text()), settings)
+        except (OSError, ValueError, TypeError):
+            pass
+    return settings
+
+
+def save(new: Dict[str, Any]) -> Dict[str, Any]:
+    clean = sanitize(new, load())
+    path = _settings_path()
+    with _lock:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(clean, indent=2))
+        tmp.replace(path)
+    return clean
+
+
+def parse_starters(text: str) -> List[Dict[str, str]]:
+    """Parse 'Short label | Full question' lines from the admin textarea."""
+    starters = []
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if "|" in line:
+            label, question = line.split("|", 1)
+        else:
+            label, question = line[:40], line
+        starters.append({"label": label.strip(), "question": question.strip()})
+    return starters
+
+
+def starters_to_text(starters: List[Dict[str, str]]) -> str:
+    return "\n".join(f"{s['label']} | {s['question']}" for s in starters)

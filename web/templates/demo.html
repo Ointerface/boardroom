@@ -644,10 +644,47 @@
       background: none; border: none; color: var(--text-muted); font: inherit;
       font-size: .85rem; cursor: pointer; text-decoration: underline;
     }
-    .rounds-note { color: var(--text-muted); font-size: .88rem; margin: .25rem 0 1rem; }
+    .rounds-note { color: var(--text-muted); font-size: .85rem; }
     .cta-card {
       display: none; margin-top: 1.25rem; padding: 1.25rem; border-radius: var(--radius);
       border: 1px solid var(--accent); background: rgba(249,115,22,.08); text-align: center;
+    }
+    .seats {
+      display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+      gap: .6rem; margin-bottom: 1.25rem; font-size: .92rem; color: var(--text-muted);
+    }
+    .seat { background: var(--surface2); border: 1px solid var(--border); padding: .35rem .8rem; border-radius: 99px; }
+    .seat strong { color: var(--text); }
+    .vs { color: var(--accent-text); font-weight: 700; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
+    .ask-label { font-size: 1.05rem; color: var(--text); font-weight: 600; margin-bottom: .6rem; }
+    .ask-row { display: flex; gap: 1rem; align-items: center; }
+    .ask-row .topic-wrap { flex: 1; }
+    textarea#topic-input {
+      width: 100%; resize: vertical; min-height: 5.5rem; padding: .85rem 1rem 1.6rem;
+      background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+      color: var(--text); font: inherit; font-size: 1rem; line-height: 1.5; outline: none;
+    }
+    textarea#topic-input:focus { border-color: var(--accent); box-shadow: var(--ring); background: var(--surface3); }
+    .mic-btn {
+      flex: 0 0 auto; width: 76px; height: 76px; border-radius: 50%; border: none; cursor: pointer;
+      background: #dc2626; color: #fff; display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 6px 20px rgba(220,38,38,.45); transition: transform .15s var(--ease), background .2s;
+    }
+    .mic-btn[hidden] { display: none; }
+    .mic-btn:hover { transform: scale(1.05); background: #ef4444; }
+    .mic-btn.listening { background: #ef4444; animation: micpulse 1.2s infinite; }
+    @keyframes micpulse {
+      0% { box-shadow: 0 0 0 0 rgba(239,68,68,.6); }
+      70% { box-shadow: 0 0 0 18px rgba(239,68,68,0); }
+      100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+    }
+    .mic-status { min-height: 1.3rem; font-size: .85rem; color: #fca5a5; margin-top: .4rem; }
+    .starters-title { font-size: .85rem; color: var(--text-muted); margin: .75rem 0 .1rem; }
+    .start-row { margin-top: 1.5rem; flex-wrap: wrap; }
+    .btn-big { padding: .95rem 2.4rem; font-size: 1.05rem; }
+    .start-error { color: var(--danger); font-size: .88rem; margin-top: .6rem; }
+    @media (max-width: 560px) {
+      .mic-btn { width: 64px; height: 64px; }
     }
     .cta-card p { color: var(--text-muted); margin: .35rem 0 .9rem; font-size: .92rem; }
   </style>
@@ -662,6 +699,7 @@
     <a class="wordmark" href="https://www.ointerface.com" target="_blank" rel="noopener">O'<span>Interface</span></a>
     <div class="topbar-actions">
       <a class="btn-power" href="{{ power_hour_url }}" target="_blank" rel="noopener">⚡ Book an AI Power Hour</a>
+      {% if is_admin %}<a class="link-btn" href="/admin">Admin</a>{% endif %}
       <form method="post" action="/logout" style="display:inline;">
         <button type="submit" class="link-btn">Sign out</button>
       </form>
@@ -671,61 +709,52 @@
   <!-- Header -->
   <header>
     <h1>AI Boardroom</h1>
-    <p>Give two AI advisors a business question and watch them debate it in {{ max_rounds }} rounds.</p>
+    <p>Ask a sales or marketing question. Two AI advisors debate it for you in {{ max_rounds }} rounds.</p>
   </header>
 
   <!-- Setup Card -->
   <div class="card" id="setup-card">
-    <h2>Set up your debate <span class="badge">Beta</span></h2>
-
-    <!-- Agent Selection -->
-    <div class="row">
-      <div class="form-group">
-        {% set ready = [] %}{% for key, info in agents.items() %}{% if info.has_demo_key %}{% set _ = ready.append(key) %}{% endif %}{% endfor %}
-        <label for="agent1-select">First advisor</label>
-        <select id="agent1-select">
-          {% for key in ready %}
-          <option value="{{ key }}" {% if loop.index == 1 %}selected{% endif %}>{{ agents[key].icon }} {{ agents[key].name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="form-group">
-        <label for="agent2-select">Second advisor</label>
-        <select id="agent2-select">
-          {% for key in ready %}
-          <option value="{{ key }}" {% if loop.index == 2 or (ready|length == 1) %}selected{% endif %}>{{ agents[key].icon }} {{ agents[key].name }}</option>
-          {% endfor %}
-        </select>
-      </div>
+    <div class="seats" aria-label="The two AI advisors">
+      <span class="seat"><span aria-hidden="true">{{ seat1.icon }}</span> <strong>{{ seat1.name }}</strong> as {{ seat1.role }}</span>
+      <span class="vs">vs</span>
+      <span class="seat"><span aria-hidden="true">{{ seat2.icon }}</span> <strong>{{ seat2.name }}</strong> as {{ seat2.role }}</span>
     </div>
 
-    <!-- Topic -->
-    <div class="form-group">
-      <label for="topic-input">Business question</label>
+    <label for="topic-input" class="ask-label">What should the boardroom debate?</label>
+    <div class="ask-row">
       <div class="topic-wrap">
-        <input type="text" id="topic-input" placeholder="e.g. Should a 30 person firm replace Salesforce with AI agents?"
-               maxlength="500" autocomplete="off" aria-describedby="topic-counter topic-chips">
+        <textarea id="topic-input" rows="3" maxlength="500" autocomplete="off"
+                  placeholder="Type your business question, tap a starter below, or press the red mic and speak"
+                  aria-describedby="topic-counter"></textarea>
         <span class="topic-counter" id="topic-counter" aria-live="polite">0 / 500</span>
       </div>
-      <div class="chips" id="topic-chips" role="group" aria-label="Topic suggestions">
-        <button type="button" class="chip" data-topic="Should a 30 person company replace Salesforce with AI agents, or add AI agents on top of it?">Replace or enhance our CRM?</button>
-        <button type="button" class="chip" data-topic="Should a small distributor hire another sales rep or set up an AI agent for lead follow up?">Hire a rep or use an AI agent?</button>
-        <button type="button" class="chip" data-topic="Which repetitive task should a small professional services firm hand to AI first?">First task to automate?</button>
-      </div>
+      <button type="button" class="mic-btn" id="mic-btn" aria-label="Speak your question" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="currentColor">
+          <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
+        </svg>
+      </button>
     </div>
+    <div class="mic-status" id="mic-status" aria-live="polite"></div>
+
+    {% if starters %}
+    <div class="starters-title">Or pick a starter question</div>
+    <div class="chips" id="topic-chips" role="group" aria-label="Starter questions">
+      {% for st in starters %}
+      <button type="button" class="chip" data-topic="{{ st.question }}" title="{{ st.question }}">{{ st.label }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
 
     <input type="hidden" id="turns-select" value="{{ max_turns }}">
     <input type="hidden" id="delay-select" value="2">
-    <p class="rounds-note">Each debate runs {{ max_rounds }} rounds. In each round both advisors speak once.</p>
 
-    <!-- Start Button -->
-    <div class="btn-row">
-      <button class="btn btn-primary" id="start-btn" onclick="startConversation()">
+    <div class="btn-row start-row">
+      <button class="btn btn-primary btn-big" id="start-btn" onclick="startConversation()">
         Start the debate
       </button>
-      <span class="kbd-hint">or press <span class="kbd">Ctrl</span> + <span class="kbd">Enter</span></span>
-      <span id="start-error" role="alert" style="color:var(--danger); font-size:.85rem;"></span>
+      <span class="rounds-note">{{ max_rounds }} rounds, both advisors speak once per round</span>
     </div>
+    <div id="start-error" role="alert" class="start-error"></div>
   </div>
 
   <!-- Conversation Card -->
@@ -807,6 +836,8 @@ let titleFlashTimer = null;
 // Agent metadata from server
 const AGENTS = {{ agents | tojson }};
 const MAX_ROUNDS = {{ max_rounds }};
+const SEATS = [{{ seat1 | tojson }}, {{ seat2 | tojson }}];
+let firstSender = null;
 
 // ============================================================
 // UI Helpers
@@ -995,13 +1026,15 @@ function addMessage(sender, content, metadata) {
   updateStats();
   flashTitle();
 
-  const agent1Name = AGENTS[document.getElementById('agent1-select').value]?.name;
-  const isLeft = (sender === agent1Name);
+  if (!firstSender) firstSender = sender;
+  const isLeft = (sender === firstSender);
+  const seat = isLeft ? SEATS[0] : SEATS[1];
 
-  // Find agent info by name
+  // Find agent info by name (same-provider debates add -1 / -2)
+  const baseName = String(sender).replace(/-[12]$/, '');
   let agentInfo = null;
   for (const [k, v] of Object.entries(AGENTS)) {
-    if (v.name === sender) { agentInfo = v; break; }
+    if (v.name === baseName) { agentInfo = v; break; }
   }
   const icon = agentInfo?.icon || '🤖';
   const color = agentInfo?.color || '#666';
@@ -1018,7 +1051,7 @@ function addMessage(sender, content, metadata) {
   senderDiv.className = 'sender';
   senderDiv.style.color = color;
   const senderText = document.createElement('span');
-  senderText.textContent = `${icon} ${sender}`;
+  senderText.textContent = `${icon} ${sender}, ${seat.role}`;
   const ts = document.createElement('span');
   ts.className = 'timestamp';
   ts.textContent = nowHHMM();
@@ -1078,28 +1111,16 @@ function addSystemMessage(text, isError) {
 // Conversation Control
 // ============================================================
 async function startConversation() {
-  const agent1 = document.getElementById('agent1-select').value;
-  const agent2 = document.getElementById('agent2-select').value;
   const topic = document.getElementById('topic-input').value.trim();
-  const maxTurns = parseInt(document.getElementById('turns-select').value);
-  const delay = parseFloat(document.getElementById('delay-select').value);
   const errEl = document.getElementById('start-error');
   errEl.textContent = '';
 
   if (!topic) {
-    errEl.textContent = 'Please enter a conversation topic.';
+    errEl.textContent = 'Please type or say a question first.';
     return;
   }
-  if (agent1 === agent2) {
-    // Allow it, but warn
-  }
 
-  // Collect API keys
-  const apiKeys = {};
-  for (const k of Object.keys(AGENTS)) {
-    const val = document.getElementById('key-' + k)?.value?.trim();
-    if (val) apiKeys[k] = val;
-  }
+  stopListening();
 
   const startBtn = document.getElementById('start-btn');
   startBtn.disabled = true;
@@ -1109,7 +1130,7 @@ async function startConversation() {
     const resp = await fetch('/api/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agent1, agent2, topic, max_turns: maxTurns, delay, api_keys: apiKeys }),
+      body: JSON.stringify({ topic }),
     });
     const data = await resp.json();
     if (!resp.ok) {
@@ -1120,6 +1141,7 @@ async function startConversation() {
     }
 
     sessionId = data.session_id;
+    firstSender = null;
     turnCount = 0;
     totalTokens = 0;
     streamClosedByApp = false;
@@ -1402,17 +1424,62 @@ function resetUI() {
     }
   });
 
-  // Warn if both agents are the same when changed
-  const a1 = document.getElementById('agent1-select');
-  const a2 = document.getElementById('agent2-select');
-  const checkSame = () => {
-    if (a1.value === a2.value) {
-      toast('Heads up: both agents are ' + (AGENTS[a1.value]?.name || a1.value), '');
-    }
-  };
-  a1.addEventListener('change', checkSame);
-  a2.addEventListener('change', checkSame);
+  setupMic(topicInput, updateCounter);
 })();
+
+// ============================================================
+// Voice input (browser speech recognition, no extra service or keys)
+// ============================================================
+let recognition = null;
+let listening = false;
+
+function stopListening() {
+  if (recognition && listening) { try { recognition.stop(); } catch {} }
+}
+
+function setupMic(topicInput, updateCounter) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btn = document.getElementById('mic-btn');
+  const statusEl = document.getElementById('mic-status');
+  if (!SR || !btn) return;  // browser can't do it: keep the mic hidden
+  btn.hidden = false;
+
+  recognition = new SR();
+  recognition.lang = navigator.language || 'en-US';
+  recognition.interimResults = true;
+  recognition.continuous = false;
+
+  let baseText = '';
+  const setListening = (on) => {
+    listening = on;
+    btn.classList.toggle('listening', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-label', on ? 'Stop listening' : 'Speak your question');
+    statusEl.textContent = on ? 'Listening… tap the mic again to stop.' : '';
+  };
+
+  recognition.onstart = () => setListening(true);
+  recognition.onend = () => { setListening(false); topicInput.focus(); };
+  recognition.onerror = (e) => {
+    setListening(false);
+    statusEl.textContent = (e.error === 'not-allowed' || e.error === 'service-not-allowed')
+      ? 'Please allow microphone access in your browser to speak your question.'
+      : (e.error === 'no-speech' ? "I didn't hear anything. Tap the mic and try again." : '');
+  };
+  recognition.onresult = (e) => {
+    let text = '';
+    for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
+    topicInput.value = (baseText ? baseText + ' ' : '') + text.trim();
+    topicInput.value = topicInput.value.slice(0, 500);
+    updateCounter();
+  };
+
+  btn.addEventListener('click', () => {
+    if (listening) { recognition.stop(); return; }
+    baseText = topicInput.value.trim();
+    try { recognition.start(); } catch {}
+  });
+}
 </script>
 </body>
 </html>

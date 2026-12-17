@@ -43,9 +43,15 @@ def app():
 TEST_PASSWORD = "test-beta-password"
 
 
+ADMIN_TEST_PASSWORD = "test-admin-password"
+
+
 @pytest.fixture
-def anon_client(app, monkeypatch):
+def anon_client(app, monkeypatch, tmp_path):
     monkeypatch.setenv("BOARDROOM_PASSWORD", TEST_PASSWORD)
+    monkeypatch.setenv("ADMIN_PASSWORD", ADMIN_TEST_PASSWORD)
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("BOARDROOM_SETTINGS", raising=False)
     return app.test_client()
 
 
@@ -105,14 +111,76 @@ class TestPasswordGate:
         from web import demo
 
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
         monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
         response = client.post(
             "/api/start",
-            json={"agent1": "claude", "agent2": "claude", "topic": "t", "max_turns": 50},
+            json={"agent1": "grok", "agent2": "grok", "topic": "t", "max_turns": 50, "delay": 0},
         )
         assert response.status_code == 200
         sid = response.get_json()["session_id"]
-        assert demo._sessions[sid]["max_turns"] == 6
+        sess = demo._sessions[sid]
+        assert sess["max_turns"] == 6
+        assert (sess["agent1"], sess["agent2"]) == ("claude", "chatgpt")
+        assert sess["delay"] == 2.0
+        assert sess["roles"][1][0] == "Skeptical CFO"
+
+
+class TestAdmin:
+    def _admin(self, anon_client):
+        r = anon_client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
+        assert r.status_code == 302 and r.headers["Location"].endswith("/admin")
+        return anon_client
+
+    def _csrf(self, c):
+        html = c.get("/admin").get_data(as_text=True)
+        return html.split('name="csrf" value="')[1].split('"')[0]
+
+    def test_admin_requires_admin_password(self, client):
+        # The beta password does not open admin
+        assert client.get("/admin").status_code == 302
+        assert client.post("/admin/login", data={"password": TEST_PASSWORD}).status_code == 401
+
+    def test_admin_locked_when_env_empty(self, anon_client, monkeypatch):
+        monkeypatch.setenv("ADMIN_PASSWORD", "")
+        assert anon_client.post("/admin/login", data={"password": ""}).status_code == 401
+        assert anon_client.get("/admin").status_code == 302
+
+    def test_admin_opens_app_and_shows_key_status_not_values(self, anon_client, monkeypatch):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-secret-value-123")
+        c = self._admin(anon_client)
+        html = c.get("/admin").get_data(as_text=True)
+        assert "Key set" in html and "sk-secret-value-123" not in html
+        assert c.get("/").status_code == 200
+
+    def test_admin_saves_settings(self, anon_client, monkeypatch):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        c = self._admin(anon_client)
+        r = c.post(
+            "/admin",
+            data={
+                "csrf": self._csrf(c),
+                "rounds": "2",
+                "delay": "4",
+                "agent1": "chatgpt",
+                "agent2": "claude",
+                "role1": "Sales Lead",
+                "role1_brief": "Sell it.",
+                "role2": "Skeptical Buyer",
+                "role2_brief": "Doubt it.",
+                "starters": "Short | Full question one?\nAnother question",
+            },
+        )
+        assert r.status_code == 200 and "Saved" in r.get_data(as_text=True)
+        page = c.get("/").get_data(as_text=True)
+        assert "Sales Lead" in page and "Full question one?" in page and "2 rounds" in page
+
+    def test_admin_save_needs_csrf(self, anon_client):
+        c = self._admin(anon_client)
+        r = c.post("/admin", data={"rounds": "6"})
+        assert "expired" in r.get_data(as_text=True)
+        assert "6 rounds" not in c.get("/").get_data(as_text=True)
 
 
 # ---------------------------------------------------------------------------

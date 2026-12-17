@@ -105,6 +105,9 @@ class BaseAgent(ABC):
         self.timeout_minutes = timeout_minutes
         self.agent_name = agent_name or self.PROVIDER_NAME
         self.client: Optional[Any] = None
+        # Optional boardroom seat, e.g. ("Skeptical CFO", "You pressure test cost...").
+        self.role: str = ""
+        self.role_brief: str = ""
 
         # Whether this agent may open the conversation when the queue is empty.
         # Orchestrators should set this to False on all but one agent to avoid
@@ -330,12 +333,23 @@ class BaseAgent(ABC):
             }
         return messages
 
+    def _role_line(self) -> str:
+        role = (self.role or "").replace("\n", " ").strip()[:40]
+        if not role:
+            return ""
+        brief = (self.role_brief or "").replace("\n", " ").strip()[:300]
+        return (
+            f"Your seat at the table is {role}. {brief} Argue from that seat in every "
+            "reply, and keep your advice concrete for a small or medium business.\n"
+        )
+
     def _build_system_prompt(self) -> str:
         safe_topic = self._safe_topic()
         word_limit = config.MAX_RESPONSE_WORDS
         return (
             f"You are {self.agent_name}, one of two panelists in a focused, professional "
             f"discussion. The discussion topic is: {safe_topic}.\n"
+            f"{self._role_line()}"
             "\n"
             "CONVERSATION STYLE — talk like a thoughtful adult, not a debate bot:\n"
             f"- Write natural, flowing prose. Keep each reply under {word_limit} words: "
