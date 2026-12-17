@@ -262,6 +262,7 @@ def admin():
                     ],
                     "starters": board_settings.parse_starters(f.get("starters", "")),
                     "default_board": f.get("default_board", ""),
+                    "default_seats": f.get("default_seats", ""),
                     "personas": {
                         pid: {
                             "name": f.get(f"p_{pid}_name", ""),
@@ -291,6 +292,7 @@ def admin():
         beta_password_set=bool(_password()),
         personas=persona_lib.personas(current.get("personas")),
         boards=persona_lib.BOARDS,
+        seat_choices=range(persona_lib.MIN_SEATS, persona_lib.MAX_SEATS + 1),
     )
 
 
@@ -606,6 +608,7 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
         if current.contrarian:
             meta_dict["contrarian"] = current.contrarian
         seat_info = seats[agents.index(current)]
+        meta_dict["seat"] = agents.index(current)
         meta_dict["persona"] = seat_info.get("persona", "")
         meta_dict["strength"] = seat_info.get("strength", 0)
         await queue.add_message(current.agent_name, content, meta_dict)
@@ -677,15 +680,20 @@ def _default_board(settings: Dict[str, Any], count: int) -> list:
     return [{"persona": ids[i % len(ids)], "strength": persona_lib.DEFAULT_STRENGTH} for i in range(count)]
 
 
-def _board_seats(seats: list, board: Any, settings: Dict[str, Any]) -> list:
-    """Seat list for a meeting: each AI plays the persona picked for its seat."""
+def _board_seats(ais: list, board: Any, settings: Dict[str, Any]) -> list:
+    """Seat list for a meeting: each AI plays the persona picked for its seat.
+
+    A board has 2 to 5 seats. The AIs with keys take seats in order, and extra
+    seats go round again, so one AI can play two characters on one key.
+    """
     if board is None or board == []:
-        board = _default_board(settings, len(seats))
-    if not isinstance(board, list) or len(board) != len(seats):
+        board = _default_board(settings, settings.get("default_seats", persona_lib.DEFAULT_SEATS))
+    if not isinstance(board, list) or not persona_lib.MIN_SEATS <= len(board) <= persona_lib.MAX_SEATS:
         raise ValueError("Please pick a persona for every seat.")
     all_personas = persona_lib.personas(settings.get("personas"))
     out = []
-    for x, pick in zip(seats, board):
+    for i, pick in enumerate(board):
+        x = ais[i % len(ais)]
         pid = str((pick or {}).get("persona", "") if isinstance(pick, dict) else "").strip()
         if pid not in all_personas:
             raise ValueError("Please pick a persona for every seat.")
@@ -717,6 +725,9 @@ def index():
         persona_groups=persona_lib.GROUPS,
         boards=persona_lib.BOARDS,
         default_board=current.get("default_board", persona_lib.DEFAULT_BOARD),
+        default_seats=current.get("default_seats", persona_lib.DEFAULT_SEATS),
+        min_seats=persona_lib.MIN_SEATS,
+        max_seats=persona_lib.MAX_SEATS,
         strengths={n: v[0] for n, v in persona_lib.STRENGTHS.items()},
         is_admin=_is_admin(),
         power_hour_url=POWER_HOUR_URL,
@@ -747,7 +758,7 @@ def start_conversation():
     if not topic:
         return jsonify({"error": "Please type or say a question first."}), 400
     seats = _active_seats(current)
-    if len(seats) < 2:
+    if not seats:
         return jsonify({"error": "The boardroom isn't set up yet. Please try again later."}), 503
 
     if len(topic) > 500:

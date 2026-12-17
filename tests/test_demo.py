@@ -135,10 +135,10 @@ class TestPasswordGate:
             monkeypatch.delenv(var, raising=False)
         monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
         page = client.get("/").get_data(as_text=True)
-        assert "Two AI advisors" in page and "Voice of the Customer" not in page
+        assert '"agent": "gemini"' not in page and '"agent": "claude"' in page
         response = client.post("/api/start", json={"topic": "t"})
         sess = demo._sessions[response.get_json()["session_id"]]
-        assert [x["agent"] for x in sess["seats"]] == ["claude", "chatgpt"]
+        assert [x["agent"] for x in sess["seats"]] == ["claude", "chatgpt", "claude"]
 
     def test_no_keys_means_not_set_up(self, client, monkeypatch):
         for var in ("ANTHROPIC_API_KEY", "CLAUDE_API_KEY", "CLAUDEAPIKEY", "OPENAI_API_KEY",
@@ -261,6 +261,47 @@ class TestBoard:
     def test_wrong_seat_count_is_rejected(self, client, monkeypatch):
         assert self._start(client, monkeypatch, board=[{"persona": "altruist"}]).status_code == 400
 
+    def test_five_seats_reuse_the_ais_in_order(self, client, monkeypatch):
+        board = [{"persona": p} for p in ("growth_strategist", "customer_champion", "skeptical_cfo", "tech_visionary", "altruist")]
+        seats = self._seats(self._start(client, monkeypatch, board=board))
+        assert [x["agent"] for x in seats] == ["claude", "gemini", "chatgpt", "claude", "gemini"]
+        assert seats[3]["role"] == "Tech Visionary"
+
+    def test_two_seats_and_six_seats(self, client, monkeypatch):
+        two = self._seats(self._start(client, monkeypatch, board=[{"persona": "altruist"}, {"persona": "profit_first"}]))
+        assert [x["agent"] for x in two] == ["claude", "gemini"]
+        six = [{"persona": "altruist"}] * 6
+        assert self._start(client, monkeypatch, board=six).status_code == 400
+
+    def test_one_ai_with_a_key_fills_every_seat(self, client, monkeypatch):
+        from web import demo
+
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+        monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+        monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
+        r = client.post("/api/start", json={"topic": "t", "board": [{"persona": "altruist"}, {"persona": "profit_first"}, {"persona": "numbers_hawk"}]})
+        assert [x["agent"] for x in self._seats(r)] == ["claude", "claude", "claude"]
+
+    def test_default_seat_count_from_admin(self, client, monkeypatch, tmp_path):
+        from web import settings as board_settings
+
+        monkeypatch.setenv("DATA_DIR", str(tmp_path))
+        board_settings.save({"default_seats": 5, "default_board": "investors"})
+        seats = self._seats(self._start(client, monkeypatch))
+        assert [x["persona"] for x in seats] == ["royalty_dealmaker", "numbers_hawk", "brand_builder", "tech_mogul", "heart_investor"]
+        assert board_settings.sanitize({"default_seats": 9})["default_seats"] == 5
+        assert board_settings.sanitize({"default_seats": "x"})["default_seats"] == 3
+
+    def test_every_preset_fills_five_seats(self):
+        from web import personas as persona_lib
+
+        for b in persona_lib.BOARDS:
+            assert len(b["personas"]) == persona_lib.MAX_SEATS
+            assert len(set(b["personas"])) == persona_lib.MAX_SEATS
+            assert all(p in persona_lib.DEFAULT_PERSONAS for p in b["personas"])
+
     def test_admin_persona_edit_reaches_the_seat(self, client, monkeypatch, tmp_path):
         from web import settings as board_settings
 
@@ -351,6 +392,52 @@ class TestBoard:
         assert "Take the opposite position" in prompts["ChatGPT"]
         assert "devil's advocate at this table" not in prompts["Claude"]
         assert "ChatGPT as Skeptical CFO (the devil's advocate)" in prompts["Claude"]
+
+    def test_five_seat_meeting_names_each_seat(self, monkeypatch, tmp_path):
+        import asyncio
+        from queue import Queue
+
+        from web import demo
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        monkeypatch.setattr(demo.config, "DATA_DIR", str(tmp_path))
+        prompts = {}
+
+        async def fake_call(self, messages):
+            if self._system_override:
+                return '{"recommendation": "r", "agreed": [], "watch_out": "", "next_steps": []}', 5
+            prompts[self.agent_name] = self._build_system_prompt()
+            return f"{self.agent_name} view", 5
+
+        from agents.base import BaseAgent
+        from agents.chatgpt import ChatGPTAgent
+        from agents.claude import ClaudeAgent
+
+        for cls in (ClaudeAgent, ChatGPTAgent):
+            monkeypatch.setattr(cls, "_call_api", fake_call)
+        monkeypatch.setattr(BaseAgent, "_check_similarity", lambda self, c: False)
+
+        roles = ["Growth Strategist", "Skeptical CFO", "Tech Visionary", "The Altruist", "Profit First"]
+        agents = ["claude", "chatgpt", "claude", "chatgpt", "claude"]
+        eq = Queue()
+        session = {
+            "seats": [{"agent": a, "role": r, "brief": "b", "contrarian": ""} for a, r in zip(agents, roles)],
+            "topic": "How do I get leads?",
+            "rounds": 1,
+            "event_queue": eq,
+            "delay": 0,
+            "stop_requested": False,
+        }
+        asyncio.run(demo._async_conversation("t3", session))
+        events = []
+        while not eq.empty():
+            events.append(eq.get())
+        msgs = [e for e in events if e["type"] == "message"]
+        assert [m["sender"] for m in msgs] == ["Claude-1", "ChatGPT-2", "Claude-3", "ChatGPT-4", "Claude-5"]
+        assert [m["metadata"]["seat"] for m in msgs] == [0, 1, 2, 3, 4]
+        assert "Claude-3 as Tech Visionary" in prompts["Claude-1"]
+        assert any(e["type"] == "summary" for e in events)
 
 
 class TestAdmin:

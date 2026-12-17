@@ -87,7 +87,7 @@
 
     <div class="card">
       <h2>The AIs at the table</h2>
-      <p class="hint" style="margin-bottom:.5rem;">They speak in this order every round. Set the third seat to Off for a two person debate. A seat whose AI has no key sits out. The first AI also writes the final recommendation and the votes.</p>
+      <p class="hint" style="margin-bottom:.5rem;">The AIs take seats in this order. If users pick more seats than AIs, the order repeats, so one AI plays two characters on the same key. An AI with no key sits out. The first AI also writes the final recommendation and the votes.</p>
       <div class="row">
         {% for seat in seat_rows %}{% set n = loop.index %}
         <div>
@@ -101,6 +101,10 @@
         </div>
         {% endfor %}
       </div>
+      <label for="default_seats">Seats at the table when the page opens (users can pick {{ seat_choices|first }} to {{ seat_choices|last }})</label>
+      <select id="default_seats" name="default_seats">
+        {% for n in seat_choices %}<option value="{{ n }}" {% if n == s.default_seats %}selected{% endif %}>{{ n }} seats</option>{% endfor %}
+      </select>
       <label for="default_board">Board picked when the page opens (users can change it)</label>
       <select id="default_board" name="default_board">
         {% for b in boards %}

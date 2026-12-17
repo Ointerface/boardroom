@@ -100,14 +100,14 @@ GROUPS = [
 
 BOARDS: List[Dict[str, Any]] = [
     {"id": "classic", "name": "Classic Board", "icon": "🏛️",
-     "personas": ["growth_strategist", "customer_champion", "skeptical_cfo"]},
+     "personas": ["growth_strategist", "customer_champion", "skeptical_cfo", "tech_visionary", "devils_advocate"]},
     {"id": "investors", "name": "Investor Showdown", "icon": "💼",
      "subtitle": "Like the investor shows on TV",
-     "personas": ["royalty_dealmaker", "numbers_hawk", "brand_builder"]},
+     "personas": ["royalty_dealmaker", "numbers_hawk", "brand_builder", "tech_mogul", "heart_investor"]},
     {"id": "buyers", "name": "Buyer Showdown", "icon": "🛒",
-     "personas": ["cautious_buyer", "early_adopter", "customer_champion"]},
+     "personas": ["cautious_buyer", "early_adopter", "customer_champion", "skeptical_cfo", "devils_advocate"]},
     {"id": "mission", "name": "Mission vs Money", "icon": "⚖️",
-     "personas": ["social_mission", "profit_first", "altruist"]},
+     "personas": ["social_mission", "profit_first", "altruist", "growth_strategist", "skeptical_cfo"]},
 ]
 BOARD_IDS = [b["id"] for b in BOARDS]
 DEFAULT_BOARD = "classic"
@@ -119,6 +119,16 @@ STRENGTHS = {
                    "sensibly goes and give ground only to a truly better argument. Stay respectful."),
 }
 DEFAULT_STRENGTH = 2
+
+# How many seats a board can have. Extra seats reuse the AIs that have keys.
+MIN_SEATS, MAX_SEATS, DEFAULT_SEATS = 2, 5, 3
+
+
+def clamp_seats(value: Any, default: int = DEFAULT_SEATS) -> int:
+    try:
+        return max(MIN_SEATS, min(int(value), MAX_SEATS))
+    except (TypeError, ValueError):
+        return default
 
 # The devil's advocate persona uses the pushback styles in agents/base.py.
 CONTRARIAN_BY_STRENGTH = {1: "gentle", 2: "firm", 3: "tough"}

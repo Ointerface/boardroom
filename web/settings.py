@@ -79,6 +79,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "starters": DEFAULT_STARTERS,
     # Preset board that is picked when the page opens.
     "default_board": persona_lib.DEFAULT_BOARD,
+    # How many seats the table starts with (users can pick 2 to 5).
+    "default_seats": persona_lib.DEFAULT_SEATS,
     # Admin edits to personas: id -> {"name", "tagline", "brief"}.
     "personas": {},
 }
@@ -127,6 +129,8 @@ def sanitize(raw: Dict[str, Any], base: Dict[str, Any] | None = None) -> Dict[st
             label = _clean_text(item.get("label"), q[:40], 40)
             starters.append({"label": label, "question": q})
         out["starters"] = starters
+    if "default_seats" in raw:
+        out["default_seats"] = persona_lib.clamp_seats(raw["default_seats"], out.get("default_seats", persona_lib.DEFAULT_SEATS))
     if raw.get("default_board") in persona_lib.BOARD_IDS:
         out["default_board"] = raw["default_board"]
     if isinstance(raw.get("personas"), dict):
