@@ -164,6 +164,17 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .dictate.paused .bars i { background: var(--dim); }
 @media (max-width: 420px) { .d-btn { width: 50px; height: 50px; } .bars { gap: 2px; } .bars i { width: 3px; } }
 
+.hero p.tagline { margin-top: .8rem; color: var(--text); font-size: clamp(1.2rem, 4vw, 1.45rem); font-weight: 600; line-height: 1.35; max-width: 34rem; }
+.qstrip-title { margin: 1.1rem 0 .6rem; font-size: 1.05rem; color: var(--muted); font-weight: 600; }
+.qstrip { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin: 0 -.25rem 1.2rem; padding: .15rem .25rem .3rem;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.2rem, #000 calc(100% - 1.2rem), transparent); mask-image: linear-gradient(90deg, transparent, #000 1.2rem, #000 calc(100% - 1.2rem), transparent); }
+.qstrip::-webkit-scrollbar { display: none; }
+.qstrip[hidden] { display: none; }
+.qtrack { display: flex; gap: .6rem; width: max-content; }
+.qchip { flex: none; width: auto !important; white-space: nowrap; border-radius: 999px; padding: .55rem .6rem .55rem 1.15rem; display: inline-flex; align-items: center; gap: .65rem; border-color: rgba(249,115,22,0.35); background: rgba(249,115,22,0.07); cursor: pointer; }
+.qchip:active { transform: scale(.97); }
+.qgo { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00; }
+.qgo svg { width: 16px; height: 16px; }
 .starters-title { margin: 1.2rem 0 .75rem; font-size: 1.05rem; color: var(--muted); font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: .6rem; }
 .chip {
@@ -471,7 +482,8 @@ footer form { display: inline; }
 <main>
   <section class="hero" id="hero">
     <h1>AI Boardroom</h1>
-    <p>Ask <span id="hero-kind">{% if default_track == "startup" %}a question about your startup{% else %}a sales or marketing question{% endif %}</span> and pick your board of AI advisors. They debate it in {{ max_rounds }} rounds, vote, and give you one clear recommendation.</p>
+    <p class="tagline">You'd ask family and friends before a big life decision. Ask your AI board before a big business one.</p>
+    <p>Ask <span id="hero-kind">{% if default_track == "startup" %}a startup or career question{% else %}a sales or marketing question{% endif %}</span> and pick your board of AI advisors. They debate it in {{ max_rounds }} rounds, vote, and give you one clear recommendation.</p>
   </section>
 
   <section id="setup" class="card">
@@ -480,9 +492,19 @@ footer form { display: inline; }
       <button class="track-btn" type="button" role="radio" data-track="{{ t.id }}" aria-checked="{{ 'true' if t.id == default_track else 'false' }}">{{ t.icon }} {{ t.name }}</button>
       {% endfor %}
     </div>
-    <label class="ask-label step-title" style="margin-top:0" for="topic-input"><span class="step-n">1</span>What should the boardroom decide?</label>
+    {% if starters or startup_starters %}
+    <div class="qstrip-title">Ask anything that's on your mind. Tap a question to use it:</div>
+    {% for tid, list in [('sales', starters), ('startup', startup_starters)] %}
+    <div class="qstrip" data-starters="{{ tid }}"{% if tid != default_track %} hidden{% endif %} role="group" aria-label="Example questions">
+      <div class="qtrack">
+        {% for s in list %}<button class="chip qchip" type="button" data-topic="{{ s.question }}"><span>{{ s.label }}</span><span class="qgo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span></button>{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    {% endif %}
+    <label class="ask-label step-title" for="topic-input"><span class="step-n">1</span>What should the boardroom decide?</label>
     <div class="ask-row">
-      <textarea id="topic-input" maxlength="2000" placeholder="Type your question, tap the red mic to say it, or pick one below."></textarea>
+      <textarea id="topic-input" maxlength="2000" placeholder="Type your question, tap the red mic to say it, or pick one above."></textarea>
       <div class="mic-wrap">
         <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
@@ -507,17 +529,6 @@ footer form { display: inline; }
       </div>
     </div>
     <div class="mic-status" id="mic-status" aria-live="polite"></div>
-
-    {% if starters or startup_starters %}
-    <div class="starters-title">Or pick a question</div>
-    {% for tid, list in [('sales', starters), ('startup', startup_starters)] %}
-    <div class="chips" data-starters="{{ tid }}"{% if tid != default_track %} hidden{% endif %}>
-      {% for s in list %}
-      <button class="chip" type="button" data-topic="{{ s.question }}">{{ s.label }}</button>
-      {% endfor %}
-    </div>
-    {% endfor %}
-    {% endif %}
 
     {% if seats|length >= 1 %}
     <div class="step-title"><span class="step-n">2</span>Pick your board</div>
@@ -1381,6 +1392,38 @@ function setupMic(input) {
 
 (function init() {
   const input = $('topic-input');
+  // Example questions slowly scroll sideways; a touch, hover or focus pauses them.
+  (function setupStrips() {
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelectorAll('.qstrip').forEach(strip => {
+      const track = strip.querySelector('.qtrack');
+      if (!track || !track.children.length) return;
+      Array.from(track.children).forEach(c => {
+        const copy = c.cloneNode(true);
+        copy.setAttribute('aria-hidden', 'true'); copy.tabIndex = -1;
+        track.appendChild(copy);
+      });
+      if (still) return;
+      let pausedUntil = 0, hover = false, pos = strip.scrollLeft, last = 0;
+      const hold = (ms) => { pausedUntil = Date.now() + ms; };
+      strip.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hover = true; });
+      strip.addEventListener('pointerleave', () => { hover = false; });
+      ['pointerdown', 'touchstart', 'wheel', 'focusin'].forEach(ev => strip.addEventListener(ev, () => hold(5000), { passive: true }));
+      ['pointerup', 'touchend', 'click'].forEach(ev => strip.addEventListener(ev, () => hold(4000), { passive: true }));
+      function step(t) {
+        const dt = last ? Math.min(t - last, 100) : 0; last = t;
+        const half = track.scrollWidth / 2;
+        if (strip.offsetParent !== null && !hover && Date.now() > pausedUntil && half > strip.clientWidth / 2) {
+          if (Math.abs(strip.scrollLeft - pos) > 2) pos = strip.scrollLeft;
+          pos += dt * 0.03;
+          if (pos >= half) pos -= half;
+          strip.scrollLeft = pos;
+        } else { pos = strip.scrollLeft; }
+        requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    });
+  })();
   document.querySelectorAll('.chip[data-topic]').forEach(chip => {
     chip.addEventListener('click', () => {
       document.querySelectorAll('.chip[data-topic].active').forEach(c => c.classList.remove('active'));
@@ -1399,7 +1442,7 @@ function setupMic(input) {
   $('copy-btn').addEventListener('click', copyAll);
   setupMic(input);
   // The switch at the top: changes the starter questions and the recommended board.
-  const KIND = { sales: 'a sales or marketing question', startup: 'a question about your startup' };
+  const KIND = { sales: 'a sales or marketing question', startup: 'a startup or career question' };
   function setTrack(id) {
     if (!TRACKS.find(t => t.id === id)) return;
     TRACK = id;

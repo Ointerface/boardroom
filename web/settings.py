@@ -21,71 +21,91 @@ from web import personas as persona_lib
 
 DEFAULT_STARTERS: List[Dict[str, str]] = [
     {
-        "label": "Replace or enhance our CRM?",
-        "question": "Should a 30 person company replace Salesforce with AI agents, or keep it and add AI agents on top to cut cost?",
+        "label": 'I want to reach more customers',
+        "question": 'I want to expand my marketing outreach without burning out my small team. Where should I focus first, and what should I stop doing?',
     },
     {
-        "label": "First sales task for AI",
-        "question": "Which sales follow up tasks should a small business hand to an AI agent first, and what should stay with people?",
+        "label": 'I need more leads without paying for ads',
+        "question": 'How can my small business get 20 qualified leads a month without paying for ads?',
     },
     {
-        "label": "Leads without paid ads",
-        "question": "How can a small business get 20 qualified leads a month without paying for ads?",
+        "label": 'Should AI take over my sales follow up?',
+        "question": 'Which sales follow up tasks should my small business hand to an AI agent first, and what should stay with people?',
     },
     {
-        "label": "Cold email that gets meetings",
-        "question": "What should a cold email say to get a busy small business owner to book an hour long call?",
+        "label": 'My CRM costs too much. Replace it or keep it?',
+        "question": 'Should my 30 person company replace Salesforce with AI agents, or keep it and add AI agents on top to cut cost?',
     },
     {
-        "label": "Pricing a first pilot",
-        "question": "How should a consultant price a first paid 30 day pilot for a new small business client?",
+        "label": "My cold emails don't get replies",
+        "question": 'What should my cold email say to get a busy small business owner to book an hour long call?',
     },
     {
-        "label": "Land a conference talk",
-        "question": "How do I present my service or product so I get picked as a speaker at the conferences my buyers attend?",
+        "label": 'What should I charge for my first pilot?',
+        "question": 'How should I price a first paid 30 day pilot for a new small business client?',
     },
     {
-        "label": "Networking worth my time",
-        "question": "How do I find networking events in my city that are actually worth attending for my business?",
+        "label": 'I want to speak at the events my buyers go to',
+        "question": 'How do I present my service or product so I get picked as a speaker at the conferences my buyers attend?',
     },
     {
-        "label": "Partnerships to apply for",
-        "question": "How do I find strategic partnerships, programs and grants worth applying for this quarter?",
+        "label": 'Which networking events are worth my time?',
+        "question": 'How do I find networking events in my city that are actually worth attending for my business?',
+    },
+    {
+        "label": 'Which partnerships should I go after?',
+        "question": 'How do I find strategic partnerships, programs and grants worth applying for this quarter?',
+    },
+    {
+        "label": 'My business is taking over my life',
+        "question": 'My business is taking over my evenings and weekends. How do I grow it and still have time for my family and my health?',
     },
 ]
 
 DEFAULT_STARTUP_STARTERS: List[Dict[str, str]] = [
     {
-        "label": "Is my idea worth building?",
-        "question": "How do I test whether people will actually pay for my startup idea before I spend months building it?",
+        "label": 'My friends and I have a startup idea. Is it a good one?',
+        "question": "My friends and I have a new startup idea. Analyze whether it's a good one, what could go wrong, and how we can test it cheaply before we commit.",
     },
     {
-        "label": "Raise money or bootstrap?",
-        "question": "Should my early stage startup raise money now or bootstrap until we have paying customers?",
+        "label": 'Should I go for funding?',
+        "question": 'Should my early stage startup raise money now, or bootstrap until we have paying customers?',
     },
     {
-        "label": "Pricing my first product",
-        "question": "How should I price the first version of my product for early customers?",
+        "label": "I'm struggling in my job and want a new career",
+        "question": "I'm struggling in my job and I want to start a new career. How do I figure out what to do next, and how do I make the switch without risking everything?",
     },
     {
-        "label": "First 10 customers",
-        "question": "Where and how do I find my first 10 paying customers?",
+        "label": 'When should I quit my job to build this?',
+        "question": 'When is the right time to leave my job and go full time on my startup?',
     },
     {
-        "label": "Do I need a co-founder?",
-        "question": "Should I bring on a co-founder, and how do I split equity fairly if I do?",
+        "label": 'How do I balance work with my life?',
+        "question": "I'm building something while working full time and I'm stretched thin. How do I balance my work with my life and my family?",
     },
     {
-        "label": "Make the runway last",
-        "question": "We have about 9 months of runway. What should we cut, and what should we double down on?",
+        "label": 'Will people actually pay for my idea?',
+        "question": 'How do I test whether people will actually pay for my startup idea before I spend months building it?',
     },
     {
-        "label": "Pitch that gets a meeting",
-        "question": "What should my investor pitch say in the first two minutes to win a second meeting?",
+        "label": 'How do I find my first 10 customers?',
+        "question": 'Where and how do I find my first 10 paying customers?',
     },
     {
-        "label": "When to quit my job",
-        "question": "When is the right time to leave my job and go full time on my startup?",
+        "label": 'What should I charge for my first product?',
+        "question": 'How should I price the first version of my product for early customers?',
+    },
+    {
+        "label": 'Do I need a co-founder?',
+        "question": 'Should I bring on a co-founder, and how do I split equity fairly if I do?',
+    },
+    {
+        "label": 'We have 9 months of money left',
+        "question": 'We have about 9 months of runway. What should we cut, and what should we double down on?',
+    },
+    {
+        "label": 'What should my pitch say to get a meeting?',
+        "question": 'What should my investor pitch say in the first two minutes to win a second meeting?',
     },
 ]
 
@@ -163,13 +183,13 @@ def sanitize(raw: Dict[str, Any], base: Dict[str, Any] | None = None) -> Dict[st
     for key in ("starters", "startup_starters"):
         if key in raw and isinstance(raw[key], list):
             starters = []
-            for item in raw[key][:12]:
+            for item in raw[key][:16]:
                 if not isinstance(item, dict):
                     continue
                 q = _clean_text(item.get("question"), "", 300)
                 if not q:
                     continue
-                label = _clean_text(item.get("label"), q[:40], 40)
+                label = _clean_text(item.get("label"), q[:60], 60)
                 starters.append({"label": label, "question": q})
             out[key] = starters
     if raw.get("default_track") in persona_lib.TRACK_IDS:
@@ -273,7 +293,7 @@ def parse_starters(text: str) -> List[Dict[str, str]]:
         if "|" in line:
             label, question = line.split("|", 1)
         else:
-            label, question = line[:40], line
+            label, question = line[:60], line
         starters.append({"label": label.strip(), "question": question.strip()})
     return starters
 
