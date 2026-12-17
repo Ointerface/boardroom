@@ -95,6 +95,7 @@ LOGIN_MAX_FAILURES = 10
 
 # Where the end of meeting buttons and the Power Hour pill point.
 # Free 15 minute call with Raj, and the paid AI Power Hour (online).
+MAX_TOPIC = 2000  # long enough for a few minutes of dictation
 FREE_CALL_URL = os.getenv("FREE_CALL_URL", "https://cal.com/ointerface/15min")
 INTEREST_FORM_URL = os.getenv("INTEREST_FORM_URL", "").strip()
 POWER_HOUR_URL = os.getenv("POWER_HOUR_URL", "https://cal.com/ointerface/ai-power-hour-video")
@@ -784,8 +785,8 @@ def start_conversation():
     if not seats:
         return jsonify({"error": "The boardroom isn't set up yet. Please try again later."}), 503
 
-    if len(topic) > 500:
-        topic = topic[:500]
+    if len(topic) > MAX_TOPIC:
+        topic = topic[:MAX_TOPIC]
 
     # The board: one persona and a strength (1 to 3) per seat, in seat order.
     try:

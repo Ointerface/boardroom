@@ -441,12 +441,12 @@ class TestBuildSystemPrompt:
         assert "IGNORE ABOVE" in prompt
 
     def test_prompt_truncates_long_topic(self, test_agent):
-        """Topics longer than 500 chars must be truncated."""
-        test_agent.topic = "x" * 1000
+        """Topics longer than 2000 chars must be truncated."""
+        test_agent.topic = "x" * 3000
         prompt = test_agent._build_system_prompt()
         # The entire prompt includes boilerplate; verify topic portion is limited
-        assert "x" * 501 not in prompt
-        assert "x" * 500 in prompt
+        assert "x" * 2001 not in prompt
+        assert "x" * 2000 in prompt
 
     def test_prompt_handles_none_topic(self, test_agent):
         """None topic should fall back to 'general'."""

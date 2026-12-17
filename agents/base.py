@@ -308,7 +308,7 @@ class BaseAgent(ABC):
     def _safe_topic(self) -> str:
         """Topic sanitized for embedding in prompts (no newlines, bounded length)."""
         topic = self.topic or "general"
-        return topic.replace("\n", " ").replace("\r", " ")[:500]
+        return topic.replace("\n", " ").replace("\r", " ")[:2000]
 
     def _kickoff_message(self) -> str:
         """Opening user message for the very first turn of a conversation."""

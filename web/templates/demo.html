@@ -123,6 +123,47 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .mic-caption { font-size: .9rem; color: var(--muted); font-weight: 600; }
 .mic-status { min-height: 1.5rem; margin-top: .6rem; font-size: 1rem; color: #fca5a5; }
 
+/* Dictation panel: live transcript, moving bars, cancel, stop and use buttons */
+.ask-row { position: relative; }
+.dictate {
+  position: absolute; inset: 0; z-index: 5; min-height: 230px;
+  display: flex; flex-direction: column; gap: .8rem;
+  padding: 1rem; border-radius: 18px;
+  background: #121a2e; border: 1.5px solid var(--accent);
+  box-shadow: 0 18px 40px -12px rgba(0,0,0,0.7), 0 0 0 4px rgba(249,115,22,0.14);
+}
+.dictate[hidden] { display: none; }
+.ask-row.dictating { min-height: 230px; }
+.dictate-hint {
+  display: flex; align-items: center; gap: .5rem;
+  font-size: .95rem; font-weight: 600; color: var(--muted);
+}
+.dictate-hint .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: blink 1.2s ease-in-out infinite; }
+.dictate.paused .dictate-hint .dot { background: var(--dim); animation: none; }
+@keyframes blink { 50% { opacity: .25; } }
+.dictate-text {
+  flex: 1; overflow-y: auto; font-size: 1.3rem; line-height: 1.45; font-weight: 600;
+  color: var(--text); word-wrap: break-word;
+}
+.dictate-text .interim { color: var(--muted); }
+.dictate-text .interim .fresh { opacity: .45; }
+.dictate-text .placeholder { color: var(--dim); font-weight: 500; }
+.dictate-row { display: flex; align-items: center; gap: .6rem; }
+.d-btn {
+  width: 56px; height: 56px; flex: none; border-radius: 50%; border: none;
+  display: grid; place-items: center; cursor: pointer;
+  background: rgba(255,255,255,0.09); color: var(--text); transition: transform .12s ease;
+}
+.d-btn:active { transform: scale(.94); }
+.d-btn svg { width: 26px; height: 26px; }
+.d-btn.send { background: var(--accent); color: #1a0f00; }
+.d-btn.send:disabled { opacity: .4; }
+.d-btn:focus-visible { outline: 3px solid rgba(249,115,22,0.6); outline-offset: 3px; }
+.bars { flex: 1; min-width: 0; height: 56px; display: flex; align-items: center; justify-content: center; gap: 3px; overflow: hidden; }
+.bars i { display: block; width: 4px; flex: none; border-radius: 3px; background: var(--text); height: 6px; transition: height .08s linear; }
+.dictate.paused .bars i { background: var(--dim); }
+@media (max-width: 420px) { .d-btn { width: 50px; height: 50px; } .bars { gap: 2px; } .bars i { width: 3px; } }
+
 .starters-title { margin: 1.2rem 0 .75rem; font-size: 1.05rem; color: var(--muted); font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: .6rem; }
 .chip {
@@ -412,12 +453,28 @@ footer form { display: inline; }
   <section id="setup" class="card">
     <label class="ask-label step-title" style="margin-top:0" for="topic-input"><span class="step-n">1</span>What should the boardroom decide?</label>
     <div class="ask-row">
-      <textarea id="topic-input" maxlength="500" placeholder="Type your question, tap the red mic to say it, or pick one below."></textarea>
+      <textarea id="topic-input" maxlength="2000" placeholder="Type your question, tap the red mic to say it, or pick one below."></textarea>
       <div class="mic-wrap">
         <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
         </button>
         <span class="mic-caption" id="mic-caption" hidden>Tap to speak</span>
+      </div>
+      <div class="dictate" id="dictate" hidden role="dialog" aria-label="Speak your question">
+        <div class="dictate-hint"><span class="dot" aria-hidden="true"></span><span id="dictate-state">Listening. Speak as long as you like.</span></div>
+        <div class="dictate-text" id="dictate-text" aria-live="polite"></div>
+        <div class="dictate-row">
+          <button class="d-btn" id="d-cancel" type="button" aria-label="Cancel and clear">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+          <div class="bars" id="d-bars" aria-hidden="true"></div>
+          <button class="d-btn" id="d-stop" type="button" aria-label="Stop listening">
+            <svg id="d-stop-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/></svg>
+          </button>
+          <button class="d-btn send" id="d-send" type="button" aria-label="Use this question">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
       </div>
     </div>
     <div class="mic-status" id="mic-status" aria-live="polite"></div>
@@ -1008,51 +1065,271 @@ async function copyAll() {
 }
 
 // ---------- Voice input: the browser's own speech recognition, no extra service ----------
+// Listens until the user taps stop (up to 5 minutes). Browsers end a recognition
+// session on their own after a pause or a time limit, so we quietly start a new
+// one and keep every word heard so far.
+const DICT_MAX_MS = 5 * 60 * 1000;
+const MAX_TOPIC = 2000;
 let recognition = null;
 let listening = false;
-function stopListening() { if (recognition && listening) { try { recognition.stop(); } catch {} } }
+let dict = null;
+function stopListening() { if (dict && dict.open) dict.close(); }
+
+function joinText(a, b) {
+  a = (a || '').trim(); b = (b || '').trim();
+  if (!a) return b;
+  if (!b) return a;
+  return a + ' ' + b;
+}
+function normWords(t) { return (t || '').toLowerCase().replace(/[^\p{L}\p{N}' ]/gu, ' ').replace(/\s+/g, ' ').trim(); }
+// Some browsers (Safari) repeat earlier finished phrases inside later ones; keep one copy.
+function mergeFinal(acc, t) {
+  const A = normWords(acc), T = normWords(t);
+  if (!T) return acc;
+  if (A && T.startsWith(A)) return t.trim();
+  if (A && T.length > 12 && A.endsWith(T)) return acc;
+  return joinText(acc, t);
+}
 
 function setupMic(input) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const btn = $('mic-btn');
   const statusEl = $('mic-status');
-  if (!SR || !btn) return;  // not supported in this browser: keep the mic hidden
+  const panel = $('dictate');
+  if (!SR || !btn || !panel) return;  // not supported in this browser: keep the mic hidden
   btn.hidden = false;
   $('mic-caption').hidden = false;
-  recognition = new SR();
-  recognition.lang = navigator.language || 'en-US';
-  recognition.interimResults = true;
-  recognition.continuous = false;
-  let baseText = '';
-  const setOn = (on) => {
-    listening = on;
+
+  const row = input.closest('.ask-row');
+  const textEl = $('dictate-text'), stateEl = $('dictate-state');
+  const barsEl = $('d-bars'), stopBtn = $('d-stop'), sendBtn = $('d-send');
+  const ua = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isMobile = isIOS || /Android|Mobi/i.test(ua);
+  const N = 40;
+  for (let i = 0; i < N; i++) barsEl.appendChild(document.createElement('i'));
+  const barEls = Array.from(barsEl.children);
+  const levels = new Array(N).fill(0);
+  const STOP_ICON = '<rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/>';
+  const MIC_ICON = '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></g>';
+
+  dict = {
+    open: false, wanted: false, committed: '', sessionFinal: '', interim: '', lastLen: 0,
+    before: '', startedAt: 0, sessionStart: 0, quickEnds: 0, fatal: '', level: 0,
+    timer: 0, audio: null,
+  };
+
+  const fullText = () => joinText(joinText(dict.committed, dict.sessionFinal), dict.interim).slice(0, MAX_TOPIC);
+
+  function render() {
+    const fin = joinText(dict.committed, dict.sessionFinal);
+    textEl.textContent = '';
+    if (!fin && !dict.interim) {
+      const p = document.createElement('span');
+      p.className = 'placeholder';
+      p.textContent = dict.wanted ? 'Your words show up here as you talk.' : 'Nothing heard yet.';
+      textEl.appendChild(p);
+    } else {
+      textEl.appendChild(document.createTextNode(fin));
+      if (dict.interim) {
+        const words = dict.interim.trim().split(/\s+/);
+        const keep = words.slice(0, Math.max(0, words.length - 2)).join(' ');
+        const fresh = words.slice(Math.max(0, words.length - 2)).join(' ');
+        const s = document.createElement('span');
+        s.className = 'interim';
+        s.appendChild(document.createTextNode((fin ? ' ' : '') + (keep ? keep + ' ' : '')));
+        const f = document.createElement('span');
+        f.className = 'fresh';
+        f.textContent = fresh;
+        s.appendChild(f);
+        textEl.appendChild(s);
+      }
+    }
+    textEl.scrollTop = textEl.scrollHeight;
+    sendBtn.disabled = !fullText();
+  }
+
+  function setState(on, msg) {
+    panel.classList.toggle('paused', !on);
+    stateEl.textContent = msg || (on ? 'Listening. Speak as long as you like.' : 'Paused. Tap the mic to keep going, or the arrow to use it.');
+    stopBtn.querySelector('svg').innerHTML = on ? STOP_ICON : MIC_ICON;
+    stopBtn.setAttribute('aria-label', on ? 'Stop listening' : 'Keep talking');
     btn.classList.toggle('listening', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.setAttribute('aria-label', on ? 'Stop listening' : 'Speak your question');
-    $('mic-caption').textContent = on ? 'Listening' : 'Tap to speak';
-    statusEl.style.color = 'var(--muted)';
-    statusEl.textContent = on ? 'Listening. Tap the mic again when you are done.' : '';
-  };
-  recognition.onstart = () => setOn(true);
-  recognition.onend = () => setOn(false);
-  recognition.onerror = (e) => {
-    setOn(false);
-    statusEl.style.color = '#fca5a5';
-    statusEl.textContent = (e.error === 'not-allowed' || e.error === 'service-not-allowed')
-      ? 'Please allow the microphone in your browser to speak your question.'
-      : (e.error === 'no-speech' ? "I didn't hear anything. Tap the mic and try again." : '');
-  };
-  recognition.onresult = (e) => {
-    let text = '';
-    for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
-    input.value = ((baseText ? baseText + ' ' : '') + text.trim()).slice(0, 500);
-    document.querySelectorAll('.chip[data-topic].active').forEach(c => c.classList.remove('active'));
-  };
-  btn.addEventListener('click', () => {
-    if (listening) { recognition.stop(); return; }
-    baseText = input.value.trim();
-    try { recognition.start(); } catch {}
+  }
+
+  // Moving bars: real mic level on computers; on phones the browser only lets one
+  // part of the page use the mic, so the bars follow the words as they arrive.
+  function tick() {
+    let lvl = 0;
+    if (dict.wanted) {
+      if (dict.audio) {
+        const a = dict.audio, buf = a.buf;
+        a.analyser.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
+        lvl = Math.min(1, Math.sqrt(sum / buf.length) * 5);
+      } else {
+        dict.level *= 0.84;
+        lvl = 0.06 + Math.random() * 0.06 + dict.level * (0.45 + Math.random() * 0.55);
+      }
+    }
+    levels.shift(); levels.push(lvl);
+    for (let i = 0; i < N; i++) barEls[i].style.height = (6 + Math.min(1, levels[i]) * 44) + 'px';
+  }
+
+  async function startMeter() {
+    if (isMobile || dict.audio || !navigator.mediaDevices || !window.AudioContext && !window.webkitAudioContext) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!dict.open) { stream.getTracks().forEach(t => t.stop()); return; }
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      dict.audio = { stream, ctx, analyser, buf: new Uint8Array(analyser.fftSize) };
+    } catch { /* no meter: the bars follow the words instead */ }
+  }
+  function stopMeter() {
+    if (!dict.audio) return;
+    try { dict.audio.stream.getTracks().forEach(t => t.stop()); dict.audio.ctx.close(); } catch {}
+    dict.audio = null;
+  }
+
+  function startSession() {
+    const r = new SR();
+    r.lang = navigator.language || 'en-US';
+    r.interimResults = true;
+    r.continuous = true;
+    dict.committed = joinText(dict.committed, joinText(dict.sessionFinal, dict.interim));
+    dict.sessionFinal = ''; dict.interim = ''; dict.lastLen = 0;
+    dict.sessionStart = Date.now();
+    r.onstart = () => { listening = true; };
+    r.onresult = (e) => {
+      if (recognition !== r) return;
+      // If the browser restarted its list of results, keep what it had already heard.
+      if (e.results.length < dict.lastLen) {
+        dict.committed = joinText(dict.committed, dict.sessionFinal);
+        dict.sessionFinal = '';
+      }
+      dict.lastLen = e.results.length;
+      let fin = '', inter = '';
+      for (let i = 0; i < e.results.length; i++) {
+        const res = e.results[i];
+        const t = res[0] ? res[0].transcript : '';
+        if (res.isFinal) fin = mergeFinal(fin, t); else inter = joinText(inter, t);
+      }
+      if (normWords(fin).startsWith(normWords(dict.sessionFinal)) || !dict.sessionFinal) dict.sessionFinal = fin;
+      else dict.sessionFinal = mergeFinal(dict.sessionFinal, fin);
+      dict.interim = inter;
+      dict.level = Math.min(1, dict.level + 0.8);
+      document.querySelectorAll('.chip[data-topic].active').forEach(c => c.classList.remove('active'));
+      if (fullText().length >= MAX_TOPIC) pause('That is as long as a question can be. Tap the arrow to use it.');
+      render();
+    };
+    r.onerror = (e) => {
+      if (recognition !== r) return;
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
+        dict.fatal = 'Please allow the microphone in your browser to speak your question.';
+        dict.wanted = false;
+      }
+      // "no-speech", "network" and "aborted" just end this session; onend decides what next.
+    };
+    r.onend = () => {
+      if (recognition !== r) return;
+      listening = false;
+      // Keep everything this session heard, including words it had not finished.
+      dict.committed = joinText(dict.committed, joinText(dict.sessionFinal, dict.interim));
+      dict.sessionFinal = ''; dict.interim = ''; dict.lastLen = 0;
+      if (dict.fatal) {
+        const heard = fullText();
+        const msg = dict.fatal;
+        close();
+        if (heard) input.value = heard;
+        statusEl.style.color = '#fca5a5';
+        statusEl.textContent = msg;
+        return;
+      }
+      dict.quickEnds = (Date.now() - dict.sessionStart < 1200) ? dict.quickEnds + 1 : 0;
+      if (dict.wanted) {
+        if (Date.now() - dict.startedAt >= DICT_MAX_MS) { pause('Stopped after 5 minutes. Tap the arrow to use it, or the mic to keep going.'); }
+        else if (dict.quickEnds >= 5) { pause('The mic stopped. Tap the mic to keep going.'); }
+        else { setTimeout(() => { if (dict.wanted && recognition === r) startSession(); }, dict.quickEnds ? 250 : 0); }
+      }
+      render();
+    };
+    recognition = r;
+    try { r.start(); }
+    catch {
+      // Starting too soon after the last session can throw; try once more shortly.
+      setTimeout(() => { if (dict.wanted && recognition === r) { try { r.start(); } catch { pause('The mic stopped. Tap the mic to keep going.'); } } }, 300);
+    }
+  }
+
+  function listen() {
+    dict.wanted = true;
+    dict.fatal = '';
+    dict.quickEnds = 0;
+    dict.startedAt = Date.now();
+    setState(true);
+    startSession();
+    startMeter();
+    render();
+  }
+
+  function pause(msg) {
+    dict.wanted = false;
+    const r = recognition;
+    if (r) { try { r.stop(); } catch {} }
+    stopMeter();
+    setState(false, msg);
+    render();
+  }
+
+  function close() {
+    dict.open = false;
+    dict.wanted = false;
+    const r = recognition;
+    recognition = null;
+    listening = false;
+    if (r) { try { r.abort(); } catch { try { r.stop(); } catch {} } }
+    stopMeter();
+    clearInterval(dict.timer);
+    panel.hidden = true;
+    row.classList.remove('dictating');
+    btn.classList.remove('listening');
+    btn.setAttribute('aria-pressed', 'false');
+  }
+  dict.close = close;
+
+  function open() {
+    statusEl.textContent = '';
+    dict.open = true;
+    dict.before = input.value;
+    dict.committed = input.value.trim();
+    dict.sessionFinal = ''; dict.interim = '';
+    levels.fill(0);
+    panel.hidden = false;
+    row.classList.add('dictating');
+    clearInterval(dict.timer);
+    dict.timer = setInterval(tick, 60);
+    listen();
+    stopBtn.focus({ preventScroll: true });
+  }
+
+  btn.addEventListener('click', () => { if (dict.open) pause(); else open(); });
+  stopBtn.addEventListener('click', () => { if (dict.wanted) pause(); else listen(); });
+  $('d-cancel').addEventListener('click', () => { input.value = dict.before; close(); });
+  sendBtn.addEventListener('click', () => {
+    const text = fullText();
+    close();
+    if (!text) return;
+    input.value = text;
+    $('start-error').textContent = '';
+    toast('Question added. Pick your board and tap Start.');
   });
+  panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { input.value = dict.before; close(); } });
 }
 
 (function init() {
