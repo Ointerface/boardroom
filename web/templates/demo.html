@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI Conversation Platform — Live Demo</title>
+  <title>AI Boardroom | O'Interface</title>
   <style>
     /* ---- Reset & Base ---- */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --bg: #0f1117;
-      --bg-grad: radial-gradient(1200px 600px at 20% -10%, rgba(99,102,241,.10), transparent 60%),
-                 radial-gradient(900px 500px at 90% 0%, rgba(168,85,247,.08), transparent 55%),
-                 #0f1117;
+      --bg: #0b1222;
+      --bg-grad: radial-gradient(1200px 600px at 20% -10%, rgba(249,115,22,.10), transparent 60%),
+                 radial-gradient(900px 500px at 90% 0%, rgba(56,189,248,.07), transparent 55%),
+                 #0b1222;
       --surface: #1a1d27;
       --surface2: #242836;
       --surface3: #2a2f3f;
@@ -21,11 +21,11 @@
       --text: #e4e6f0;
       --text-muted: #9aa0b4;   /* ≥4.5:1 on all surfaces (WCAG AA) */
       --text-dim: #939aae;     /* ≥4.5:1 on all surfaces (WCAG AA) */
-      --accent: #6366f1;
-      --accent-strong: #4f46e5; /* badge bg: white text passes AA */
-      --accent-text: #a0a3ff;   /* accent-colored text on dark surfaces */
-      --accent-2: #a855f7;
-      --accent-glow: rgba(99,102,241,.25);
+      --accent: #f97316;        /* O'Interface orange */
+      --accent-strong: #c2410c; /* badge bg: white text passes AA */
+      --accent-text: #fdba74;   /* accent-colored text on dark surfaces */
+      --accent-2: #f59e0b;
+      --accent-glow: rgba(249,115,22,.28);
       --danger: #ef4444;
       --warning: #f59e0b;
       --success: #22c55e;
@@ -71,7 +71,7 @@
     header h1 {
       font-size: 2rem;
       font-weight: 700;
-      background: linear-gradient(135deg, #6366f1, #a855f7, #ec4899);
+      background: linear-gradient(135deg, #fb923c, #f59e0b);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -285,8 +285,8 @@
     }
     .btn:active:not(:disabled) { transform: translateY(1px); }
     .btn-primary {
-      background: linear-gradient(135deg, #6366f1, #8b5cf6);
-      color: #fff;
+      background: linear-gradient(135deg, #fb923c, #f59e0b);
+      color: #1a1000;
       box-shadow: 0 4px 15px var(--accent-glow);
     }
     .btn-primary:hover:not(:disabled) {
@@ -624,6 +624,32 @@
       }
       html, #messages { scroll-behavior: auto; }
     }
+    /* ---- O'Interface brand bar ---- */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap;
+    }
+    .wordmark { font-weight: 700; font-size: 1.15rem; color: var(--text); text-decoration: none; letter-spacing: -.01em; }
+    .wordmark span { color: var(--accent); }
+    .topbar-actions { display: flex; align-items: center; gap: .75rem; }
+    .btn-power {
+      display: inline-flex; align-items: center; gap: .4rem;
+      padding: .55rem 1.1rem; border-radius: 99px;
+      background: var(--accent); color: #1a1000; font-weight: 700; font-size: .9rem;
+      text-decoration: none; box-shadow: 0 4px 15px var(--accent-glow);
+      transition: transform .15s var(--ease);
+    }
+    .btn-power:hover { transform: translateY(-1px); }
+    .link-btn {
+      background: none; border: none; color: var(--text-muted); font: inherit;
+      font-size: .85rem; cursor: pointer; text-decoration: underline;
+    }
+    .rounds-note { color: var(--text-muted); font-size: .88rem; margin: .25rem 0 1rem; }
+    .cta-card {
+      display: none; margin-top: 1.25rem; padding: 1.25rem; border-radius: var(--radius);
+      border: 1px solid var(--accent); background: rgba(249,115,22,.08); text-align: center;
+    }
+    .cta-card p { color: var(--text-muted); margin: .35rem 0 .9rem; font-size: .92rem; }
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -631,35 +657,43 @@
 <body>
 <main class="container">
 
+  <!-- Brand bar -->
+  <div class="topbar">
+    <a class="wordmark" href="https://www.ointerface.com" target="_blank" rel="noopener">O'<span>Interface</span></a>
+    <div class="topbar-actions">
+      <a class="btn-power" href="{{ power_hour_url }}" target="_blank" rel="noopener">⚡ Book an AI Power Hour</a>
+      <form method="post" action="/logout" style="display:inline;">
+        <button type="submit" class="link-btn">Sign out</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Header -->
   <header>
-    <h1>🧠 AI Conversation Platform</h1>
-    <p>Watch two AI models debate any topic in real time</p>
+    <h1>AI Boardroom</h1>
+    <p>Give two AI advisors a business question and watch them debate it in {{ max_rounds }} rounds.</p>
   </header>
 
   <!-- Setup Card -->
   <div class="card" id="setup-card">
-    <h2>⚙️ Configure Conversation</h2>
+    <h2>Set up your debate <span class="badge">Beta</span></h2>
 
     <!-- Agent Selection -->
     <div class="row">
       <div class="form-group">
-        <label for="agent1-select">First AI</label>
+        {% set ready = [] %}{% for key, info in agents.items() %}{% if info.has_demo_key %}{% set _ = ready.append(key) %}{% endif %}{% endfor %}
+        <label for="agent1-select">First advisor</label>
         <select id="agent1-select">
-          {% for key, info in agents.items() %}
-          <option value="{{ key }}" {% if loop.first %}selected{% endif %}>
-            {{ info.icon }} {{ info.name }}{% if info.has_demo_key %} (demo key available){% endif %}
-          </option>
+          {% for key in ready %}
+          <option value="{{ key }}" {% if loop.index == 1 %}selected{% endif %}>{{ agents[key].icon }} {{ agents[key].name }}</option>
           {% endfor %}
         </select>
       </div>
       <div class="form-group">
-        <label for="agent2-select">Second AI</label>
+        <label for="agent2-select">Second advisor</label>
         <select id="agent2-select">
-          {% for key, info in agents.items() %}
-          <option value="{{ key }}" {% if key == 'grok' %}selected{% endif %}>
-            {{ info.icon }} {{ info.name }}{% if info.has_demo_key %} (demo key available){% endif %}
-          </option>
+          {% for key in ready %}
+          <option value="{{ key }}" {% if loop.index == 2 or (ready|length == 1) %}selected{% endif %}>{{ agents[key].icon }} {{ agents[key].name }}</option>
           {% endfor %}
         </select>
       </div>
@@ -667,80 +701,27 @@
 
     <!-- Topic -->
     <div class="form-group">
-      <label for="topic-input">Conversation Topic</label>
+      <label for="topic-input">Business question</label>
       <div class="topic-wrap">
-        <input type="text" id="topic-input" placeholder="e.g. Should humanity colonize Mars?"
+        <input type="text" id="topic-input" placeholder="e.g. Should a 30 person firm replace Salesforce with AI agents?"
                maxlength="500" autocomplete="off" aria-describedby="topic-counter topic-chips">
         <span class="topic-counter" id="topic-counter" aria-live="polite">0 / 500</span>
       </div>
       <div class="chips" id="topic-chips" role="group" aria-label="Topic suggestions">
-        <button type="button" class="chip" data-topic="What is the capital of France?">What is the capital of France?</button>
-        <button type="button" class="chip" data-topic="Should humanity colonize Mars?">Colonize Mars?</button>
-        <button type="button" class="chip" data-topic="Is consciousness computable?">Is consciousness computable?</button>
-        <button type="button" class="chip" data-topic="Pros and cons of remote work">Remote work tradeoffs</button>
-        <button type="button" class="chip" data-topic="What is the speed of light in a vacuum?">Speed of light?</button>
+        <button type="button" class="chip" data-topic="Should a 30 person company replace Salesforce with AI agents, or add AI agents on top of it?">Replace or enhance our CRM?</button>
+        <button type="button" class="chip" data-topic="Should a small distributor hire another sales rep or set up an AI agent for lead follow up?">Hire a rep or use an AI agent?</button>
+        <button type="button" class="chip" data-topic="Which repetitive task should a small professional services firm hand to AI first?">First task to automate?</button>
       </div>
     </div>
 
-    <!-- Max Turns & Delay -->
-    <div class="row">
-      <div class="form-group">
-        <label for="turns-select">Turns (each AI speaks this many times)</label>
-        <select id="turns-select">
-          <option value="4">4 turns</option>
-          <option value="6" selected>6 turns</option>
-          <option value="8">8 turns</option>
-          <option value="10">10 turns</option>
-          <option value="12">12 turns</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label for="delay-select">Message Delay</label>
-        <select id="delay-select">
-          <option value="1">1 second</option>
-          <option value="2" selected>2 seconds (recommended)</option>
-          <option value="3">3 seconds</option>
-          <option value="5">5 seconds</option>
-        </select>
-      </div>
-    </div>
-
-    <!-- API Keys -->
-    <button type="button" class="api-keys-toggle" id="api-keys-toggle" onclick="toggleApiKeys()"
-            aria-expanded="false" aria-controls="api-keys-section">
-      <span id="api-chevron" aria-hidden="true">▶</span> API Keys
-      <span class="badge" style="background:var(--surface2); color:var(--text-muted);">optional if demo keys available</span>
-    </button>
-    <div class="api-keys-section" id="api-keys-section">
-      <p style="font-size:.82rem; color:var(--text-muted); margin-bottom:.75rem;">
-        Leave blank to use the demo API keys (limited budget). Enter your own keys for unrestricted use.
-      </p>
-      {% for key, info in agents.items() %}
-      <div class="form-group" id="key-group-{{ key }}">
-        <label for="key-{{ key }}">
-          {{ info.icon }} {{ info.name }}
-          {% if info.has_demo_key %}
-          <span class="demo-badge">DEMO KEY</span>
-          {% else %}
-          <span class="no-key-badge">KEY REQUIRED</span>
-          {% endif %}
-        </label>
-        <div class="key-input-wrap">
-          <input type="password" id="key-{{ key }}" placeholder="Paste your API key…"
-                 autocomplete="off" spellcheck="false">
-          <button class="key-toggle-vis" onclick="toggleKeyVis('{{ key }}')" type="button"
-                  aria-label="Show {{ info.name }} API key" aria-pressed="false">
-            <span aria-hidden="true">👁</span>
-          </button>
-        </div>
-      </div>
-      {% endfor %}
-    </div>
+    <input type="hidden" id="turns-select" value="{{ max_turns }}">
+    <input type="hidden" id="delay-select" value="2">
+    <p class="rounds-note">Each debate runs {{ max_rounds }} rounds. In each round both advisors speak once.</p>
 
     <!-- Start Button -->
     <div class="btn-row">
       <button class="btn btn-primary" id="start-btn" onclick="startConversation()">
-        <span aria-hidden="true">🚀</span> Start Conversation
+        Start the debate
       </button>
       <span class="kbd-hint">or press <span class="kbd">Ctrl</span> + <span class="kbd">Enter</span></span>
       <span id="start-error" role="alert" style="color:var(--danger); font-size:.85rem;"></span>
@@ -751,8 +732,8 @@
   <div id="conversation-area">
     <div class="card">
       <h2 id="conversation-heading" tabindex="-1">
-        <span aria-hidden="true">💬</span> Live Conversation
-        <span class="badge" id="turn-badge">Turn 0</span>
+        Live debate
+        <span class="badge" id="turn-badge">Round 0 of {{ max_rounds }}</span>
       </h2>
 
       <div class="status-bar">
@@ -781,14 +762,20 @@
 
       <div class="btn-row" style="margin-top:1.25rem;">
         <button class="btn btn-danger" id="stop-btn" onclick="stopConversation()">⏹ Stop</button>
-        <button class="btn btn-primary" id="new-btn" onclick="resetUI()" style="display:none;">🔄 New Conversation</button>
+        <button class="btn btn-primary" id="new-btn" onclick="resetUI()" style="display:none;">New debate</button>
         <button class="btn btn-secondary" id="copy-btn" onclick="copyConversation()" style="display:none;">📋 Copy Conversation</button>
+      </div>
+
+      <div class="cta-card" id="cta-card">
+        <strong>Want AI working on your own business decisions?</strong>
+        <p>In an AI Power Hour we take one real challenge from your business and build a working result together.</p>
+        <a class="btn-power" href="{{ power_hour_url }}" target="_blank" rel="noopener">⚡ Book an AI Power Hour</a>
       </div>
     </div>
   </div>
 
   <footer class="footer">
-    AI Conversation Platform v5.0 &mdash; Multi-Agent Collaboration Demo
+    © O'Interface, Inc. · <a href="https://www.ointerface.com" target="_blank" rel="noopener" style="color:inherit;">ointerface.com</a> · Beta
   </footer>
 </main>
 
@@ -819,6 +806,7 @@ let titleFlashTimer = null;
 
 // Agent metadata from server
 const AGENTS = {{ agents | tojson }};
+const MAX_ROUNDS = {{ max_rounds }};
 
 // ============================================================
 // UI Helpers
@@ -1001,7 +989,8 @@ function addMessage(sender, content, metadata) {
   removeThinking();
   clearEmptyState();
   turnCount++;
-  document.getElementById('turn-badge').textContent = 'Turn ' + turnCount;
+  document.getElementById('turn-badge').textContent =
+    'Round ' + Math.min(MAX_ROUNDS, Math.ceil(turnCount / 2)) + ' of ' + MAX_ROUNDS;
   if (metadata && metadata.tokens) totalTokens += Number(metadata.tokens) || 0;
   updateStats();
   flashTitle();
@@ -1126,7 +1115,7 @@ async function startConversation() {
     if (!resp.ok) {
       errEl.textContent = data.error || 'Failed to start conversation.';
       startBtn.disabled = false;
-      startBtn.innerHTML = '<span aria-hidden="true">🚀</span> Start Conversation';
+      startBtn.innerHTML = 'Start the debate';
       return;
     }
 
@@ -1147,11 +1136,12 @@ async function startConversation() {
       '<div>Waiting for the first response…</div></div>';
     document.getElementById('stop-btn').style.display = '';
     document.getElementById('new-btn').style.display = 'none';
-    document.getElementById('turn-badge').textContent = 'Turn 0';
+    document.getElementById('turn-badge').textContent = 'Round 0 of ' + MAX_ROUNDS;
+    document.getElementById('cta-card').style.display = 'none';
     document.getElementById('stat-msgs').textContent = '0';
     document.getElementById('stat-tokens').textContent = '0';
     document.getElementById('stat-time').textContent = '0s';
-    setStatus('Connected — waiting for first response…', true);
+    setStatus('Connected. Waiting for the first response…', true);
     startTimer();
 
     // Move keyboard focus into the new view (the setup card, including the
@@ -1164,7 +1154,7 @@ async function startConversation() {
   } catch (err) {
     errEl.textContent = 'Network error: ' + err.message;
     startBtn.disabled = false;
-    startBtn.innerHTML = '<span aria-hidden="true">🚀</span> Start Conversation';
+    startBtn.innerHTML = 'Start the debate';
   }
 }
 
@@ -1174,7 +1164,7 @@ function connectSSE(sid) {
 
   eventSource.onopen = () => {
     if (!streamClosedByApp && turnCount === 0) {
-      setStatus('Connected — waiting for first response…', true);
+      setStatus('Connected. Waiting for the first response…', true);
     }
   };
 
@@ -1200,7 +1190,7 @@ function connectSSE(sid) {
 
       case 'terminated':
         setStatus('Conversation ended: ' + (event.reason || 'completed'), false);
-        addSystemMessage('Conversation ended — ' + (event.reason || 'completed').replace(/_/g, ' '), false);
+        addSystemMessage('Debate ended: ' + (event.reason || 'completed').replace(/_/g, ' '), false);
         streamClosedByApp = true;
         endConversation();
         break;
@@ -1257,6 +1247,7 @@ function endConversation() {
   document.getElementById('stop-btn').style.display = 'none';
   document.getElementById('new-btn').style.display = '';
   document.getElementById('copy-btn').style.display = '';
+  document.getElementById('cta-card').style.display = 'block';
   removeThinking();
 }
 
@@ -1331,12 +1322,13 @@ function resetUI() {
   document.getElementById('conversation-area').style.display = 'none';
   document.getElementById('setup-card').style.display = '';
   document.getElementById('start-btn').disabled = false;
-  document.getElementById('start-btn').innerHTML = '<span aria-hidden="true">🚀</span> Start Conversation';
+  document.getElementById('start-btn').innerHTML = 'Start the debate';
   document.getElementById('start-error').textContent = '';
   document.getElementById('messages').innerHTML = '';
   document.getElementById('copy-btn').style.display = 'none';
   document.getElementById('copy-btn').innerHTML = '📋 Copy Conversation';
   document.getElementById('copy-btn').classList.remove('copied');
+  document.getElementById('cta-card').style.display = 'none';
   // Return keyboard focus to the setup form (the conversation view is gone)
   document.getElementById('topic-input').focus();
 }
@@ -1345,13 +1337,6 @@ function resetUI() {
 // Init — wire chips, counter, scroll, keyboard, persistence
 // ============================================================
 (function init() {
-  // Auto-open API keys if any agent needs a key
-  const needsKey = Object.values(AGENTS).some(a => !a.has_demo_key);
-  if (needsKey) {
-    document.getElementById('api-keys-section').classList.add('open');
-    document.getElementById('api-chevron').textContent = '▼';
-    document.getElementById('api-keys-toggle').setAttribute('aria-expanded', 'true');
-  }
 
   const topicInput = document.getElementById('topic-input');
   const counter = document.getElementById('topic-counter');

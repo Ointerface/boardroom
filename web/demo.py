@@ -6,6 +6,8 @@ Real-time AI-to-AI conversation viewer with SSE streaming.
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import json
 import os
 
@@ -21,7 +23,10 @@ from pathlib import Path
 from queue import Empty, Queue
 from typing import Any, Dict, Optional
 
-from flask import Flask, Response, jsonify, render_template, request
+from datetime import timedelta
+
+from flask import Flask, Response, jsonify, redirect, render_template, request, session
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 PROJECT_ROOT = str(Path(__file__).resolve().parent.parent)
 if PROJECT_ROOT not in sys.path:
@@ -36,7 +41,122 @@ from core.queue import SQLiteQueue
 # App setup
 # ---------------------------------------------------------------------------
 app = Flask(__name__, template_folder="templates", static_folder="static")
-app.secret_key = os.urandom(32)
+# Render (and most hosts) sit behind one proxy; trust its X-Forwarded-For/Proto
+# so rate limits see the real client IP and secure cookies work.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+
+
+# ---------------------------------------------------------------------------
+# Beta password gate
+# ---------------------------------------------------------------------------
+# The whole app is locked behind one shared password read from the
+# BOARDROOM_PASSWORD environment variable. If it is empty, the app stays locked.
+PASSWORD_ENV = "BOARDROOM_PASSWORD"
+
+
+def _password() -> str:
+    return os.getenv(PASSWORD_ENV, "").strip()
+
+
+def _fingerprint(password: str) -> str:
+    return hashlib.sha256(("boardroom-auth:" + password).encode()).hexdigest()
+
+
+def _make_secret_key() -> bytes:
+    explicit = os.getenv("SECRET_KEY", "")
+    if explicit:
+        return explicit.encode()
+    pw = _password()
+    if pw:
+        # Stable across restarts so testers stay signed in after a redeploy.
+        return hashlib.sha256(("boardroom-session:" + pw).encode()).digest()
+    return os.urandom(32)
+
+
+app.secret_key = _make_secret_key()
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("BOARDROOM_INSECURE_COOKIES", "") != "1",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+)
+
+# Failed login attempts: IP -> list of timestamps
+_login_failures: Dict[str, list] = defaultdict(list)
+LOGIN_WINDOW = 15 * 60  # seconds
+LOGIN_MAX_FAILURES = 10
+
+# Where the "Book an AI Power Hour" button points.
+POWER_HOUR_URL = os.getenv("POWER_HOUR_URL", "https://www.ointerface.com/contact-us")
+
+# Debates are capped at 3 rounds; in each round both AIs speak once.
+MAX_ROUNDS = 3
+
+
+def _is_authed() -> bool:
+    pw = _password()
+    if not pw:
+        return False
+    return hmac.compare_digest(str(session.get("auth", "")), _fingerprint(pw))
+
+
+def _login_blocked(ip: str) -> bool:
+    now = time.time()
+    _login_failures[ip] = [t for t in _login_failures[ip] if now - t < LOGIN_WINDOW]
+    if not _login_failures[ip]:
+        del _login_failures[ip]
+        return False
+    return len(_login_failures[ip]) >= LOGIN_MAX_FAILURES
+
+
+@app.before_request
+def require_password():
+    """Lock every route except health and login behind the beta password."""
+    if request.endpoint in ("health", "login", "static"):
+        return None
+    if _is_authed():
+        return None
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Please sign in with the beta password."}), 401
+    return redirect("/login")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    """Password screen for the beta."""
+    configured = bool(_password())
+    error = ""
+    if request.method == "POST":
+        ip = request.remote_addr or "unknown"
+        if not configured:
+            error = "The beta is not open yet. Please check back soon."
+        elif _login_blocked(ip):
+            error = "Too many tries. Please wait 15 minutes and try again."
+        else:
+            attempt = str(request.form.get("password", "")).strip()
+            if hmac.compare_digest(_fingerprint(attempt), _fingerprint(_password())):
+                session.clear()
+                session.permanent = True
+                session["auth"] = _fingerprint(_password())
+                _login_failures.pop(ip, None)
+                return redirect("/")
+            _login_failures[ip].append(time.time())
+            error = "That password didn't work. Please try again."
+        return render_template(
+            "login.html", error=error, configured=configured, power_hour_url=POWER_HOUR_URL
+        ), 401
+    if _is_authed():
+        return redirect("/")
+    return render_template(
+        "login.html", error=error, configured=configured, power_hour_url=POWER_HOUR_URL
+    )
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect("/login")
+
 
 # Active sessions: session_id -> session state dict
 _sessions: Dict[str, Dict[str, Any]] = {}
@@ -75,7 +195,7 @@ AGENT_ENV_KEYS_ALT = {
     "perplexity": ["PERPLEXITYAPIKEY"],
 }
 
-DEMO_MAX_TURNS = 6  # Limit demo conversations
+DEMO_MAX_TURNS = MAX_ROUNDS * 2  # 3 rounds, both AIs speak once per round
 
 
 # ---------------------------------------------------------------------------
@@ -94,7 +214,9 @@ def set_security_headers(response):
         "font-src 'self' https://fonts.gstatic.com; "
         "script-src 'self' 'unsafe-inline'; "
         "img-src 'self' data:; "
-        "connect-src 'self'"
+        "connect-src 'self'; "
+        "form-action 'self'; "
+        "frame-ancestors 'none'"
     )
     return response
 
@@ -353,7 +475,7 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
 
     # If we finished normally
     if not await queue.is_terminated():
-        await queue.mark_terminated("max_turns_reached")
+        await queue.mark_terminated("all_3_rounds_complete")
 
     # Clean up temp db
     try:
@@ -395,7 +517,13 @@ def index():
             "color": AGENT_DISPLAY.get(agent_type, {}).get("color", "#666"),
             "has_demo_key": has_key,
         }
-    return render_template("demo.html", agents=demo_agents, max_turns=DEMO_MAX_TURNS)
+    return render_template(
+        "demo.html",
+        agents=demo_agents,
+        max_turns=DEMO_MAX_TURNS,
+        max_rounds=MAX_ROUNDS,
+        power_hour_url=POWER_HOUR_URL,
+    )
 
 
 @app.route("/api/start", methods=["POST"])
@@ -428,7 +556,8 @@ def start_conversation():
         delay = float(data.get("delay", 2.0))
     except (TypeError, ValueError):
         return jsonify({"error": "max_turns and delay must be numbers."}), 400
-    max_turns = max(1, min(max_turns, DEMO_MAX_TURNS * 2))
+    # Hard cap: never more than 3 rounds, whatever the browser sends.
+    max_turns = max(1, min(max_turns, DEMO_MAX_TURNS))
     delay = max(0.5, min(delay, 10.0))
 
     available = list_available_agents()
@@ -540,7 +669,7 @@ def stop_conversation(session_id: str):
 if __name__ == "__main__":
     port = int(os.getenv("DEMO_PORT", "5000"))
     print(f"\n{'=' * 60}")
-    print("  AI Conversation Platform — Web Demo")
+    print("  O'Interface AI Boardroom")
     print(f"  http://localhost:{port}")
     print(f"{'=' * 60}\n")
     host = os.getenv("DEMO_HOST", "127.0.0.1")

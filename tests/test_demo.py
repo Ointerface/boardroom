@@ -25,6 +25,8 @@ def _reset_demo_globals():
 
     demo._sessions.clear()
     demo._rate_limits.clear()
+    demo._login_failures.clear()
+    demo.app.config["SESSION_COOKIE_SECURE"] = False
     yield
     demo._sessions.clear()
     demo._rate_limits.clear()
@@ -38,9 +40,79 @@ def app():
     return flask_app
 
 
+TEST_PASSWORD = "test-beta-password"
+
+
 @pytest.fixture
-def client(app):
+def anon_client(app, monkeypatch):
+    monkeypatch.setenv("BOARDROOM_PASSWORD", TEST_PASSWORD)
     return app.test_client()
+
+
+@pytest.fixture
+def client(anon_client):
+    resp = anon_client.post("/login", data={"password": TEST_PASSWORD})
+    assert resp.status_code == 302
+    return anon_client
+
+
+# ---------------------------------------------------------------------------
+# Password gate
+# ---------------------------------------------------------------------------
+
+
+class TestPasswordGate:
+    def test_index_redirects_to_login_when_signed_out(self, anon_client):
+        response = anon_client.get("/")
+        assert response.status_code == 302
+        assert response.headers["Location"].endswith("/login")
+
+    def test_api_returns_401_when_signed_out(self, anon_client):
+        response = anon_client.post("/api/start", json={})
+        assert response.status_code == 401
+
+    def test_health_is_open(self, anon_client):
+        assert anon_client.get("/health").status_code == 200
+
+    def test_wrong_password_rejected(self, anon_client):
+        response = anon_client.post("/login", data={"password": "nope"})
+        assert response.status_code == 401
+        assert anon_client.get("/").status_code == 302
+
+    def test_right_password_unlocks(self, client):
+        assert client.get("/").status_code == 200
+
+    def test_empty_password_env_keeps_app_locked(self, app, monkeypatch):
+        monkeypatch.setenv("BOARDROOM_PASSWORD", "")
+        c = app.test_client()
+        assert c.post("/login", data={"password": ""}).status_code == 401
+        assert c.get("/").status_code == 302
+
+    def test_changing_password_signs_everyone_out(self, client, monkeypatch):
+        monkeypatch.setenv("BOARDROOM_PASSWORD", "a-new-password")
+        assert client.get("/").status_code == 302
+
+    def test_too_many_failures_blocked(self, anon_client):
+        from web import demo
+
+        for _ in range(demo.LOGIN_MAX_FAILURES):
+            anon_client.post("/login", data={"password": "bad"})
+        response = anon_client.post("/login", data={"password": TEST_PASSWORD})
+        assert response.status_code == 401
+        demo._login_failures.clear()
+
+    def test_rounds_capped_at_three(self, client, monkeypatch):
+        from web import demo
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
+        response = client.post(
+            "/api/start",
+            json={"agent1": "claude", "agent2": "claude", "topic": "t", "max_turns": 50},
+        )
+        assert response.status_code == 200
+        sid = response.get_json()["session_id"]
+        assert demo._sessions[sid]["max_turns"] == 6
 
 
 # ---------------------------------------------------------------------------
