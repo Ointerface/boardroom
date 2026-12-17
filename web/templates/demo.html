@@ -364,6 +364,23 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .4; } 40% { transform: translateY(-6px); opacity: 1; } }
 
+#stage .msg { margin-bottom: .6rem; }
+.stage-next { display: flex; align-items: center; justify-content: center; gap: .6rem; color: var(--muted); font-size: 1rem; margin: .4rem 0 1rem; }
+.rounds-title { margin: 2rem 0 .8rem; font-size: 1.2rem; font-weight: 700; }
+.fold { margin-bottom: .9rem; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
+.fold > summary { list-style: none; cursor: pointer; padding: 1rem 1.15rem; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold-head { font-weight: 800; font-size: 1.08rem; margin-bottom: .55rem; }
+.gists { display: grid; gap: .5rem; margin: 0 0 .8rem; padding: 0; list-style: none; }
+.gists li { display: flex; gap: .55rem; align-items: baseline; font-size: 1.02rem; line-height: 1.45; color: #e6e9f3; }
+.gists b { color: var(--c); flex: none; }
+.see-full { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .95rem; border-radius: 999px; border: 1px solid rgba(249,115,22,0.45); background: rgba(249,115,22,0.08); color: #fed7aa; font-weight: 700; font-size: .98rem; }
+.see-full svg { width: 16px; height: 16px; transition: transform .2s ease; }
+.fold[open] .see-full svg { transform: rotate(180deg); }
+.fold[open] .see-full .lbl-open { display: none; }
+.fold:not([open]) .see-full .lbl-close { display: none; }
+.fold-body { padding: 0 .6rem .4rem; }
+.fold-body .msg { animation: none; }
 .note { text-align: center; color: var(--muted); font-size: 1.05rem; margin: 1.25rem 0; }
 .note.err { color: #fecaca; }
 
@@ -601,6 +618,7 @@ footer form { display: inline; }
       <div class="dots" id="dots" aria-hidden="true">{% for n in range(max_rounds) %}<i></i>{% endfor %}</div>
       <button class="stop-btn" id="stop-btn" type="button">Stop</button>
     </div>
+    <div id="stage" aria-live="polite"></div>
     <div id="messages"></div>
     <div id="score-slot"></div>
     <div id="reco-slot"></div>
@@ -614,6 +632,7 @@ footer form { display: inline; }
         <button class="btn-ghost" id="copy-btn" type="button">Copy</button>
       </div>
     </div>
+    <div id="rounds-slot"></div>
   </section>
 </main>
 
@@ -837,6 +856,44 @@ function setSpeaking(seat) {
 
 function later(fn) { chain = chain.then(fn); }
 
+// One message at a time while the board talks; every message is kept for the folded rounds.
+let rounds = [];
+function keepMessage(seat, round, content, el) {
+  const r = Math.max(1, round || rounds.length || 1);
+  (rounds[r - 1] = rounds[r - 1] || []).push({ seat: seat, content: content, el: el });
+}
+function gist(text) {
+  const t = String(text || '').replace(/\*\*?([^*\n]+)\*\*?/g, '$1').replace(/\s+/g, ' ').trim();
+  const m = t.match(/^(.{20,}?[.!?])(\s|$)/);
+  let g = m ? m[1] : t;
+  if (g.length > 130) g = g.slice(0, 127).replace(/\s+\S*$/, '') + '...';
+  return g;
+}
+const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+function buildFolds() {
+  const slot = $('rounds-slot');
+  if (!slot || slot.dataset.built || !rounds.some(r => r && r.length)) return;
+  slot.dataset.built = '1';
+  $('stage').innerHTML = '';
+  $('stage').style.display = 'none';
+  let html = '<h3 class="rounds-title">How the board got there</h3>';
+  slot.innerHTML = html;
+  rounds.forEach((list, i) => {
+    if (!list || !list.length) return;
+    const d = document.createElement('details');
+    d.className = 'fold';
+    d.innerHTML = '<summary><div class="fold-head">Round ' + (i + 1) + '</div><ul class="gists">' +
+      list.map(m => { const p = personaOf(m.seat); return '<li style="--c:' + esc((p && p.color) || m.seat.color || '#94a3b8') + '"><b>' +
+        esc(p && p.icon ? p.icon + ' ' : '') + esc(p ? p.name : m.seat.name) + ':</b><span>' + esc(gist(m.content)) + '</span></li>'; }).join('') +
+      '</ul><span class="see-full"><span class="lbl-open">See the full debate</span><span class="lbl-close">Hide the full debate</span>' + ARROW + '</span></summary>';
+    const body = document.createElement('div');
+    body.className = 'fold-body';
+    list.forEach(m => { m.el.classList.remove('thinking'); body.appendChild(m.el); });
+    d.appendChild(body);
+    slot.appendChild(d);
+  });
+}
+
 function seatFor(sender) {
   const name = String(sender || '');
   let seat = SEATS.find(s => s.name === name);
@@ -897,11 +954,19 @@ function showThinking(agent, round) {
   if (round) setRound(round);
   const seat = seatFor(agent);
   setSpeaking(seat);
-  thinkingEl = bubble(seat, round);
-  thinkingEl.classList.add('thinking');
-  thinkingEl.querySelector('.text').innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span>' + esc((personaOf(seat) || seat).name) + ' is thinking</span>';
-  $('messages').appendChild(thinkingEl);
-  follow(thinkingEl);
+  const p = personaOf(seat);
+  thinkingEl = document.createElement('div');
+  thinkingEl.className = 'stage-next';
+  thinkingEl.style.setProperty('--c', (p && p.color) || seat.color || '#94a3b8');
+  thinkingEl.innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span>' + esc((p || seat).name) + ' is thinking</span>';
+  const stage = $('stage');
+  if (!stage.querySelector('.msg')) {
+    const b = bubble(seat, round);
+    b.classList.add('thinking');
+    b.querySelector('.text').appendChild(thinkingEl);
+    thinkingEl = b;
+  }
+  stage.appendChild(thinkingEl);
 }
 
 // Replies arrive whole; reveal them word by word so the meeting reads like it is happening live.
@@ -917,9 +982,12 @@ function revealMessage(sender, content, meta) {
                       : seat.name + (seat.role ? ' (' + seat.role + ')' : '') + ': ' + content);
     const el = bubble(seat, round);
     const text = el.querySelector('.text');
-    $('messages').appendChild(el);
+    keepMessage(seat, round, content, el);
+    $('stage').innerHTML = '';
+    $('stage').appendChild(el);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      text.innerHTML = toHtml(content); follow(el); resolve(); return;
+      text.innerHTML = toHtml(content); resolve(); return;
     }
     const words = content.split(/(\s+)/);
     const step = Math.max(1, Math.ceil(words.length / 150));
@@ -928,7 +996,6 @@ function revealMessage(sender, content, meta) {
     const timer = setInterval(() => {
       i = Math.min(words.length, i + step);
       text.innerHTML = toHtml(words.slice(0, i).join(''));
-      follow(el);
       if (i >= words.length) { clearInterval(timer); text.classList.remove('caret'); resolve(); }
     }, 26);
   });
@@ -972,6 +1039,7 @@ function showReco(data, agent) {
     ((data.agreed || []).length ? '\n\nWhere the board agrees:\n' + data.agreed.map(a => '* ' + a).join('\n') : '') +
     (data.watch_out ? '\n\nWatch out: ' + data.watch_out : '');
   showScore(data);
+  buildFolds();
   const votes = (data.votes || []).map(v => '* ' + v.name + ': ' + v.vote + (v.why ? ' (' + v.why + ')' : '')).join('\n');
   if (votes) recoText = 'The vote:\n' + votes + (data.agreement != null ? '\nAgreement: ' + data.agreement + '%' : '') + '\n\n' + recoText;
   ($('score-slot').firstChild || $('reco-slot').firstChild).scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -1015,6 +1083,7 @@ function finish() {
   $('stop-btn').style.display = 'none';
   const loading = document.querySelector('.reco.loading');
   if (loading) loading.remove();
+  buildFolds();
   $('after').style.display = 'block';
 }
 
@@ -1049,6 +1118,11 @@ async function start() {
     chain = Promise.resolve();
     $('q-text').textContent = topic;
     $('messages').innerHTML = '';
+    $('stage').innerHTML = '';
+    $('stage').style.display = '';
+    $('rounds-slot').innerHTML = '';
+    delete $('rounds-slot').dataset.built;
+    rounds = [];
     $('reco-slot').innerHTML = '';
     $('score-slot').innerHTML = '';
     $('after').style.display = 'none';

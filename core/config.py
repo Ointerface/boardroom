@@ -79,7 +79,7 @@ class Config:
 
     # Conversation quality: soft per-reply word budget used in the system prompt
     # and the per-turn topic reminder to keep exchanges focused.
-    MAX_RESPONSE_WORDS = int(os.getenv("MAX_RESPONSE_WORDS", "180"))
+    MAX_RESPONSE_WORDS = int(os.getenv("MAX_RESPONSE_WORDS", "120"))
 
     # Redis settings
     REDIS_URL = os.getenv("REDIS_URL", "")
