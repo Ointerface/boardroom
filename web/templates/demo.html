@@ -204,6 +204,7 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .flames.pop .fl { animation: pop .3s ease; }
 @keyframes pop { 50% { transform: scale(1.3); } }
 .boards .surprise { border-style: dashed; }
+.seat-card.pick-me { box-shadow: 0 0 0 3px var(--accent); }
 
 .start-btn {
   width: 100%; margin-top: 1.6rem; min-height: 70px; border: none; border-radius: 18px;
@@ -413,6 +414,7 @@ footer form { display: inline; }
       <button class="chip" type="button" data-board="{{ b.id }}">{{ b.icon }} {{ b.name }}</button>
       {% endfor %}
       <button class="chip surprise" type="button" data-board="surprise">🎲 Surprise me</button>
+      <button class="chip custom" type="button" data-board="custom">🎛️ Customize</button>
     </div>
     <p class="board-sub" id="board-sub"></p>
     <div class="table-grid" id="table-grid"></div>
@@ -513,6 +515,7 @@ function applyBoard(id, animate) {
     for (let k = ids.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [ids[k], ids[r]] = [ids[r], ids[k]]; }
     BOARD = SEATS.map((_, i) => ({ persona: ids[i % ids.length], strength: 1 + Math.floor(Math.random() * 3) }));
     renderTable(all);
+    document.querySelector('#boards .custom').classList.remove('active');
     document.querySelector('#boards .surprise').classList.add('active');
     return;
   }
@@ -545,13 +548,15 @@ function renderTable(flip, pop) {
   }).join('');
   const active = activeBoard();
   document.querySelectorAll('#boards .chip').forEach(c => c.classList.toggle('active', !!active && c.dataset.board === active.id));
+  if (!active) document.querySelector('#boards .custom').classList.add('active');
   const sub = $('board-sub');
   if (sub) sub.textContent = (active && active.subtitle ? active.subtitle + '. ' : '') + 'Tap a card to swap in any persona, or the flames to set how strongly it argues.';
 }
 
+let customWalk = false;
 function openDeck(i) {
   deckSeat = i;
-  $('deck-title').textContent = 'Who should ' + SEATS[i].name + ' play?';
+  $('deck-title').textContent = 'Who should ' + SEATS[i].name + ' play?' + (customWalk ? ' (' + (i + 1) + ' of ' + SEATS.length + ')' : '');
   document.querySelectorAll('.persona-card').forEach(c => c.classList.toggle('active', c.dataset.persona === BOARD[i].persona));
   $('deck').hidden = false;
   document.querySelectorAll('.deck-row').forEach(r => { r.scrollLeft = 0; });
@@ -592,7 +597,7 @@ function setupRails() {
   window.addEventListener('resize', () => document.querySelectorAll('.rail').forEach(updateRail));
 }
 
-function closeDeck() { deckSeat = -1; if ($('deck')) $('deck').hidden = true; }
+function closeDeck() { deckSeat = -1; customWalk = false; if ($('deck')) $('deck').hidden = true; }
 
 function personaOf(seat) {
   const i = SEATS.indexOf(seat);
@@ -970,6 +975,15 @@ function setupMic(input) {
     applyBoard(BD.default);
     $('boards').addEventListener('click', (e) => {
       const chip = e.target.closest('.chip[data-board]');
+      if (chip && chip.dataset.board === 'custom') {
+        document.querySelectorAll('#boards .chip').forEach(c => c.classList.toggle('active', c === chip));
+        customWalk = true;
+        openDeck(0);
+        const first = document.querySelector('.seat-card');
+        if (first) { first.classList.add('pick-me'); setTimeout(() => first.classList.remove('pick-me'), 1600); }
+        if ($('deck').scrollIntoView) $('deck').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
       if (chip) { applyBoard(chip.dataset.board, true); closeDeck(); }
     });
     $('table-grid').addEventListener('click', (e) => {
@@ -990,8 +1004,10 @@ function setupMic(input) {
       if (!card || deckSeat < 0) return;
       const i = deckSeat;
       BOARD[i].persona = card.dataset.persona;
+      const walking = customWalk && i < SEATS.length - 1;
       closeDeck();
       renderTable([i]);
+      if (walking) { customWalk = true; openDeck(i + 1); return; }
       const again = document.querySelector('[data-seat="' + i + '"]');
       if (again) again.focus();
     });
