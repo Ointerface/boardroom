@@ -503,6 +503,8 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
 }
 .btn-primary { background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00; border: none; box-shadow: 0 18px 40px -16px rgba(249,115,22,0.8); }
+.share-row { display: flex; justify-content: center; margin: 0 0 1.2rem; }
+.share-row .btn-ghost { min-width: 200px; }
 .btn-ghost { background: transparent; color: var(--text); border: 1.5px solid var(--line); }
 .btn-ghost:hover { border-color: rgba(255,255,255,0.3); }
 
@@ -709,6 +711,7 @@ footer form { display: inline; }
     <div id="score-slot"></div>
     <div id="reco-slot"></div>
     <div class="after" id="after">
+      <div class="share-row"><button class="btn-ghost" id="share-btn" type="button">📤 Share</button></div>
       <div class="rate" id="rate">
         <b id="rate-q">How useful was this recommendation?</b>
         <div class="stars" id="stars" role="group" aria-label="Rate this meeting">
@@ -748,7 +751,6 @@ footer form { display: inline; }
       <p class="agents-line">Ready to deploy your own agents? <a href="{{ power_hour_url }}" target="_blank" rel="noopener">Book a Power Hour with Raj</a></p>
       <div class="row">
         <button class="btn-ghost" id="again-btn" type="button">🔁 Rematch with a new board</button>
-        <button class="btn-ghost" id="share-btn" type="button">📤 Share</button>
       </div>
     </div>
     <div id="rounds-slot"></div>
