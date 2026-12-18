@@ -478,6 +478,9 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .after { display: none; text-align: center; margin-top: 1.5rem; }
 .after .agents-line { font-size: 1.1rem; color: var(--muted); margin: 1rem 0 1.4rem; }
 .after .agents-line a { color: var(--accent-2); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.ask-again { display: none; justify-content: center; margin: 2rem 0 1rem; }
+.ask-again.show { display: flex; }
+.ask-again .btn-primary { width: 100%; max-width: 460px; min-height: 60px; font-size: 1.2rem; }
 .after .row { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: center; }
 .rate, .follow { margin: 0 auto 1.4rem; max-width: 560px; padding: 1.1rem; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); display: grid; gap: .7rem; }
 .rate b, .follow b { font-size: 1.15rem; }
@@ -602,7 +605,7 @@ footer form { display: inline; }
     </div>
     <div class="mic-status" id="mic-status" aria-live="polite"></div>
     <div class="track-row">
-    <span class="track-label" id="track-label">Board type:</span>
+    <span class="track-label" id="track-label">Select the board type:</span>
     <div class="track" id="track" role="radiogroup" aria-labelledby="track-label">
       {% for t in tracks %}
       <button class="track-btn" type="button" role="radio" data-track="{{ t.id }}" aria-checked="{{ 'true' if t.id == default_track else 'false' }}">{{ t.icon }} {{ t.name }}</button>
@@ -749,11 +752,9 @@ footer form { display: inline; }
         <a class="btn-primary" id="free-call" href="{{ free_call_url }}" target="_blank" rel="noopener">📅 Talk through this plan with Raj, free 15 min</a>
       </div>
       <p class="agents-line">Ready to deploy your own agents? <a href="{{ power_hour_url }}" target="_blank" rel="noopener">Book a Power Hour with Raj</a></p>
-      <div class="row">
-        <button class="btn-ghost" id="again-btn" type="button">🔁 Rematch with a new board</button>
-      </div>
     </div>
     <div id="rounds-slot"></div>
+    <div class="ask-again" id="ask-again"><button class="btn-primary" id="again-btn" type="button">Ask another question</button></div>
   </section>
 </main>
 
@@ -1231,20 +1232,40 @@ function tone(ctx, freq, start, dur, peak, type, endFreq) {
   o.connect(g); g.connect(ctx.destination);
   o.start(start); o.stop(start + dur + 0.02);
 }
+function getAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!audioCtx) audioCtx = new AC();
+  return audioCtx;
+}
+// Browsers only let a page make sound after a tap or key press, so the audio is
+// woken on the first one, and kept awake for the chime that comes later.
+function wakeAudio() {
+  if (!soundOn()) return;
+  try {
+    const ctx = getAudio();
+    if (ctx && ctx.state !== 'running') ctx.resume();
+  } catch (e) { /* sound is optional */ }
+}
+['pointerdown', 'keydown', 'touchend'].forEach(ev => window.addEventListener(ev, wakeAudio, { capture: true, passive: true }));
 function playSound(kind) {
   if (!soundOn()) return;
   try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    if (!audioCtx) audioCtx = new AC();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    const t = audioCtx.currentTime + 0.01;
-    if (kind === 'click') {
-      tone(audioCtx, 1400, t, 0.06, 0.06, 'triangle', 700);
-    } else {
-      tone(audioCtx, 784, t, 0.32, 0.05, 'sine');
-      tone(audioCtx, 1175, t + 0.09, 0.36, 0.045, 'sine');
-    }
+    const ctx = getAudio();
+    if (!ctx) return;
+    const play = () => {
+      const t = ctx.currentTime + 0.02;
+      if (kind === 'click') {
+        tone(ctx, 1100, t, 0.09, 0.3, 'triangle', 520);
+      } else if (kind === 'tick') {
+        tone(ctx, 1600, t, 0.05, 0.18, 'triangle', 900);
+      } else {
+        tone(ctx, 784, t, 0.45, 0.22, 'sine');
+        tone(ctx, 1175, t + 0.12, 0.55, 0.18, 'sine');
+      }
+    };
+    if (ctx.state === 'running') play();
+    else ctx.resume().then(play, () => {});
   } catch (e) { /* sound is optional */ }
 }
 
@@ -1328,6 +1349,7 @@ function finish() {
   if (loading) loading.remove();
   buildFolds();
   $('after').style.display = 'block';
+  $('ask-again').classList.add('show');
 }
 
 const BRIEF_MIN = 500;  // longer questions get a short brief (same number as the server)
@@ -1499,12 +1521,24 @@ async function stopMeeting() {
   try { await fetch('/api/stop/' + sessionId, { method: 'POST' }); } catch {}
 }
 
-function reset() {
+// "Ask another question": back to an empty question box, same board ready.
+function askAnother() {
+  reset(true);
+  const box = $('topic-input');
+  box.value = '';
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  try { box.focus({ preventScroll: true }); } catch (e) { box.focus(); }
+  box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  toast('Ask your next question');
+}
+function reset(toQuestion) {
   if (source) { closedByApp = true; source.close(); }
+  $('ask-again').classList.remove('show');
   sessionId = null;
   $('meeting').style.display = 'none';
   $('setup').style.display = '';
   $('hero').style.display = '';
+  if (toQuestion) return;
   const boards = $('boards');
   if (boards) boards.scrollIntoView({ block: 'start', behavior: 'smooth' });
   else window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1953,9 +1987,10 @@ function setupMic(input) {
   $('sound-btn').addEventListener('click', () => {
     try { localStorage.setItem(SOUND_KEY, soundOn() ? 'off' : 'on'); } catch (e) {}
     paintSound();
+    playSound('tick');
   });
   $('stop-btn').addEventListener('click', stopMeeting);
-  $('again-btn').addEventListener('click', () => { reset(); toast('Starting fresh. Pick a new board.'); });
+  $('again-btn').addEventListener('click', askAnother);
   document.querySelectorAll('#free-call, .agents-line a').forEach(a => a.addEventListener('click', () => toast("Opening Raj's calendar...")));
   $('share-btn').addEventListener('click', shareResult);
   $('stars').addEventListener('click', (e) => { const b = e.target.closest('[data-stars]'); if (b) rate(Number(b.dataset.stars)); });
@@ -2006,6 +2041,7 @@ function setupMic(input) {
       if (fl) {
         const i = Number(fl.dataset.flames);
         BOARD[i].strength = BOARD[i].strength % 3 + 1;
+        playSound('tick');
         renderTable(null, i);
         const again = document.querySelector('[data-flames="' + i + '"]');
         if (again) again.focus();
