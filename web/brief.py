@@ -8,6 +8,8 @@ skip this. The key comes only from the ANTHROPIC_API_KEY environment variable.
 
 import os
 
+from core.usage import ProviderClient
+
 BRIEF_MIN_CHARS = 500     # questions up to this long go to the advisors as typed
 MAX_INPUT_CHARS = 20000   # safety guard on what one request can send (about 25 minutes of talking)
 MAX_BRIEF_WORDS = 120
@@ -39,7 +41,7 @@ def make_brief(text: str) -> str:
         return ""
     try:
         import anthropic
-        client = anthropic.Anthropic(api_key=key, timeout=25.0, max_retries=1)
+        client = anthropic.Anthropic(api_key=key, http_client=ProviderClient("Anthropic"), timeout=25.0, max_retries=1)
     except Exception as exc:  # pragma: no cover
         print(f"BRIEF setup failed: {type(exc).__name__}")
         return ""

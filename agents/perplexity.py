@@ -4,6 +4,7 @@ import asyncio
 from typing import Dict, List, Tuple
 
 from core.config import config
+from core.usage import ProviderClient
 
 from .base import BaseAgent
 
@@ -24,7 +25,11 @@ class PerplexityAgent(BaseAgent):
             from openai import OpenAI
 
             # 2. Use the local 'api_key' variable to init the client.
-            self.client = OpenAI(api_key=api_key, base_url="https://api.perplexity.ai")
+            self.client = OpenAI(
+                api_key=api_key,
+                http_client=ProviderClient("Perplexity"),
+                base_url="https://api.perplexity.ai",
+            )
         except ImportError:
             raise ImportError("Install: pip install openai") from None
 

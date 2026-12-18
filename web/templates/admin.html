@@ -33,7 +33,16 @@
     .msg { padding: .7rem 1rem; border-radius: 8px; margin-bottom: 1rem; }
     .ok { background: rgba(34,197,94,.12); color: #86efac; } .err { background: rgba(239,68,68,.12); color: #fca5a5; }
     code { background: #1c2640; padding: 1px 6px; border-radius: 4px; }
-  </style>
+  a {color:#adcaff}
+    nav a {text-decoration:none;padding:.35rem .1rem}
+    nav a[aria-current] {color:#ff985a;border-bottom:2px solid}
+    .usage {overflow:auto}
+    .usage .row > div {min-width:125px}
+    .usage strong {display:block;font-size:1.5rem}
+    .bars {display:flex;gap:6px;align-items:end;overflow:auto;margin:1rem 0}
+    .bars a {flex:1;min-width:48px;text-align:center;font-size:.8rem;text-decoration:none}
+    .bars span {display:block}
+    </style>
 </head>
 <body>
 <div class="wrap">
@@ -45,25 +54,14 @@
       <form method="post" action="/admin/logout" style="display:inline;"><button class="link-btn" type="submit">Sign out</button></form>
     </div>
   </div>
-  <h1>Admin settings</h1>
-  <p class="sub">Changes apply to the next debate anyone starts.</p>
-
-  {% if message %}<div class="msg ok" role="status">{{ message }}</div>{% endif %}
-  {% if error %}<div class="msg err" role="alert">{{ error }}</div>{% endif %}
-
-  <div class="card">
-    <h2>AI keys</h2>
-    <table>
-      {% for key, p in providers.items() %}
-      <tr><td>{{ p.icon }} {{ p.name }}</td><td><code>{{ p.env_var }}</code></td>
-          <td class="{{ 'yes' if p.has_key else 'no' }}">{{ 'Key set' if p.has_key else 'No key' }}</td></tr>
-      {% endfor %}
-      <tr><td>Beta password</td><td><code>BOARDROOM_PASSWORD</code></td>
-          <td class="{{ 'yes' if beta_password_set else 'no' }}">{{ 'Set' if beta_password_set else 'Not set, app locked' }}</td></tr>
-    </table>
-    <p class="hint">Keys are added or changed only in Render, under the service's Environment page. This page never shows or stores them.</p>
-  </div>
-
+  <nav class="row" style="margin-bottom:1.5rem">
+    {% for id, name in [('settings','Settings'),('usage','API Usage'),('ratings','Ratings')] %}
+    <a href="/admin{% if id != 'settings' %}?tab={{ id }}{% endif %}" {% if tab|default('settings') == id %}aria-current="page"{% endif %}>{{ name }}</a>
+    {% endfor %}
+  </nav>
+  {% if tab == 'usage' %}
+    {% include 'usage.html' %}
+  {% elif tab == 'ratings' %}
   <div class="card">
     <h2>Ratings from testers</h2>
     {% if ratings.count %}
@@ -97,6 +95,26 @@
     {% endif %}
     <p>Google Sheet: {% if sheet_connected %}<b>connected</b>, every rating and feedback answer is also saved there{% else %}<b>not set</b>{% endif %}</p>
     <p class="hint">Ratings here are wiped when the free server restarts. {% if not sheet_connected %}To keep them, add the Sheet's web app link in Render as RATINGS_SHEET_URL. {% endif %}Each one is also written to the Render logs as a line starting with RATING or FEEDBACK.</p>
+  </div>
+
+  {% else %}
+  <h1>Admin settings</h1>
+  <p class="sub">Changes apply to the next debate anyone starts.</p>
+
+  {% if message %}<div class="msg ok" role="status">{{ message }}</div>{% endif %}
+  {% if error %}<div class="msg err" role="alert">{{ error }}</div>{% endif %}
+
+  <div class="card">
+    <h2>AI keys</h2>
+    <table>
+      {% for key, p in providers.items() %}
+      <tr><td>{{ p.icon }} {{ p.name }}</td><td><code>{{ p.env_var }}</code></td>
+          <td class="{{ 'yes' if p.has_key else 'no' }}">{{ 'Key set' if p.has_key else 'No key' }}</td></tr>
+      {% endfor %}
+      <tr><td>Beta password</td><td><code>BOARDROOM_PASSWORD</code></td>
+          <td class="{{ 'yes' if beta_password_set else 'no' }}">{{ 'Set' if beta_password_set else 'Not set, app locked' }}</td></tr>
+    </table>
+    <p class="hint">Keys are added or changed only in Render, under the service's Environment page. This page never shows or stores them.</p>
   </div>
 
   <form method="post" action="/admin">
@@ -199,6 +217,7 @@
     <p class="hint" style="margin-bottom:.6rem;">The free Render plan clears saved settings when the app restarts or redeploys. To keep them, copy this text into a Render environment variable named <code>BOARDROOM_SETTINGS</code>.</p>
     <textarea rows="4" readonly onclick="this.select()">{{ settings_json }}</textarea>
   </div>
+  {% endif %}
 </div>
 </body>
 </html>

@@ -14,6 +14,7 @@ import os
 # ---------------------------------------------------------------------------
 # Ensure project root is importable
 # ---------------------------------------------------------------------------
+import sqlite3
 import sys
 import threading
 import time
@@ -33,6 +34,7 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from agents import create_agent, list_available_agents
+from core import usage
 from core.common import setup_logging
 from core.config import config
 from core.queue import SQLiteQueue
@@ -251,6 +253,23 @@ def admin_logout():
 def admin():
     if not _is_admin():
         return redirect("/admin/login")
+    if request.method == "GET" and request.args.get("tab") == "usage":
+        days = request.args.get("days", 7, type=int)
+        if days not in (1, 2, 7, 30, 90):
+            return "Invalid date range", 400
+        try:
+            data = usage.report(days)
+        except (sqlite3.Error, OSError):
+            return "Usage storage unavailable", 503
+        if request.args.get("download") == "csv":
+            return Response(usage.export(data), mimetype="text/csv", headers={
+                "Content-Disposition": "attachment; filename=provider-usage.csv",
+                "Cache-Control": "no-store",
+            })
+        return render_template("admin.html", tab="usage", u=data)
+    if request.method == "GET" and request.args.get("tab") == "ratings":
+        return render_template("admin.html", tab="ratings", ratings=rating_store.summary(),
+                               feedback=rating_store.feedback_summary(), sheet_connected=rating_store.sheet_connected())
     message = ""
     error = ""
     if request.method == "POST":
@@ -303,9 +322,6 @@ def admin():
             for n in range(board_settings.MAX_SEATS)
         ],
         beta_password_set=bool(_password()),
-        ratings=rating_store.summary(),
-        sheet_connected=rating_store.sheet_connected(),
-        feedback=rating_store.feedback_summary(),
         personas=persona_lib.personas(current.get("personas")),
         boards=persona_lib.BOARDS,
         seat_choices=range(persona_lib.MIN_SEATS, persona_lib.MAX_SEATS + 1),

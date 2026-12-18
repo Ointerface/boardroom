@@ -4,6 +4,7 @@ import asyncio
 from typing import Dict, List, Tuple
 
 from core.config import config
+from core.usage import ProviderClient
 
 from .base import BaseAgent
 
@@ -24,7 +25,9 @@ class ClaudeAgent(BaseAgent):
             import anthropic
 
             # 2. Use the local 'api_key' variable to init the client.
-            self.client = anthropic.Anthropic(api_key=api_key)
+            self.client = anthropic.Anthropic(
+                api_key=api_key, http_client=ProviderClient("Anthropic")
+            )
         except ImportError:
             raise ImportError("Install: pip install anthropic") from None
 
