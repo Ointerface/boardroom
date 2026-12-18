@@ -248,8 +248,8 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .arrow {
   position: absolute; top: calc(50% - .25rem); transform: translateY(-50%); z-index: 2;
   width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
-  background: rgba(255,255,255,0.92); color: #0a1020; border: none; font-size: 1.5rem; font-weight: 800; line-height: 1;
-  box-shadow: 0 8px 20px -6px rgba(0,0,0,0.7);
+  background: var(--accent); color: #0a1020; border: 2px solid #0a1020; font-size: 1.9rem; font-weight: 900; line-height: 1;
+  box-shadow: 0 8px 20px -6px rgba(0,0,0,0.8);
 }
 .arrow.prev { left: -.4rem; } .arrow.next { right: -.4rem; }
 .arrow[hidden] { display: none; }
@@ -310,6 +310,11 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 [data-starters][hidden] { display: none; }
 .seat-count { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin: .2rem 0 .9rem; }
 .sc-label { font-weight: 700; font-size: 1.05rem; }
+.qhelp { width: 26px; height: 26px; min-width: 26px; border-radius: 50%; border: 1.5px solid var(--muted); background: transparent; color: var(--text); font: 800 .85rem/1 Inter, system-ui, sans-serif; display: inline-grid; place-items: center; padding: 0; cursor: pointer; vertical-align: middle; margin-left: -.35rem; letter-spacing: 0; text-transform: none; }
+.eyebrow .qhelp { margin-left: .35rem; }
+.qhelp:hover, .qhelp[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.tip-pop { position: fixed; z-index: 60; max-width: min(300px, calc(100vw - 24px)); padding: .7rem .9rem; border-radius: 12px; background: #1f2a44; border: 1px solid var(--accent); color: var(--text); font-size: .95rem; line-height: 1.4; box-shadow: 0 12px 30px -8px rgba(0,0,0,0.8); }
+.tip-pop[hidden] { display: none; }
 .stepper { display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,0.16); border-radius: 99px; overflow: hidden; }
 .stepper button { width: 48px; height: 44px; background: rgba(255,255,255,0.06); color: var(--text, #fff); border: none; font-size: 1.5rem; font-weight: 800; line-height: 1; }
 .stepper button:disabled { opacity: .3; }
@@ -605,7 +610,7 @@ footer form { display: inline; }
     </div>
     <div class="mic-status" id="mic-status" aria-live="polite"></div>
     <div class="track-row">
-    <span class="track-label" id="track-label">Select the board type:</span>
+    <span class="track-label" id="track-label">Select the board type:</span><button class="qhelp" type="button" aria-label="What is the board type?" data-tip="Pick the kind of question you have. Each type comes with advisors suited to it.">?</button>
     <div class="track" id="track" role="radiogroup" aria-labelledby="track-label">
       {% for t in tracks %}
       <button class="track-btn" type="button" role="radio" data-track="{{ t.id }}" aria-checked="{{ 'true' if t.id == default_track else 'false' }}">{{ t.icon }} {{ t.name }}</button>
@@ -640,7 +645,7 @@ footer form { display: inline; }
     </div>
     <p class="board-sub" id="board-sub"></p>
     <div class="seat-count">
-      <span class="sc-label">Advisors</span>
+      <span class="sc-label">Advisors</span><button class="qhelp" type="button" aria-label="About the advisors" data-tip="These AI advisors will debate your question. Tap a card to swap in a different advisor. Tap Intensity to make them gentler or tougher.">?</button>
       <div class="stepper">
         <button type="button" id="seat-minus" aria-label="One fewer seat">−</button>
         <b id="seat-n" aria-live="polite">{{ default_seats }}</b>
@@ -918,7 +923,7 @@ function renderTable(flip, pop) {
       '<span class="seat-text"><b class="p-name">' + esc(p.name || '') + '</b>' +
       '<span class="ai-name">played by ' + esc(seat.name) + '</span>' +
       '<span class="p-tag">' + esc(p.tagline || '') + '</span>' +
-      '<span class="swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Change</span></span></button>' +
+      '<span class="swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Swap advisor</span></span></button>' +
       '<button class="flames' + (pop === i ? ' pop' : '') + '" type="button" data-flames="' + i + '" aria-label="Strength ' + esc(STRENGTHS[pick.strength]) + '. Tap to change.">' +
       '<span class="fl" aria-hidden="true">' + flames(pick.strength) + '</span><span class="lvl">Intensity: ' + esc(STRENGTHS[pick.strength]) + '</span><small class="tap-hint" aria-hidden="true">Tap to change</small></button></div>';
   }).join('') + (SEATS.length >= FREE_SEATS && FREE_SEATS < SEAT_RANGE.max ?
@@ -1209,6 +1214,36 @@ function recoLoading(agent) {
   follow($('reco-slot'));
 }
 
+// Small ? buttons open a one line tip; a tap anywhere else closes it.
+let tipFor = null;
+function closeTip() {
+  const pop = $('tip-pop');
+  if (pop) pop.hidden = true;
+  if (tipFor) tipFor.setAttribute('aria-expanded', 'false');
+  tipFor = null;
+}
+function openTip(btn) {
+  let pop = $('tip-pop');
+  if (!pop) { pop = document.createElement('div'); pop.id = 'tip-pop'; pop.className = 'tip-pop'; pop.setAttribute('role', 'tooltip'); document.body.appendChild(pop); }
+  closeTip();
+  pop.textContent = btn.dataset.tip || '';
+  pop.hidden = false;
+  tipFor = btn;
+  btn.setAttribute('aria-expanded', 'true');
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth || 280, h = pop.offsetHeight || 60;
+  const left = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 12));
+  const below = r.bottom + 8 + h < window.innerHeight;
+  pop.style.left = left + 'px';
+  pop.style.top = (below ? r.bottom + 8 : Math.max(12, r.top - h - 8)) + 'px';
+}
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest && e.target.closest('.qhelp');
+  if (btn) { e.preventDefault(); e.stopPropagation(); if (tipFor === btn) closeTip(); else openTip(btn); return; }
+  if (!e.target.closest || !e.target.closest('#tip-pop')) closeTip();
+}, true);
+window.addEventListener('scroll', closeTip, { passive: true });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTip(); });
+
 // Small original sounds made with the Web Audio API. Nothing plays on page load.
 const SOUND_KEY = 'boardroom_sound';
 let audioCtx = null;
@@ -1338,7 +1373,7 @@ function showScore(data) {
     meter = '<div class="meter"><div class="meter-top"><span>' + word + '</span><span>' + a + '%</span></div>' +
       '<div class="meter-bar" role="img" aria-label="' + word + ', ' + a + ' percent"><i style="width:' + a + '%; --full:' + (a ? (10000 / a) : 100) + '%"></i></div></div>';
   }
-  $('score-slot').innerHTML = '<section class="score"><div class="eyebrow">🗳️ Advisor votes</div>' + tally + rows + meter + '</section>';
+  $('score-slot').innerHTML = '<section class="score"><div class="eyebrow">🗳️ Advisor votes <button class="qhelp" type="button" aria-label="About the votes" data-tip="Each advisor votes Yes, Not yet or No on your question. The final recommendation sums up where they landed.">?</button></div>' + tally + rows + meter + '</section>';
 }
 
 function finish() {
