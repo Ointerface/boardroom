@@ -146,6 +146,11 @@
       </select>
       <label for="free_questions">Free questions per phone or browser (after these, people see the interest note; 0 means no limit)</label>
       <input id="free_questions" name="free_questions" type="number" min="0" max="99" step="1" inputmode="numeric" value="{{ s.free_questions if s.free_questions is defined else 2 }}">
+      <label for="free_followups">Free follow-ups per meeting (these don't use up a free question; 0 means every follow-up counts)</label>
+      <select id="free_followups" name="free_followups">
+        {% set ff = s.free_followups if s.free_followups is defined else 1 %}
+        {% for n in [0, 1, 2] %}<option value="{{ n }}" {% if n == ff %}selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select>
       <label for="interest_form_url">Interest form link for locked seats and extra questions (https; leave empty to use the free 15 min call page)</label>
       <input id="interest_form_url" name="interest_form_url" type="url" value="{{ s.interest_form_url }}" placeholder="https://forms.gle/...">
       <label for="default_track">Switch at the top when the page opens (users can change it). Each side picks its own board, with the Devil's Advocate in the last seat.</label>

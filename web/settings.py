@@ -143,6 +143,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "free_seats": persona_lib.DEFAULT_SEATS,
     # Questions each phone or browser can ask in the beta (0 means no limit).
     "free_questions": 2,
+    # Follow-ups per meeting that don't use up a free question (0 means every follow-up counts).
+    "free_followups": 1,
     # Where "I'm interested" goes (a form Raj owns). Empty means the free call page.
     "interest_form_url": "",
     # Admin edits to personas: id -> {"name", "tagline", "brief"}.
@@ -203,6 +205,11 @@ def sanitize(raw: Dict[str, Any], base: Dict[str, Any] | None = None) -> Dict[st
     if "free_questions" in raw:
         try:
             out["free_questions"] = max(0, min(99, int(str(raw["free_questions"]).strip())))
+        except (TypeError, ValueError):
+            pass
+    if "free_followups" in raw:
+        try:
+            out["free_followups"] = max(0, min(2, int(str(raw["free_followups"]).strip())))
         except (TypeError, ValueError):
             pass
     if "interest_form_url" in raw:

@@ -322,6 +322,11 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .sheet-card b { font-size: 1.3rem; }
 .sheet-card p { color: var(--muted); font-size: 1.05rem; line-height: 1.45; }
 .sheet-lock { font-size: 2rem; }
+.brief-sub { margin-top: -.4rem; }
+.brief-text { text-align: left; font-size: 1.08rem; line-height: 1.5; color: var(--text, #fff); background: rgba(255,255,255,0.05); border: 1px solid var(--line); border-radius: 14px; padding: .9rem 1rem; max-height: 45vh; overflow-y: auto; white-space: pre-wrap; }
+.brief-edit { width: 100%; min-height: 180px; font: inherit; font-size: 1.05rem; line-height: 1.5; color: var(--text, #fff); background: rgba(255,255,255,0.06); border: 1px solid var(--accent); border-radius: 14px; padding: .9rem 1rem; resize: vertical; }
+.brief-edit[hidden], .brief-text[hidden], #brief-edit-btn[hidden] { display: none; }
+#brief-sheet .btn-primary, #brief-sheet .btn-ghost { width: 100%; }
 .sheet-close { background: none; border: none; color: var(--muted); font-size: 1rem; font-weight: 700; padding: .6rem; }
 .seat-card.pick-me { box-shadow: 0 0 0 3px var(--accent); }
 
@@ -343,6 +348,10 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .question-banner { margin-bottom: 1.25rem; }
 .eyebrow { font-size: .85rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
 .question-banner h2 { font-size: clamp(1.45rem, 4.8vw, 1.95rem); line-height: 1.3; font-weight: 700; margin-top: .35rem; letter-spacing: -0.015em; }
+/* Once the meeting starts the question folds to one line; a tap shows all of it. */
+.question-banner h2.folded { font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.q-toggle { background: none; border: none; color: var(--accent); font-weight: 700; font-size: .95rem; padding: .3rem 0; }
+.q-toggle[hidden] { display: none; }
 
 .progress {
   position: sticky; top: 76px; z-index: 10;
@@ -561,7 +570,7 @@ footer form { display: inline; }
   <section id="setup" class="card">
     <label class="ask-label step-title" for="topic-input"><span class="step-n">1</span>What should the boardroom decide?</label>
     <div class="ask-row">
-      <textarea id="topic-input" maxlength="2000" placeholder="Type your question, tap the red mic to say it, or pick one below."></textarea>
+      <textarea id="topic-input" placeholder="Type your question, tap the red mic to say it, or pick one below."></textarea>
       <div class="mic-wrap">
         <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
@@ -668,10 +677,23 @@ footer form { display: inline; }
       </div>
     </div>
 
+  <div class="sheet" id="brief-sheet" hidden>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="brief-title">
+      <b id="brief-title">Here's what I heard</b>
+      <p class="brief-sub">Your advisors will read this short version.</p>
+      <div class="brief-text" id="brief-text"></div>
+      <textarea class="brief-edit" id="brief-edit" maxlength="2000" aria-label="Edit the short version" hidden></textarea>
+      <button class="btn-primary" id="brief-go" type="button">Looks right, start</button>
+      <button class="btn-ghost" id="brief-edit-btn" type="button">Edit</button>
+      <button class="sheet-close" id="brief-back" type="button">Back</button>
+    </div>
+  </div>
+
   <section id="meeting" aria-live="polite">
     <div class="question-banner">
       <div class="eyebrow">Your question</div>
       <h2 id="q-text"></h2>
+      <button class="q-toggle" id="q-toggle" type="button" aria-controls="q-text" aria-expanded="false" hidden>Show all</button>
     </div>
     <div class="progress">
       <div class="live" id="live" aria-hidden="true"></div>
@@ -685,7 +707,7 @@ footer form { display: inline; }
     <div id="reco-slot"></div>
     <div class="after" id="after">
       <div class="rate" id="rate">
-        <b id="rate-q">How useful was this meeting?</b>
+        <b id="rate-q">How useful was this recommendation?</b>
         <div class="stars" id="stars" role="group" aria-label="Rate this meeting">
           {% for n in range(1, 6) %}<button type="button" data-stars="{{ n }}" aria-label="{{ n }} star{{ '' if n == 1 else 's' }}">★</button>{% endfor %}
         </div>
@@ -792,6 +814,8 @@ function seatLabel(i) {
 
 const FREE_SEATS = Math.min(SEAT_RANGE.free || SEAT_RANGE.max, SEAT_RANGE.max);
 const FREE_Q = {{ free_questions|int }};
+const FREE_FOLLOW = {{ free_followups|int }};  // follow-ups per meeting that don't use a free question
+let followsUsed = 0;
 const SHEET = {
   seats: ['More seats are coming in a paid plan', "Bigger boards with up to {{ max_seats }} advisors are on the way. Tell us you're interested and we'll reach out."],
   questions: ['More questions are coming in a paid plan', "You've used your free questions in this beta. More questions are a paid option coming soon. Tell us you're interested and we'll reach out."]
@@ -1035,6 +1059,32 @@ function toHtml(raw) {
   return s.split(/\n{2,}/).map(p => '<p>' + p.replace(/\n/g, '<br>') + '</p>').join('');
 }
 
+// Keep the person watching the debate: each new reply comes into view under the
+// round bar, and the page follows it as it types, unless they just scrolled themselves.
+let touchedAt = 0;
+['touchmove', 'wheel'].forEach(ev => window.addEventListener(ev, () => { touchedAt = Date.now(); }, { passive: true }));
+const BAR_ROOM = 150;  // space taken by the top bar and the sticky round bar
+function selfScrolled() { return Date.now() - touchedAt < 3000; }
+function showReply(el) {
+  if (selfScrolled()) return;
+  const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - BAR_ROOM);
+  window.scrollTo({ top: top, behavior: 'smooth' });
+}
+function followReply(el) {
+  if (selfScrolled()) return;
+  const r = el.getBoundingClientRect();
+  const over = r.bottom - (window.innerHeight - 16);
+  if (over > 0) window.scrollBy(0, Math.min(over, Math.max(0, r.top - BAR_ROOM)));
+}
+function foldQuestion(fold) {
+  const h = $('q-text'), b = $('q-toggle');
+  h.classList.toggle('folded', fold);
+  const long = fold ? h.scrollWidth > h.clientWidth + 2 : true;
+  b.hidden = !long;
+  b.textContent = fold ? 'Show all' : 'Show less';
+  b.setAttribute('aria-expanded', fold ? 'false' : 'true');
+}
+
 function nearBottom() { return window.innerHeight + window.scrollY >= document.body.scrollHeight - 260; }
 function follow(el) { if (nearBottom()) el.scrollIntoView({ block: 'end', behavior: 'smooth' }); }
 
@@ -1105,7 +1155,7 @@ function revealMessage(sender, content, meta) {
     keepMessage(seat, round, content, el);
     $('stage').innerHTML = '';
     $('stage').appendChild(el);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showReply($('stage'));
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       text.innerHTML = toHtml(content); resolve(); return;
     }
@@ -1116,6 +1166,7 @@ function revealMessage(sender, content, meta) {
     const timer = setInterval(() => {
       i = Math.min(words.length, i + step);
       text.innerHTML = toHtml(words.slice(0, i).join(''));
+      followReply(el);
       if (i >= words.length) { clearInterval(timer); text.classList.remove('caret'); resolve(); }
     }, 26);
   });
@@ -1249,6 +1300,56 @@ function finish() {
   $('after').style.display = 'block';
 }
 
+const BRIEF_MIN = 500;  // longer questions get a short brief (same number as the server)
+let approvedBrief = null, briefFor = '';
+
+async function askBrief(topic) {
+  const btn = $('start-btn');
+  btn.disabled = true;
+  btn.textContent = 'Reading your question...';
+  let brief = '';
+  try {
+    const res = await fetch('/api/brief', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic: topic })
+    });
+    if (res.status === 401) { window.location.href = '/login'; return; }
+    const d = await res.json().catch(() => ({}));
+    if (res.ok && d.summarized && d.brief) brief = String(d.brief);
+  } catch { /* no brief: the advisors get the question as typed */ }
+  btn.disabled = false;
+  btn.textContent = 'Start the meeting';
+  if (!brief) { approvedBrief = { forTopic: topic, text: '' }; start(); return; }
+  briefFor = topic;
+  $('brief-text').textContent = brief;
+  $('brief-text').hidden = false;
+  $('brief-edit').value = brief;
+  $('brief-edit').hidden = true;
+  $('brief-edit-btn').hidden = false;
+  $('brief-sheet').hidden = false;
+  $('brief-go').focus();
+}
+
+function closeBrief() { $('brief-sheet').hidden = true; approvedBrief = null; }
+
+function setupBrief() {
+  $('brief-edit-btn').addEventListener('click', () => {
+    $('brief-text').hidden = true;
+    $('brief-edit').hidden = false;
+    $('brief-edit-btn').hidden = true;
+    $('brief-edit').focus();
+  });
+  $('brief-go').addEventListener('click', () => {
+    const t = ($('brief-edit').hidden ? $('brief-text').textContent : $('brief-edit').value).trim();
+    if (!t) { $('brief-edit').focus(); return; }
+    $('brief-sheet').hidden = true;
+    approvedBrief = { forTopic: briefFor, text: t };
+    start();
+  });
+  $('brief-back').addEventListener('click', closeBrief);
+  $('brief-sheet').addEventListener('click', (e) => { if (e.target === $('brief-sheet')) closeBrief(); });
+}
+
 async function start(topicOverride, shownAs) {
   const fromFollow = typeof topicOverride === 'string';
   if (!fromFollow) {
@@ -1264,7 +1365,16 @@ async function start(topicOverride, shownAs) {
     $('topic-input').focus();
     return;
   }
-  if (questionsLeft() <= 0) { openPaid('questions'); return; }
+  const freeFollow = fromFollow && followsUsed < FREE_FOLLOW;
+  if (!freeFollow && questionsLeft() <= 0) { openPaid('questions'); return; }
+  // Long questions are shrunk to a short brief first; the person checks it before the debate.
+  let sendTopic = topic;
+  if (!fromFollow) {
+    const ok = approvedBrief && approvedBrief.forTopic === topic ? approvedBrief : null;
+    approvedBrief = null;
+    if (ok) sendTopic = ok.text || topic;
+    else if (topic.length > BRIEF_MIN) { askBrief(topic); return; }
+  }
   if (!fromFollow) playSound('click');
   stopListening();
   const followBtn = $('follow-btn');
@@ -1276,21 +1386,22 @@ async function start(topicOverride, shownAs) {
     const res = await fetch('/api/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: topic, board: BOARD, track: TRACK })
+      body: JSON.stringify({ topic: sendTopic, board: BOARD, track: TRACK })
     });
     if (res.status === 401) { window.location.href = '/login'; return; }
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.session_id) throw new Error(data.error || 'Something went wrong. Please try again.');
     sessionId = data.session_id;
-    countQuestion();
+    if (freeFollow) followsUsed++;
+    else { countQuestion(); if (!fromFollow) followsUsed = 0; }
     meetingBoard = BOARD.map(b => Object.assign({}, b));
     closeDeck();
     renderLive();
     transcript = [];
     recoText = '';
     chain = Promise.resolve();
-    $('q-text').textContent = shownAs || topic;
-    lastQuestion = fromFollow ? lastQuestion : topic;
+    $('q-text').textContent = shownAs || sendTopic;
+    lastQuestion = fromFollow ? lastQuestion : sendTopic;
     lastRecommendation = '';
     resetRating();
     $('follow-input').value = '';
@@ -1310,6 +1421,7 @@ async function start(topicOverride, shownAs) {
     $('meeting').style.display = 'block';
     setRound(1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    foldQuestion(true);
     listen(sessionId);
   } catch (e) {
     if (fromFollow) toast(e.message); else errEl.textContent = e.message;
@@ -1450,7 +1562,7 @@ function askFollowUp() {
 // one and keep every word heard so far.
 const DICT_MAX_MS = 5 * 60 * 1000;
 const DICT_QUIET_MS = 2500;  // stop listening after this much quiet once words are in
-const MAX_TOPIC = 2000;
+const MAX_TOPIC = 20000;  // safety guard only; long questions get a short brief
 let recognition = null;
 let listening = false;
 let dict = null;
@@ -1800,7 +1912,10 @@ function setupMic(input) {
   input.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); start(); }
   });
-  $('start-btn').addEventListener('click', start);
+  $('start-btn').addEventListener('click', () => start());
+  setupBrief();
+  $('q-toggle').addEventListener('click', () => foldQuestion(!$('q-text').classList.contains('folded')));
+  $('q-text').addEventListener('click', () => { if ($('q-text').classList.contains('folded')) foldQuestion(false); });
   paintSound();
   $('sound-btn').addEventListener('click', () => {
     try { localStorage.setItem(SOUND_KEY, soundOn() ? 'off' : 'on'); } catch (e) {}

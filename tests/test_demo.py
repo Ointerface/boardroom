@@ -884,3 +884,81 @@ class TestBetaFeedback:
         client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
         page = client.get("/admin").get_data(as_text=True)
         assert "Wants a free call" in page and "pat@acme.test" in page
+
+
+class TestLongQuestionBrief:
+    LONG = "I run a small bakery and I keep going back and forth. " * 20 + "Should I open a second shop?"
+
+    def test_short_question_skips_the_brief(self, client, monkeypatch):
+        from web import brief
+
+        monkeypatch.setattr(brief, "make_brief", lambda t: (_ for _ in ()).throw(AssertionError("no call")))
+        r = client.post("/api/brief", json={"topic": "Should I raise prices?"})
+        assert r.get_json() == {"brief": "Should I raise prices?", "summarized": False}
+
+    def test_long_question_gets_a_brief(self, client, monkeypatch):
+        from web import brief
+
+        seen = []
+        monkeypatch.setattr(brief, "make_brief", lambda t: seen.append(t) or "Should I open a second bakery?")
+        r = client.post("/api/brief", json={"topic": self.LONG})
+        assert r.get_json() == {"brief": "Should I open a second bakery?", "summarized": True}
+        assert seen == [self.LONG]
+
+    def test_no_key_means_no_brief(self, client, monkeypatch):
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+        r = client.post("/api/brief", json={"topic": self.LONG})
+        assert r.get_json() == {"brief": "", "summarized": False}
+
+    def test_brief_needs_the_beta_password(self, anon_client):
+        assert anon_client.post("/api/brief", json={"topic": self.LONG}).status_code == 401
+
+    def test_brief_failure_never_breaks(self, monkeypatch):
+        from web import brief
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+
+        class Boom:
+            def __init__(self, *a, **k):
+                self.messages = self
+
+            def create(self, **k):
+                raise RuntimeError("down")
+
+        import anthropic
+
+        monkeypatch.setattr(anthropic, "Anthropic", Boom)
+        assert brief.make_brief(self.LONG) == ""
+
+    def test_start_keeps_a_long_question(self, client, monkeypatch):
+        from web import demo
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        monkeypatch.setenv("GEMINI_API_KEY", "z")
+        monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
+        text = "word " * 1000
+        r = client.post("/api/start", json={"topic": text})
+        sess = demo._sessions[r.get_json()["session_id"]]
+        assert len(sess["topic"]) == len(text.strip())
+        r = client.post("/api/start", json={"topic": "x" * 30000})
+        assert len(demo._sessions[r.get_json()["session_id"]]["topic"]) == demo.MAX_TOPIC
+
+    def test_page_has_no_length_cap_and_has_the_brief_card(self, client):
+        page = client.get("/").get_data(as_text=True)
+        assert '<textarea id="topic-input" placeholder=' in page
+        assert "Here's what I heard" in page and 'id="brief-edit-btn"' in page
+        assert "How useful was this recommendation?" in page
+        assert 'id="q-toggle"' in page
+
+
+def test_free_followups_setting_defaults_to_one_and_clamps(client):
+    from web import settings as bs
+
+    assert bs.DEFAULT_SETTINGS["free_followups"] == 1
+    assert bs.sanitize({"free_followups": "2"})["free_followups"] == 2
+    assert bs.sanitize({"free_followups": "0"})["free_followups"] == 0
+    assert bs.sanitize({"free_followups": "9"})["free_followups"] == 2
+    assert "const FREE_FOLLOW = 1;" in client.get("/").get_data(as_text=True)
+    client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
+    assert "Free follow-ups per meeting" in client.get("/admin").get_data(as_text=True)

@@ -36,6 +36,7 @@ from agents import create_agent, list_available_agents
 from core.common import setup_logging
 from core.config import config
 from core.queue import SQLiteQueue
+from web import brief as brief_lib
 from web import personas as persona_lib
 from web import settings as board_settings
 from web import ratings as rating_store
@@ -96,7 +97,7 @@ LOGIN_MAX_FAILURES = 10
 
 # Where the end of meeting buttons and the Power Hour pill point.
 # Free 15 minute call with Raj, and the paid AI Power Hour (online).
-MAX_TOPIC = 2000  # long enough for a few minutes of dictation
+MAX_TOPIC = 20000  # safety guard only; long questions are shrunk to a short brief first
 FREE_CALL_URL = os.getenv("FREE_CALL_URL", "https://cal.com/ointerface/15min")
 INTEREST_FORM_URL = os.getenv("INTEREST_FORM_URL", "").strip()
 POWER_HOUR_URL = os.getenv("POWER_HOUR_URL", "https://cal.com/ointerface/ai-power-hour-video")
@@ -271,6 +272,7 @@ def admin():
                     "default_seats": f.get("default_seats", ""),
                     "free_seats": f.get("free_seats", ""),
                     "free_questions": f.get("free_questions", ""),
+                    "free_followups": f.get("free_followups", ""),
                     "interest_form_url": f.get("interest_form_url", ""),
                     "personas": {
                         pid: {
@@ -761,6 +763,7 @@ def index():
         default_seats=_start_seats(current),
         free_seats=_free_seats(current),
         free_questions=current.get("free_questions", 2),
+        free_followups=current.get("free_followups", 1),
         interest_url=_interest_url(current),
         min_seats=persona_lib.MIN_SEATS,
         max_seats=persona_lib.MAX_SEATS,
@@ -836,6 +839,29 @@ def start_conversation():
 
 
 _rate_hits: Dict[str, list] = defaultdict(list)
+_brief_hits: Dict[str, list] = defaultdict(list)
+
+
+@app.route("/api/brief", methods=["POST"])
+def question_brief():
+    """Turn a long question into a short brief the advisors read instead."""
+    data = request.get_json(force=True, silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be a JSON object."}), 400
+    text = str(data.get("topic", "") or "").strip()[:MAX_TOPIC]
+    if not text:
+        return jsonify({"error": "Please type or say a question first."}), 400
+    if not brief_lib.needs_brief(text):
+        return jsonify({"brief": text, "summarized": False})
+    ip = request.remote_addr or "unknown"
+    now = time.time()
+    _brief_hits[ip] = [t for t in _brief_hits[ip] if now - t < 3600]
+    if len(_brief_hits[ip]) >= 30:
+        return jsonify({"brief": "", "summarized": False})
+    _brief_hits[ip].append(now)
+    brief = brief_lib.make_brief(text)
+    return jsonify({"brief": brief, "summarized": bool(brief)})
+
 
 
 @app.route("/api/rate", methods=["POST"])
