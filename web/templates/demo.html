@@ -152,8 +152,8 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
   flex: 1; overflow-y: auto; font-size: 1.3rem; line-height: 1.45; font-weight: 600;
   color: var(--text); word-wrap: break-word;
 }
-.dictate-text .interim { color: var(--muted); }
-.dictate-text .interim .fresh { opacity: .45; }
+.dictate-text .interim { color: inherit; }
+.dictate-text .interim .fresh { opacity: .8; }
 .dictate-text .placeholder { color: var(--dim); font-weight: 500; }
 .dictate-row { display: flex; align-items: center; gap: .6rem; }
 .d-btn {
@@ -569,7 +569,7 @@ footer form { display: inline; }
         <span class="mic-caption" id="mic-caption" hidden>Tap to speak</span>
       </div>
       <div class="dictate" id="dictate" hidden role="dialog" aria-label="Speak your question">
-        <div class="dictate-hint"><span class="dot" aria-hidden="true"></span><span id="dictate-state">Listening. Speak as long as you like.</span></div>
+        <div class="dictate-hint"><span class="dot" aria-hidden="true"></span><span id="dictate-state">Listening. I stop when you pause.</span></div>
         <div class="dictate-text" id="dictate-text" aria-live="polite"></div>
         <div class="dictate-row">
           <button class="d-btn" id="d-cancel" type="button" aria-label="Cancel and clear">
@@ -1251,6 +1251,10 @@ function finish() {
 
 async function start(topicOverride, shownAs) {
   const fromFollow = typeof topicOverride === 'string';
+  if (!fromFollow) {
+    if (dict && dict.open && (dict.wanted || dict.finishing)) return;
+    takeDictation();
+  }
   const topic = fromFollow ? topicOverride : $('topic-input').value.trim();
   const errEl = $('start-error');
   errEl.textContent = '';
@@ -1445,11 +1449,33 @@ function askFollowUp() {
 // session on their own after a pause or a time limit, so we quietly start a new
 // one and keep every word heard so far.
 const DICT_MAX_MS = 5 * 60 * 1000;
+const DICT_QUIET_MS = 2500;  // stop listening after this much quiet once words are in
 const MAX_TOPIC = 2000;
 let recognition = null;
 let listening = false;
 let dict = null;
 function stopListening() { if (dict && dict.open) dict.close(); }
+// While the mic is listening or still finishing its words, Start waits.
+function syncStartForMic() {
+  const btn = $('start-btn');
+  if (!btn) return;
+  const busy = !!(dict && dict.open && (dict.wanted || dict.finishing));
+  if (busy) {
+    if (!btn.dataset.mic) { btn.dataset.mic = btn.disabled ? 'was-off' : 'on'; }
+    btn.disabled = true;
+    btn.textContent = dict.wanted ? 'Listening...' : 'Finishing your words...';
+  } else if (btn.dataset.mic) {
+    btn.disabled = btn.dataset.mic === 'was-off';
+    delete btn.dataset.mic;
+    btn.textContent = 'Start the meeting';
+  }
+}
+// Use what the mic heard as the question (keeps the mic text if Start is tapped while paused).
+function takeDictation() {
+  if (!dict || !dict.open || !dict.take) return;
+  const text = dict.take();
+  if (text) $('topic-input').value = text;
+}
 
 function joinText(a, b) {
   a = (a || '').trim(); b = (b || '').trim();
@@ -1490,7 +1516,7 @@ function setupMic(input) {
   const MIC_ICON = '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></g>';
 
   dict = {
-    open: false, wanted: false, committed: '', sessionFinal: '', interim: '', lastLen: 0,
+    open: false, wanted: false, finishing: false, lastHeard: 0, committed: '', sessionFinal: '', interim: '', lastLen: 0,
     before: '', startedAt: 0, sessionStart: 0, quickEnds: 0, fatal: '', level: 0,
     timer: 0, audio: null,
   };
@@ -1527,7 +1553,7 @@ function setupMic(input) {
 
   function setState(on, msg) {
     panel.classList.toggle('paused', !on);
-    stateEl.textContent = msg || (on ? 'Listening. Speak as long as you like.' : 'Paused. Tap the mic to keep going, or the arrow to use it.');
+    stateEl.textContent = msg || (on ? 'Listening. I stop when you pause.' : 'Paused. Tap the mic to keep going, or the arrow to use it.');
     stopBtn.querySelector('svg').innerHTML = on ? STOP_ICON : MIC_ICON;
     stopBtn.setAttribute('aria-label', on ? 'Stop listening' : 'Keep talking');
     btn.classList.toggle('listening', on);
@@ -1537,6 +1563,9 @@ function setupMic(input) {
   // Moving bars: real mic level on computers; on phones the browser only lets one
   // part of the page use the mic, so the bars follow the words as they arrive.
   function tick() {
+    if (dict.wanted && dict.lastHeard && fullText() && Date.now() - dict.lastHeard > DICT_QUIET_MS) {
+      pause('Done. Tap the arrow to use it, or the mic to keep going.');
+    }
     let lvl = 0;
     if (dict.wanted) {
       if (dict.audio) {
@@ -1600,6 +1629,7 @@ function setupMic(input) {
       else dict.sessionFinal = mergeFinal(dict.sessionFinal, fin);
       dict.interim = inter;
       dict.level = Math.min(1, dict.level + 0.8);
+      dict.lastHeard = Date.now();
       document.querySelectorAll('.chip[data-topic].active').forEach(c => c.classList.remove('active'));
       if (fullText().length >= MAX_TOPIC) pause('That is as long as a question can be. Tap the arrow to use it.');
       render();
@@ -1615,6 +1645,7 @@ function setupMic(input) {
     r.onend = () => {
       if (recognition !== r) return;
       listening = false;
+      if (!dict.wanted) dict.finishing = false;
       // Keep everything this session heard, including words it had not finished.
       dict.committed = joinText(dict.committed, joinText(dict.sessionFinal, dict.interim));
       dict.sessionFinal = ''; dict.interim = ''; dict.lastLen = 0;
@@ -1634,6 +1665,7 @@ function setupMic(input) {
         else { setTimeout(() => { if (dict.wanted && recognition === r) startSession(); }, dict.quickEnds ? 250 : 0); }
       }
       render();
+      syncStartForMic();
     };
     recognition = r;
     try { r.start(); }
@@ -1645,6 +1677,8 @@ function setupMic(input) {
 
   function listen() {
     dict.wanted = true;
+    dict.finishing = false;
+    dict.lastHeard = 0;
     dict.fatal = '';
     dict.quickEnds = 0;
     dict.startedAt = Date.now();
@@ -1652,15 +1686,22 @@ function setupMic(input) {
     startSession();
     startMeter();
     render();
+    syncStartForMic();
   }
 
   function pause(msg) {
     dict.wanted = false;
     const r = recognition;
-    if (r) { try { r.stop(); } catch {} }
+    if (r && listening) {
+      // The browser may still send the last words; Start waits for them (at most 2 seconds).
+      dict.finishing = true;
+      try { r.stop(); } catch { dict.finishing = false; }
+      setTimeout(() => { if (dict.finishing) { dict.finishing = false; syncStartForMic(); } }, 2000);
+    }
     stopMeter();
     setState(false, msg);
     render();
+    syncStartForMic();
   }
 
   function close() {
@@ -1672,12 +1713,15 @@ function setupMic(input) {
     if (r) { try { r.abort(); } catch { try { r.stop(); } catch {} } }
     stopMeter();
     clearInterval(dict.timer);
+    dict.finishing = false;
     panel.hidden = true;
     row.classList.remove('dictating');
     btn.classList.remove('listening');
     btn.setAttribute('aria-pressed', 'false');
+    syncStartForMic();
   }
   dict.close = close;
+  dict.take = () => { const t = fullText(); close(); return t; };
 
   function open() {
     statusEl.textContent = '';
