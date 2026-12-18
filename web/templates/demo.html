@@ -521,6 +521,13 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .stars button:active { transform: scale(1.15); }
 .rate textarea, .follow textarea { width: 100%; min-height: 84px; padding: .8rem; border-radius: 14px; border: 1px solid var(--line); background: rgba(0,0,0,0.25); color: var(--text); font: inherit; font-size: 1.05rem; resize: vertical; }
 .rate-thanks { color: var(--muted); }
+.follow[hidden], .agents-line[hidden] { display: none; }
+.rate .agents-line { margin: .2rem 0 0; font-size: 1rem; }
+.follow-row, .debate-row { display: flex; justify-content: center; margin: .2rem 0 1.2rem; }
+.debate-row[hidden], .follow-row[hidden] { display: none; }
+.link-btn { background: none; border: none; padding: .6rem .4rem; min-height: 44px; color: var(--muted); font: inherit; font-size: 1.05rem; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.link-btn:hover { color: var(--text); }
+.debate-row .link-btn { font-size: 1rem; }
 .rate-more { display: grid; gap: .45rem; animation: rise .35s ease both; }
 .rate-more[hidden] { display: none; }
 .fb-q { font-weight: 600; font-size: 1rem; margin-top: .35rem; }
@@ -773,18 +780,20 @@ footer form { display: inline; }
           <button class="btn-ghost" id="rate-send" type="button">Send</button>
         </div>
         <p class="rate-thanks" id="rate-thanks" hidden>Thanks, that helps us make it better.</p>
+        <p class="agents-line" id="power-line" hidden>Ready to deploy your own agents? <a id="power-link" href="{{ power_hour_url }}" target="_blank" rel="noopener">Book a Power Hour with Raj</a></p>
       </div>
-      <div class="follow" id="follow">
-        <b>Ask a follow up</b>
+      <div class="row">
+        <a class="btn-primary" id="free-call" href="{{ free_call_url }}" target="_blank" rel="noopener">📅 Talk it through with Raj</a>
+      </div>
+      <div class="follow-row"><button class="link-btn" id="follow-open" type="button">Ask a follow-up</button></div>
+      <div class="follow" id="follow" hidden>
+        <b>Ask a follow-up</b>
         <textarea id="follow-input" maxlength="600" placeholder="Ask the same board about their recommendation"></textarea>
         <button class="btn-ghost" id="follow-btn" type="button">Ask the board</button>
       </div>
-      <div class="row">
-        <a class="btn-primary" id="free-call" href="{{ free_call_url }}" target="_blank" rel="noopener">📅 Talk through this plan with Raj, free 15 min</a>
-      </div>
-      <p class="agents-line">Ready to deploy your own agents? <a href="{{ power_hour_url }}" target="_blank" rel="noopener">Book a Power Hour with Raj</a></p>
     </div>
-    <div id="rounds-slot"></div>
+    <div class="debate-row" id="debate-row" hidden><button class="link-btn" id="debate-link" type="button" aria-expanded="false">See how the board decided</button></div>
+    <div id="rounds-slot" hidden></div>
     <div class="ask-again" id="ask-again"><button class="btn-primary" id="again-btn" type="button">Ask another question</button></div>
   </section>
 </main>
@@ -1054,6 +1063,8 @@ function buildFolds() {
   const slot = $('rounds-slot');
   if (!slot || slot.dataset.built || !rounds.some(r => r && r.length)) return;
   slot.dataset.built = '1';
+  slot.hidden = true;
+  $('debate-row').hidden = false;
   $('stage').innerHTML = '';
   $('stage').style.display = 'none';
   let html = '<h3 class="rounds-title">How the board got there</h3>';
@@ -1065,21 +1076,29 @@ function buildFolds() {
     d.innerHTML = '<summary><div class="fold-head">Round ' + (i + 1) + '</div><ul class="gists">' +
       list.map(m => { const p = personaOf(m.seat); return '<li style="--c:' + esc((p && p.color) || m.seat.color || '#94a3b8') + '"><b>' +
         esc(p && p.icon ? p.icon + ' ' : '') + esc(p ? p.name : m.seat.name) + ':</b><span>' + esc(gist(m.content)) + '</span></li>'; }).join('') +
-      '</ul><span class="see-full"><span class="lbl-open">See how the board decided</span><span class="lbl-close">Hide the debate</span>' + ARROW + '</span></summary>';
+      '</ul><span class="see-full"><span class="lbl-open">Show this round</span><span class="lbl-close">Hide this round</span>' + ARROW + '</span></summary>';
     const body = document.createElement('div');
     body.className = 'fold-body';
     list.forEach(m => { m.el.classList.remove('thinking'); body.appendChild(m.el); });
     d.appendChild(body);
-    d.querySelector('summary').addEventListener('click', ev => { ev.preventDefault(); toggleDebate(!d.open); });
     slot.appendChild(d);
   });
 }
 // Tapping "See how the board decided" opens every round with a short note,
 // then glides to the start of round one. Hiding closes them all again.
+function closeDebate() {
+  const slot = $('rounds-slot'), link = $('debate-link');
+  if (slot) slot.hidden = true;
+  if (link) { link.textContent = 'See how the board decided'; link.setAttribute('aria-expanded', 'false'); }
+}
 function toggleDebate(open) {
   const folds = Array.from(document.querySelectorAll('#rounds-slot .fold'));
   folds.forEach(f => { f.open = open; });
-  if (!open || !folds.length) return;
+  if (!open) { closeDebate(); return; }
+  if (!folds.length) return;
+  $('rounds-slot').hidden = false;
+  $('debate-link').textContent = 'Hide how the board decided';
+  $('debate-link').setAttribute('aria-expanded', 'true');
   toast('Showing how the board decided...');
   const top = Math.max(0, folds[0].getBoundingClientRect().top + window.scrollY - 90);
   setTimeout(() => window.scrollTo({ top: top, behavior: 'smooth' }), 150);
@@ -1541,6 +1560,7 @@ async function start(topicOverride, shownAs) {
     $('stage').style.display = '';
     $('rounds-slot').innerHTML = '';
     delete $('rounds-slot').dataset.built;
+    $('debate-row').hidden = true;
     rounds = [];
     $('reco-slot').innerHTML = '';
     $('score-slot').innerHTML = '';
@@ -1643,6 +1663,10 @@ function resetRating() {
   document.querySelectorAll('#stars button').forEach(b => b.classList.remove('on'));
   $('rate-more').hidden = true;
   $('rate-thanks').hidden = true;
+  $('power-line').hidden = true;
+  $('follow').hidden = true;
+  $('follow-open').parentNode.hidden = false;
+  closeDebate();
   ['fb-confusing', 'fb-send-to', 'fb-name'].forEach(id => { $(id).value = ''; });
   setUse('');
   setCall('');
@@ -1675,6 +1699,7 @@ function rate(n) {
   toast('Thanks, rating saved');
   $('rate-more').hidden = false;
   $('rate-thanks').hidden = true;
+  $('power-line').hidden = n < 4;
 }
 async function sendFeedback() {
   const body = {
@@ -2070,7 +2095,14 @@ function setupMic(input) {
   });
   $('stop-btn').addEventListener('click', stopMeeting);
   $('again-btn').addEventListener('click', askAnother);
-  document.querySelectorAll('#free-call, .agents-line a').forEach(a => a.addEventListener('click', () => toast("Opening Raj's calendar...")));
+  document.querySelectorAll('#free-call, #power-link').forEach(a => a.addEventListener('click', () => toast("Opening Raj's calendar...")));
+  $('debate-link').addEventListener('click', () => toggleDebate($('rounds-slot').hidden));
+  $('follow-open').addEventListener('click', () => {
+    $('follow-open').parentNode.hidden = true;
+    $('follow').hidden = false;
+    try { $('follow-input').focus({ preventScroll: true }); } catch (e) { $('follow-input').focus(); }
+    $('follow').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
   $('share-btn').addEventListener('click', shareResult);
   $('stars').addEventListener('click', (e) => { const b = e.target.closest('[data-stars]'); if (b) rate(Number(b.dataset.stars)); });
   $('rate-send').addEventListener('click', sendFeedback);
