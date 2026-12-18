@@ -587,7 +587,7 @@ footer form { display: inline; }
     </div>
     <div class="mic-status" id="mic-status" aria-live="polite"></div>
     <div class="track-row">
-    <span class="track-label" id="track-label">Pick your board:</span>
+    <span class="track-label" id="track-label">Board type:</span>
     <div class="track" id="track" role="radiogroup" aria-labelledby="track-label">
       {% for t in tracks %}
       <button class="track-btn" type="button" role="radio" data-track="{{ t.id }}" aria-checked="{{ 'true' if t.id == default_track else 'false' }}">{{ t.icon }} {{ t.name }}</button>
