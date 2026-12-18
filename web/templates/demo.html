@@ -1033,13 +1033,24 @@ function buildFolds() {
     d.innerHTML = '<summary><div class="fold-head">Round ' + (i + 1) + '</div><ul class="gists">' +
       list.map(m => { const p = personaOf(m.seat); return '<li style="--c:' + esc((p && p.color) || m.seat.color || '#94a3b8') + '"><b>' +
         esc(p && p.icon ? p.icon + ' ' : '') + esc(p ? p.name : m.seat.name) + ':</b><span>' + esc(gist(m.content)) + '</span></li>'; }).join('') +
-      '</ul><span class="see-full"><span class="lbl-open">See the full debate</span><span class="lbl-close">Hide the full debate</span>' + ARROW + '</span></summary>';
+      '</ul><span class="see-full"><span class="lbl-open">See how the board decided</span><span class="lbl-close">Hide the debate</span>' + ARROW + '</span></summary>';
     const body = document.createElement('div');
     body.className = 'fold-body';
     list.forEach(m => { m.el.classList.remove('thinking'); body.appendChild(m.el); });
     d.appendChild(body);
+    d.querySelector('summary').addEventListener('click', ev => { ev.preventDefault(); toggleDebate(!d.open); });
     slot.appendChild(d);
   });
+}
+// Tapping "See how the board decided" opens every round with a short note,
+// then glides to the start of round one. Hiding closes them all again.
+function toggleDebate(open) {
+  const folds = Array.from(document.querySelectorAll('#rounds-slot .fold'));
+  folds.forEach(f => { f.open = open; });
+  if (!open || !folds.length) return;
+  toast('Showing how the board decided...');
+  const top = Math.max(0, folds[0].getBoundingClientRect().top + window.scrollY - 90);
+  setTimeout(() => window.scrollTo({ top: top, behavior: 'smooth' }), 150);
 }
 
 function seatFor(sender) {
@@ -1548,6 +1559,7 @@ function rate(n) {
   rated = n;
   document.querySelectorAll('#stars button').forEach(b => b.classList.toggle('on', Number(b.dataset.stars) <= n));
   sendRating(n, '');
+  toast('Thanks, rating saved');
   $('rate-more').hidden = false;
   $('rate-thanks').hidden = true;
 }
@@ -1560,6 +1572,7 @@ async function sendFeedback() {
   };
   $('rate-more').hidden = true;
   $('rate-thanks').hidden = false;
+  toast('Sent, thank you');
   try {
     await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   } catch {}
@@ -1572,6 +1585,7 @@ function askFollowUp() {
   const head = 'This is a follow up to an earlier meeting of this board.\nEarlier question: ' + lastQuestion.slice(0, 700) +
     (lastRecommendation ? '\nThe board recommended: ' + lastRecommendation.slice(0, 500) : '') + '\nFollow up question: ';
   BOARD = meetingBoard.map(b => Object.assign({}, b));
+  toast('Asking the board your follow up...');
   start(head + f, 'Follow up: ' + f);
 }
 
@@ -1941,7 +1955,8 @@ function setupMic(input) {
     paintSound();
   });
   $('stop-btn').addEventListener('click', stopMeeting);
-  $('again-btn').addEventListener('click', reset);
+  $('again-btn').addEventListener('click', () => { reset(); toast('Starting fresh. Pick a new board.'); });
+  document.querySelectorAll('#free-call, .agents-line a').forEach(a => a.addEventListener('click', () => toast("Opening Raj's calendar...")));
   $('share-btn').addEventListener('click', shareResult);
   $('stars').addEventListener('click', (e) => { const b = e.target.closest('[data-stars]'); if (b) rate(Number(b.dataset.stars)); });
   $('rate-send').addEventListener('click', sendFeedback);
