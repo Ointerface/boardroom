@@ -311,7 +311,6 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .stepper button { width: 48px; height: 44px; background: rgba(255,255,255,0.06); color: var(--text, #fff); border: none; font-size: 1.5rem; font-weight: 800; line-height: 1; }
 .stepper button:disabled { opacity: .3; }
 .stepper b { min-width: 2.4rem; text-align: center; font-size: 1.3rem; }
-.sc-note { color: var(--muted); font-size: .92rem; }
 .stepper button.lock { font-size: 1.05rem; }
 .sheet { position: fixed; inset: 0; z-index: 50; background: rgba(5,8,18,0.72); display: grid; place-items: center; padding: 1.2rem; }
 .sheet[hidden] { display: none; }
@@ -631,13 +630,12 @@ footer form { display: inline; }
     </div>
     <p class="board-sub" id="board-sub"></p>
     <div class="seat-count">
-      <span class="sc-label">Seats at the table</span>
+      <span class="sc-label">Advisors</span>
       <div class="stepper">
         <button type="button" id="seat-minus" aria-label="One fewer seat">−</button>
         <b id="seat-n" aria-live="polite">{{ default_seats }}</b>
         <button type="button" id="seat-plus" aria-label="One more seat">+</button>
       </div>
-      <span class="sc-note" id="seat-note"></span>
     </div>
     <div class="table-grid" id="table-grid"></div>
     <div class="deck" id="deck" hidden>
@@ -872,7 +870,6 @@ function setSeatCount(n) {
   $('seat-plus').classList.toggle('lock', locked);
   $('seat-plus').textContent = locked ? '🔒' : '+';
   $('seat-plus').setAttribute('aria-label', locked ? 'More seats are coming in a paid plan' : 'One more seat');
-  $('seat-note').textContent = MAX_ROUNDS + ' rounds, ' + (n * MAX_ROUNDS) + ' messages';
 }
 
 function boardFor(id) { return id === 'track' ? trackBoard() : (BOARDS.find(b => b.id === id) || BOARDS[0]); }
