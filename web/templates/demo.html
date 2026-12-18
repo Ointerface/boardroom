@@ -441,10 +441,11 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .vote .who b { font-size: 1.05rem; }
 .vote .who .persona { color: var(--c); font-weight: 700; font-size: .95rem; }
 .vote .who p { color: var(--muted); font-size: 1rem; line-height: 1.45; margin-top: .15rem; }
-.badge { flex: none; min-width: 74px; text-align: center; padding: .35rem .8rem; border-radius: 999px; font-weight: 800; font-size: 1rem; }
-.badge.go { background: rgba(52,211,153,0.18); color: #6ee7b7; }
-.badge.wait { background: rgba(245,158,11,0.18); color: #fcd34d; }
-.badge.no { background: rgba(239,68,68,0.18); color: #fca5a5; }
+.vote-tally { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; margin: .5rem 0 .4rem; font-size: 1.1rem; font-weight: 700; }
+.vote-word { flex: none; font-weight: 800; font-size: 1rem; padding-top: .1rem; }
+.vote-word.go, .vote-tally .go { color: #6ee7b7; }
+.vote-word.wait, .vote-tally .wait { color: #fcd34d; }
+.vote-word.no, .vote-tally .no { color: #fca5a5; }
 .meter { margin-top: 1rem; }
 .meter-top { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: .45rem; }
 .meter-bar { height: 14px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; }
@@ -452,6 +453,7 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 
 /* ---------- Final recommendation ---------- */
 .reco {
+  scroll-margin-top: 150px;
   margin: 2rem 0 1.25rem; padding: clamp(1.4rem, 4.5vw, 2.2rem);
   border-radius: 26px; background: linear-gradient(160deg, rgba(249,115,22,0.18), rgba(18,26,46,0.96) 45%);
   border: 1.5px solid rgba(249,115,22,0.55);
@@ -1253,9 +1255,17 @@ function showReco(data, agent) {
   playSound('chime');
   showScore(data);
   buildFolds();
-  const votes = (data.votes || []).map(v => '* ' + v.name + ': ' + v.vote + (v.why ? ' (' + v.why + ')' : '')).join('\n');
-  if (votes) recoText = 'The vote:\n' + votes + (data.agreement != null ? '\nAgreement: ' + data.agreement + '%' : '') + '\n\n' + recoText;
-  ($('score-slot').firstChild || $('reco-slot').firstChild).scrollIntoView({ block: 'start', behavior: 'smooth' });
+  const votes = (data.votes || []).map(v => '* ' + v.name + ': ' + voteWord(v.vote) + (v.why ? ' (' + v.why + ')' : '')).join('\n');
+  if (votes) recoText = 'Advisor votes:\n' + votes + (data.agreement != null ? '\nAgreement: ' + data.agreement + '%' : '') + '\n\n' + recoText;
+  showFinal($('reco-slot').firstChild || $('score-slot').firstChild);
+}
+
+// Bring the final recommendation to the middle of the screen once it's ready.
+// A card taller than the screen lines up at its top instead, so its heading stays in view.
+function showFinal(el) {
+  if (!el || !el.scrollIntoView) return;
+  const tall = el.getBoundingClientRect().height > (window.innerHeight || 800) * 0.8;
+  el.scrollIntoView({ block: tall ? 'start' : 'center', behavior: 'smooth' });
 }
 
 function voteSeat(name) {
@@ -1266,6 +1276,10 @@ function voteSeat(name) {
     SEATS.find(s => { const p = personaOf(s); return p && n.includes(String(p.name).toLowerCase()); }) ||
     SEATS.find(s => n.startsWith(s.name.toLowerCase()));
 }
+
+// The board votes Go, Wait or No; people read them as Yes, Not yet and No.
+const VOTE_WORDS = { Go: 'Yes', Wait: 'Not yet', No: 'No' };
+function voteWord(v) { return VOTE_WORDS[v] || v; }
 
 function showScore(data) {
   const votes = data.votes || [];
@@ -1278,8 +1292,11 @@ function showScore(data) {
       '<span class="p-icon" aria-hidden="true">' + esc(p ? p.icon : '🗳️') + '</span>' +
       '<div class="who"><b>' + esc(p ? p.name : v.name) + '</b>' + (p ? ' <span class="persona">played by ' + esc(seat.name) + '</span>' : '') +
       (v.why ? '<p>' + esc(v.why) + '</p>' : '') + '</div>' +
-      '<span class="badge ' + cls + '">' + esc(v.vote) + '</span></div>';
+      '<span class="vote-word ' + cls + '">' + esc(voteWord(v.vote)) + '</span></div>';
   }).join('');
+  const count = k => votes.filter(v => v.vote === k).length;
+  const tally = votes.length ? '<div class="vote-tally">' +
+    '<span class="go">Yes ' + count('Go') + '</span><span class="wait">Not yet ' + count('Wait') + '</span><span class="no">No ' + count('No') + '</span></div>' : '';
   let meter = '';
   if (data.agreement != null) {
     const a = Math.max(0, Math.min(100, Number(data.agreement) || 0));
@@ -1287,7 +1304,7 @@ function showScore(data) {
     meter = '<div class="meter"><div class="meter-top"><span>' + word + '</span><span>' + a + '%</span></div>' +
       '<div class="meter-bar" role="img" aria-label="' + word + ', ' + a + ' percent"><i style="width:' + a + '%; --full:' + (a ? (10000 / a) : 100) + '%"></i></div></div>';
   }
-  $('score-slot').innerHTML = '<section class="score"><div class="eyebrow">🗳️ The vote</div>' + rows + meter + '</section>';
+  $('score-slot').innerHTML = '<section class="score"><div class="eyebrow">🗳️ Advisor votes</div>' + tally + rows + meter + '</section>';
 }
 
 function finish() {
