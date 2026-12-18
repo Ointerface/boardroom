@@ -11,6 +11,7 @@ from typing import Dict, List, Optional, Tuple
 import httpx
 
 from core.config import config
+from core.usage import attempt
 
 from .base import BaseAgent
 
@@ -54,9 +55,11 @@ class GeminiAgent(BaseAgent):
         """POST one generateContent request. Returns (status code, JSON body)."""
         headers = {"x-goog-api-key": self._api_key, "Content-Type": "application/json"}
         async with httpx.AsyncClient(timeout=90) as client:
-            resp = await client.post(
-                f"{GEMINI_API_BASE}/{model}:generateContent", json=body, headers=headers
-            )
+            with attempt("Gemini") as result:
+                resp = await client.post(
+                    f"{GEMINI_API_BASE}/{model}:generateContent", json=body, headers=headers
+                )
+                result["status"]=resp.status_code
         try:
             data = resp.json()
         except ValueError:

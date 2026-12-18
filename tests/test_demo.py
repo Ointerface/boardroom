@@ -759,7 +759,7 @@ class TestRatings:
         assert s["per_star"][2] == 1 and s["per_star"][5] == 1
         assert s["comments"][0]["comment"] == "Shorter answers"
         client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
-        page = client.get("/admin").get_data(as_text=True)
+        page = client.get("/admin?tab=ratings").get_data(as_text=True)
         assert "Ratings from testers" in page and "3.5" in page and "Shorter answers" in page
 
     def test_rate_needs_the_beta_password(self, anon_client):
@@ -813,7 +813,7 @@ class TestRatingsSheet:
         rec = _json.loads(body)
         assert rec["sid"] == "s1" and rec["stars"] == 4 and rec["comment"] == "Nice"
         client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
-        page = client.get("/admin").get_data(as_text=True)
+        page = client.get("/admin?tab=ratings").get_data(as_text=True)
         assert "connected" in page and "script.google.com" not in page
 
     def test_other_links_are_ignored_and_admin_says_not_set(self, client, monkeypatch):
@@ -823,7 +823,7 @@ class TestRatingsSheet:
         assert sent == []
         assert not ratings.sheet_connected()
         client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
-        page = client.get("/admin").get_data(as_text=True)
+        page = client.get("/admin?tab=ratings").get_data(as_text=True)
         assert "not set" in page and "evil.example.com" not in page
 
     def test_sheet_failure_never_breaks_a_rating(self, client, monkeypatch):
@@ -851,7 +851,7 @@ class TestBetaFeedback:
         assert s["count"] == 1 and s["would_use"]["yes"] == 1
         assert s["entries"][0]["send_to"] == "My cofounder"
         client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
-        page = client.get("/admin").get_data(as_text=True)
+        page = client.get("/admin?tab=ratings").get_data(as_text=True)
         assert "Beta feedback" in page and "The seats" in page and "Pat, Acme" in page
 
     def test_feedback_needs_the_beta_password(self, anon_client):
@@ -882,7 +882,7 @@ class TestBetaFeedback:
         by = {e["sid"]: e for e in ratings.feedback_summary()["entries"]}
         assert by["c1"]["email"] == "pat@acme.test" and by["c3"]["email"] == ""
         client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
-        page = client.get("/admin").get_data(as_text=True)
+        page = client.get("/admin?tab=ratings").get_data(as_text=True)
         assert "Wants a free call" in page and "pat@acme.test" in page
 
 
@@ -962,3 +962,34 @@ def test_free_followups_setting_defaults_to_one_and_clamps(client):
     assert "const FREE_FOLLOW = 1;" in client.get("/").get_data(as_text=True)
     client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
     assert "Free follow-ups per meeting" in client.get("/admin").get_data(as_text=True)
+
+
+def test_provider_usage(client, monkeypatch, tmp_path):
+    import httpx
+    from core import usage
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    url = "/admin?tab=usage&days=7"
+    assert client.get(url).status_code == 302
+    assert client.get(url + "&download=csv").status_code == 302
+    client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
+    assert "No requests recorded" in client.get(url).text
+    assert client.get("/admin?tab=usage&days=999").status_code == 400
+
+    def respond(request):
+        if request.url.path == "/timeout":
+            raise httpx.ReadTimeout("timeout")
+        return httpx.Response(429 if request.url.path == "/retry" else 200)
+
+    with usage.ProviderClient("OpenAI", transport=httpx.MockTransport(respond)) as api:
+        api.post("https://example.org/retry")
+        api.post("https://example.org/", content="private")
+        with pytest.raises(httpx.ReadTimeout):
+            api.post("https://example.org/timeout")
+    with usage.attempt("Gemini") as result:
+        result["status"] = 200
+    page = client.get(url).text
+    assert "50.0%" in page and "OpenAI" in page and "Gemini" in page
+    csv = client.get(url + "&download=csv").text
+    assert ",3,0,1,0,0,4,Partial" in csv and "Unavailable" in csv
+    assert "private" not in csv

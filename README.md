@@ -353,3 +353,16 @@ See `docs/SECURITY.md` for how to report vulnerabilities and best practices.
 
 ## 📄 License
 MIT — see `LICENSE` in the repository root.
+
+### Admin API usage
+
+Open `/admin?tab=usage` with an admin session. Counts reflect outbound HTTP attempts
+(including retries, fallback models, summaries and briefs). Errors include transport
+failures and non-2xx responses. These are not billing units. The CSV uses UTC days
+and leaves dates before tracking began blank.
+
+Aggregates are stored in `DATA_DIR/usage.sqlite3` (default `data/`). Mount persistent
+storage at DATA_DIR to retain history through redeployments. Free Render instances
+lose local files on restart. Each attempt also writes an `API_USAGE` line to the
+server log with UTC date, provider, HTTP status (0 for transport failure) and
+elapsed milliseconds. Requests and responses are excluded from usage records.
