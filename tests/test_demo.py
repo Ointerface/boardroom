@@ -1034,7 +1034,7 @@ class TestBetaRequests:
 
     def test_login_page_links_to_request_form(self, anon_client):
         page = anon_client.get("/login").get_data(as_text=True)
-        assert 'href="/request-access"' in page and "Request beta access" in page
+        assert 'href="/request-access"' in page and "Get your free code" in page
 
     def test_request_page_is_open_and_explains_the_tool(self, anon_client, monkeypatch):
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
@@ -1050,7 +1050,7 @@ class TestBetaRequests:
         monkeypatch.delenv("RATINGS_SHEET_URL", raising=False)
         token = self._csrf(anon_client)
         r = anon_client.post("/request-access", data={"csrf": token, "name": "Pat Example", "email": "pat@example.com", "company": "Acme"})
-        assert r.status_code == 200 and "your request is in" in r.get_data(as_text=True)
+        assert r.status_code == 200 and "personal code" in r.get_data(as_text=True)
         assert "pat@example.com" in (tmp_path / "boardroom_beta_requests.jsonl").read_text()
         anon_client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
         page = anon_client.get("/admin?tab=requests").get_data(as_text=True)
@@ -1071,3 +1071,82 @@ class TestBetaRequests:
     def test_requests_tab_needs_admin(self, client):
         r = client.get("/admin?tab=requests")
         assert r.status_code == 302 and "/admin/login" in r.headers["Location"]
+
+
+class TestPersonalCodes:
+    @pytest.fixture(autouse=True)
+    def _fresh(self, monkeypatch):
+        from web import codes, demo
+        codes._reset_for_tests()
+        demo._request_hits.clear()
+        monkeypatch.delenv("RATINGS_SHEET_URL", raising=False)
+        yield
+        codes._reset_for_tests()
+
+    def _ask(self, c, email, name="Pat Example"):
+        import re
+        page = c.get("/request-access").get_data(as_text=True)
+        token = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
+        return c.post("/request-access", data={"csrf": token, "name": name, "email": email})
+
+    def _start(self, c, monkeypatch, follow=False):
+        from web import demo
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        monkeypatch.setenv("GEMINI_API_KEY", "z")
+        monkeypatch.setattr(demo, "_check_rate_limit", lambda ip: True)
+        monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
+        return c.post("/api/start", json={"topic": "t", "follow": follow})
+
+    def test_request_gives_a_code_and_signs_in(self, anon_client):
+        import re
+        r = self._ask(anon_client, "pat@example.com")
+        page = r.get_data(as_text=True)
+        code = re.search(r'class="code"[^>]*>([A-Z0-9-]+)<', page).group(1)
+        assert re.match(r"^[A-Z0-9]{6}-[A-Z0-9]{4}$", code)
+        assert "2 free questions" in page
+        assert anon_client.get("/").status_code == 200
+        again = self._ask(anon_client, " PAT@example.com ").get_data(as_text=True)
+        assert code in again and "Welcome back" in again
+
+    def test_code_signs_in_on_another_device(self, app, anon_client, monkeypatch, tmp_path):
+        import re
+        page = self._ask(anon_client, "pat@example.com").get_data(as_text=True)
+        code = re.search(r'class="code"[^>]*>([A-Z0-9-]+)<', page).group(1)
+        other = app.test_client()
+        assert other.get("/").status_code == 302
+        r = other.post("/login", data={"password": code.lower().replace("-", " ")})
+        assert r.status_code == 302 and other.get("/").status_code == 200
+        bad = app.test_client().post("/login", data={"password": code[:-1] + ("A" if code[-1] != "A" else "B")})
+        assert bad.status_code == 401
+
+    def test_free_questions_counted_per_code_on_server(self, anon_client, monkeypatch):
+        self._ask(anon_client, "pat@example.com")
+        assert self._start(anon_client, monkeypatch).status_code == 200
+        assert self._start(anon_client, monkeypatch, follow=True).status_code == 200  # free follow-up
+        assert self._start(anon_client, monkeypatch, follow=True).status_code == 200  # counts as question 2
+        r = self._start(anon_client, monkeypatch)
+        assert r.status_code == 403 and r.get_json()["limit"] is True
+        assert "codeUsed = 2" in anon_client.get("/").get_data(as_text=True).replace("let codeUsed = 2", "codeUsed = 2")
+
+    def test_password_users_are_not_limited_by_codes(self, client, monkeypatch):
+        for _ in range(4):
+            assert self._start(client, monkeypatch).status_code == 200
+        assert "let codeUsed = null" in client.get("/").get_data(as_text=True)
+
+    def test_three_new_codes_per_network_per_day(self, app, monkeypatch):
+        for n in range(3):
+            assert self._ask(app.test_client(), f"p{n}@example.com").status_code == 200
+        r = self._ask(app.test_client(), "p9@example.com")
+        assert r.status_code == 429 and "try again tomorrow" in r.get_data(as_text=True)
+        # Someone who already has a code still gets it back.
+        assert self._ask(app.test_client(), "p1@example.com").status_code == 200
+
+    def test_admin_shows_code_and_questions_used(self, anon_client, monkeypatch):
+        import re
+        page = self._ask(anon_client, "pat@example.com").get_data(as_text=True)
+        code = re.search(r'class="code"[^>]*>([A-Z0-9-]+)<', page).group(1)
+        self._start(anon_client, monkeypatch)
+        anon_client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
+        admin = anon_client.get("/admin?tab=requests").get_data(as_text=True)
+        assert code in admin and "<td>1</td>" in admin

@@ -917,9 +917,18 @@ const SHEET = {
   seats: ['More seats are coming in a paid plan', "Bigger boards with up to {{ max_seats }} advisors are on the way. Tell us you're interested and we'll reach out."],
   questions: ['More questions are coming in a paid plan', "You've used your free questions in this beta. More questions are a paid option coming soon. Tell us you're interested and we'll reach out."]
 };
-// Questions are counted on this phone or browser only; there is no login in the beta.
-function questionsUsed() { try { return parseInt(localStorage.getItem('boardroom_questions_used') || '0', 10) || 0; } catch { return 0; } }
-function countQuestion() { try { localStorage.setItem('boardroom_questions_used', String(questionsUsed() + 1)); } catch {} showQuestionsLeft(); }
+// With a personal code the server counts questions for that code; with the shared
+// beta password they are counted on this phone or browser.
+let codeUsed = {{ 'null' if code_used is none else code_used|int }};
+function questionsUsed() {
+  if (codeUsed !== null) return codeUsed;
+  try { return parseInt(localStorage.getItem('boardroom_questions_used') || '0', 10) || 0; } catch { return 0; }
+}
+function countQuestion() {
+  if (codeUsed !== null) codeUsed += 1;
+  else { try { localStorage.setItem('boardroom_questions_used', String(questionsUsed() + 1)); } catch {} }
+  showQuestionsLeft();
+}
 function questionsLeft() { return FREE_Q > 0 ? Math.max(0, FREE_Q - questionsUsed()) : Infinity; }
 function showQuestionsLeft() {
   const el = $('q-left');
@@ -1655,10 +1664,11 @@ async function start(topicOverride, shownAs) {
     const res = await fetch('/api/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: sendTopic, board: BOARD, track: TRACK })
+      body: JSON.stringify({ topic: sendTopic, board: BOARD, track: TRACK, follow: freeFollow })
     });
     if (res.status === 401) { window.location.href = '/login'; return; }
     const data = await res.json().catch(() => ({}));
+    if (res.status === 403 && data.limit) { if (codeUsed !== null && FREE_Q > 0) codeUsed = FREE_Q; showQuestionsLeft(); openPaid('questions'); return; }
     if (!res.ok || !data.session_id) throw new Error(data.error || 'Something went wrong. Please try again.');
     sessionId = data.session_id;
     if (freeFollow) followsUsed++;

@@ -55,7 +55,7 @@
     {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
     {% if configured %}
     <form method="post" action="{{ '/admin/login' if admin else '/login' }}">
-      <label for="password">{{ 'Admin password' if admin else 'Beta password' }}</label>
+      <label for="password">{{ 'Admin password' if admin else 'Beta password or personal code' }}</label>
       <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
       <button type="submit">Enter the boardroom</button>
     </form>
@@ -63,7 +63,7 @@
     <div class="error" role="alert">{{ 'The admin section is locked until ADMIN_PASSWORD is set in Render.' if admin else 'The beta is not open yet. Please check back soon.' }}</div>
     {% endif %}
     {% if not admin %}
-    <a class="request" href="/request-access"><span>Don't have a password?</span><b>Request beta access</b></a>
+    <a class="request" href="/request-access"><span>Don't have a password?</span><b>Get your free code</b></a>
     {% endif %}
   </main>
 </body>

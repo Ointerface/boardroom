@@ -33,6 +33,13 @@
     .foot a { color: #fdba74; font-weight: 700; }
     .done { text-align: center; }
     .done .big { font-size: 2.6rem; }
+    .done .sub a { color: #fdba74; font-weight: 700; }
+    .code { margin: .6rem auto 1rem; padding: .8rem 1rem; border-radius: 12px; border: 2px dashed #f59e0b; background: rgba(245,158,11,.1);
+            font: 800 clamp(1.6rem, 8vw, 2.2rem)/1.1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .08em; color: #fff;
+            user-select: all; -webkit-user-select: all; }
+    .hint-line { color: #fde7c2; font-size: 1rem; margin-bottom: .9rem; }
+    .go { display: block; margin-top: 1.2rem; min-height: 52px; padding: .9rem; border-radius: 10px; font-size: 1.1rem; font-weight: 800;
+          background: linear-gradient(135deg, #fb923c, #f59e0b); color: #1a1000; text-decoration: none; }
   </style>
 </head>
 <body>
@@ -40,15 +47,27 @@
     <span class="brand">AI Boardroom · Free beta</span>
     <h1>{{ hero_title }}</h1>
     <p class="sub">{{ hero_sub }}</p>
-    {% if done %}
+    {% if done and code %}
+    <div class="done" role="status">
+      <p class="ask">{{ 'Welcome back! Here is your personal code.' if returning else "You're in! Here is your personal code." }}</p>
+      <div class="code" aria-label="Your personal code">{{ code }}</div>
+      <p class="hint-line">Save it. Type it on the sign in page to use the boardroom on another phone or computer.</p>
+      {% if left is not none %}<p class="sub">You have {{ left }} free question{{ '' if left == 1 else 's' }}.</p>{% endif %}
+      <a class="go" href="/">Start my free board meeting</a>
+    </div>
+    {% elif done and limited %}
+    <div class="done" role="status">
+      <p class="ask">Thanks, your request is in.</p>
+      <p class="sub">We've handed out the free codes for your network today. Please try again tomorrow, or <a href="{{ call_url }}" target="_blank" rel="noopener">book a free call with Raj</a>.</p>
+    </div>
+    {% elif done %}
     <div class="done" role="status">
       <div class="big" aria-hidden="true">🎉</div>
       <p class="ask">Thanks, your request is in.</p>
-      <p class="sub">Raj will email you the beta password soon.</p>
       <p class="foot"><a href="/login">Back to the sign in page</a></p>
     </div>
     {% else %}
-    <p class="ask">Request a beta password to try it free.</p>
+    <p class="ask">Get your free personal code and start right away.</p>
     {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
     <form method="post" action="/request-access" novalidate>
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -59,7 +78,7 @@
       <label for="company">Company <small>(optional)</small></label>
       <input id="company" name="company" autocomplete="organization" maxlength="160" value="{{ form.company }}">
       <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
-      <button type="submit">Request beta access</button>
+      <button type="submit">Get my free code</button>
     </form>
     <p class="foot">Already have a password? <a href="/login">Sign in</a></p>
     {% endif %}

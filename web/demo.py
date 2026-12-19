@@ -42,6 +42,7 @@ from web import brief as brief_lib
 from web import personas as persona_lib
 from web import settings as board_settings
 from web import ratings as rating_store
+from web import codes as code_store
 
 # ---------------------------------------------------------------------------
 # App setup
@@ -85,6 +86,7 @@ def _make_secret_key() -> bytes:
 
 
 app.secret_key = _make_secret_key()
+code_store.configure(app.secret_key)
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
@@ -115,8 +117,21 @@ def _is_admin() -> bool:
     return hmac.compare_digest(str(session.get("admin", "")), _fingerprint("admin:" + pw))
 
 
+def _code_user() -> str:
+    """The personal beta code this browser signed in with, if any."""
+    code = str(session.get("code", ""))
+    return code if code and code_store.valid(code) else ""
+
+
+def _password_authed() -> bool:
+    pw = _password()
+    return bool(pw) and hmac.compare_digest(str(session.get("auth", "")), _fingerprint(pw))
+
+
 def _is_authed() -> bool:
     if _is_admin():
+        return True
+    if _code_user():
         return True
     pw = _password()
     if not pw:
@@ -177,8 +192,14 @@ def login():
                 session["auth"] = _fingerprint(_password())
                 _login_failures.pop(ip, None)
                 return redirect("/")
+            if code_store.valid(attempt):
+                session.clear()
+                session.permanent = True
+                session["code"] = code_store.clean(attempt)
+                _login_failures.pop(ip, None)
+                return redirect("/")
             _login_failures[ip].append(time.time())
-            error = "That password didn't work. Please try again."
+            error = "That password or code didn't work. Please try again."
         return render_template(
             "login.html", error=error, configured=configured, contact_url=FREE_CALL_URL
         ), 401
@@ -208,7 +229,7 @@ def request_access():
         _request_hits[ip] = [t for t in _request_hits[ip] if now - t < 3600]
         if str(f.get("website", "")).strip():
             # Hidden field only bots fill in: act as if it worked, save nothing.
-            return render_template("request.html", done=True, hero_title=hero_title, hero_sub=hero_sub)
+            return render_template("request.html", done=True, code="", hero_title=hero_title, hero_sub=hero_sub)
         if not _csrf_ok():
             error, status = "Your page expired. Please try again.", 400
         elif len(_request_hits[ip]) >= 5:
@@ -220,7 +241,22 @@ def request_access():
                 error, status = str(e), 400
             else:
                 _request_hits[ip].append(now)
-                return render_template("request.html", done=True, hero_title=hero_title, hero_sub=hero_sub)
+                try:
+                    got = code_store.issue(form["email"], form["name"], form["company"], ip)
+                except ValueError:
+                    return render_template(
+                        "request.html", done=True, code="", limited=True, call_url=FREE_CALL_URL,
+                        hero_title=hero_title, hero_sub=hero_sub,
+                    ), 429
+                session.clear()
+                session.permanent = True
+                session["code"] = got["code"]
+                limit = int(current.get("free_questions", 2) or 0)
+                return render_template(
+                    "request.html", done=True, code=got["code"], returning=not got["new"],
+                    free_questions=limit, left=(max(0, limit - got["used"]) if limit else None),
+                    hero_title=hero_title, hero_sub=hero_sub,
+                )
     return render_template(
         "request.html", done=False, error=error, form=form, csrf=_csrf_token(),
         hero_title=hero_title, hero_sub=hero_sub,
@@ -311,7 +347,11 @@ def admin():
                 "Content-Disposition": "attachment; filename=beta-requests.csv",
                 "Cache-Control": "no-store",
             })
-        return render_template("admin.html", tab="requests", requests=rating_store.beta_requests(),
+        reqs = rating_store.beta_requests()
+        for r in reqs:
+            r["code"] = code_store.code_for(r.get("email"))
+            r["used"] = code_store.cached_used(r["code"])
+        return render_template("admin.html", tab="requests", requests=reqs,
                                sheet_connected=rating_store.sheet_connected())
     if request.method == "GET" and request.args.get("tab") == "ratings":
         return render_template("admin.html", tab="ratings", ratings=rating_store.summary(),
@@ -840,8 +880,10 @@ def index():
     current = board_settings.load()
     seats = _active_seats(current)
     hero_title, hero_sub = _hero_lines(seats, current["rounds"])
+    code = _code_user() if not (_is_admin() or _password_authed()) else ""
     return render_template(
         "demo.html",
+        code_used=(code_store.used(code) if code else None),
         hero_title=hero_title,
         hero_sub=hero_sub,
         max_rounds=current["rounds"],
@@ -903,6 +945,16 @@ def start_conversation():
         board_seats = _board_seats(seats, data.get("board"), current)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
+
+    # Personal codes: free questions are counted here, on the server, per code.
+    code = _code_user() if not (_is_admin() or _password_authed()) else ""
+    if code:
+        n = code_store.take_question(
+            code, bool(data.get("follow")), int(current.get("free_questions", 2) or 0),
+            int(current.get("free_followups", 1) or 0),
+        )
+        if n is None:
+            return jsonify({"error": "You've used your free questions. More questions are a paid option coming soon.", "limit": True}), 403
 
     session_id = uuid.uuid4().hex[:12]
     event_queue: Queue = Queue(maxsize=300)
