@@ -149,7 +149,7 @@ def _login_blocked(ip: str) -> bool:
 @app.before_request
 def require_password():
     """Lock every route except health and login behind the beta password."""
-    if request.endpoint in ("health", "login", "static", "admin_login", "admin", "admin_logout"):
+    if request.endpoint in ("health", "login", "static", "admin_login", "admin", "admin_logout", "request_access"):
         return None
     if _is_authed():
         return None
@@ -187,6 +187,44 @@ def login():
     return render_template(
         "login.html", error=error, configured=configured, contact_url=FREE_CALL_URL
     )
+
+
+_request_hits: Dict[str, list] = defaultdict(list)
+
+
+@app.route("/request-access", methods=["GET", "POST"])
+def request_access():
+    """Open page where someone without the password can ask for beta access."""
+    current = board_settings.load()
+    hero_title, hero_sub = _hero_lines(_active_seats(current), current["rounds"])
+    error = ""
+    form = {"name": "", "email": "", "company": ""}
+    status = 200
+    if request.method == "POST":
+        f = request.form
+        form = {k: str(f.get(k, ""))[:200] for k in form}
+        ip = request.remote_addr or "unknown"
+        now = time.time()
+        _request_hits[ip] = [t for t in _request_hits[ip] if now - t < 3600]
+        if str(f.get("website", "")).strip():
+            # Hidden field only bots fill in: act as if it worked, save nothing.
+            return render_template("request.html", done=True, hero_title=hero_title, hero_sub=hero_sub)
+        if not _csrf_ok():
+            error, status = "Your page expired. Please try again.", 400
+        elif len(_request_hits[ip]) >= 5:
+            error, status = "Thanks, we already have your request. Please try again later.", 429
+        else:
+            try:
+                rating_store.add_beta_request(form["name"], form["email"], form["company"])
+            except ValueError as e:
+                error, status = str(e), 400
+            else:
+                _request_hits[ip].append(now)
+                return render_template("request.html", done=True, hero_title=hero_title, hero_sub=hero_sub)
+    return render_template(
+        "request.html", done=False, error=error, form=form, csrf=_csrf_token(),
+        hero_title=hero_title, hero_sub=hero_sub,
+    ), status
 
 
 @app.route("/logout", methods=["POST"])
@@ -267,6 +305,14 @@ def admin():
                 "Cache-Control": "no-store",
             })
         return render_template("admin.html", tab="usage", u=data)
+    if request.method == "GET" and request.args.get("tab") == "requests":
+        if request.args.get("download") == "csv":
+            return Response(rating_store.beta_requests_csv(), mimetype="text/csv", headers={
+                "Content-Disposition": "attachment; filename=beta-requests.csv",
+                "Cache-Control": "no-store",
+            })
+        return render_template("admin.html", tab="requests", requests=rating_store.beta_requests(),
+                               sheet_connected=rating_store.sheet_connected())
     if request.method == "GET" and request.args.get("tab") == "ratings":
         return render_template("admin.html", tab="ratings", ratings=rating_store.summary(),
                                feedback=rating_store.feedback_summary(), sheet_connected=rating_store.sheet_connected())

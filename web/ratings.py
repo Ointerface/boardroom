@@ -17,6 +17,7 @@ import re
 import threading
 import time
 import urllib.request
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -204,3 +205,69 @@ def feedback_summary(limit: int = 50) -> Dict[str, Any]:
     ]
     calls = sum(1 for r in recs if r.get("wants_call") == "yes")
     return {"count": len(recs), "would_use": use, "calls": calls, "entries": items}
+
+
+# ---------------------------------------------------------------------------
+# Beta access requests from people who don't have the password yet.
+# ---------------------------------------------------------------------------
+def _requests_path() -> Path:
+    return Path(os.getenv("DATA_DIR", "data")) / "boardroom_beta_requests.jsonl"
+
+
+def add_beta_request(name: Any, email: Any, company: Any = "") -> Dict[str, Any]:
+    who = _clean(name, 120)
+    mail = str(email or "").strip()[:200]
+    if not who:
+        raise ValueError("Please add your name.")
+    if not _EMAIL.match(mail):
+        raise ValueError("Please check the email address.")
+    rec = {
+        "rid": uuid.uuid4().hex[:12],
+        "name": who,
+        "email": mail,
+        "company": _clean(company, 160),
+        "t": int(time.time()),
+    }
+    path = _requests_path()
+    with _lock:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec) + "\n")
+    print("BETA_REQUEST " + json.dumps(rec), flush=True)
+    url = sheet_url()
+    if url:
+        threading.Thread(target=_send_to_sheet, args=(url, dict(rec, kind="beta_request")), daemon=True).start()
+    return rec
+
+
+def beta_requests(limit: int = 500) -> List[Dict[str, Any]]:
+    try:
+        lines = _requests_path().read_text(encoding="utf-8").splitlines()
+    except OSError:
+        lines = []
+    recs = []
+    for line in lines:
+        try:
+            rec = json.loads(line)
+            if isinstance(rec, dict) and rec.get("email"):
+                recs.append(rec)
+        except ValueError:
+            continue
+    recs.sort(key=lambda r: r.get("t", 0), reverse=True)
+    return [dict(r, when=time.strftime("%b %d, %H:%M UTC", time.gmtime(r.get("t", 0)))) for r in recs[:limit]]
+
+
+def beta_requests_csv() -> str:
+    import csv
+    import io
+
+    def safe(v: Any) -> str:
+        s = str(v or "")
+        return "'" + s if s[:1] in ("=", "+", "-", "@") else s
+
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["When (UTC)", "Name", "Email", "Company"])
+    for r in beta_requests(limit=100000):
+        w.writerow([time.strftime("%Y-%m-%d %H:%M", time.gmtime(r.get("t", 0))), safe(r["name"]), safe(r["email"]), safe(r.get("company"))])
+    return out.getvalue()

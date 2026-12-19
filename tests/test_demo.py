@@ -1024,3 +1024,50 @@ def test_provider_usage(client, monkeypatch, tmp_path):
     csv = client.get(url + "&download=csv").text
     assert ",3,0,1,0,0,4,Partial" in csv and "Unavailable" in csv
     assert "private" not in csv
+
+
+class TestBetaRequests:
+    def _csrf(self, c):
+        import re
+        page = c.get("/request-access").get_data(as_text=True)
+        return re.search(r'name="csrf" value="([^"]+)"', page).group(1)
+
+    def test_login_page_links_to_request_form(self, anon_client):
+        page = anon_client.get("/login").get_data(as_text=True)
+        assert 'href="/request-access"' in page and "Request beta access" in page
+
+    def test_request_page_is_open_and_explains_the_tool(self, anon_client, monkeypatch):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        monkeypatch.setenv("GEMINI_API_KEY", "z")
+        r = anon_client.get("/request-access")
+        assert r.status_code == 200
+        page = r.get_data(as_text=True)
+        assert "Three AIs debate your business question. You get one clear recommendation." in page
+        assert 'name="company"' in page and 'name="website"' in page
+
+    def test_request_is_saved_and_listed_in_admin(self, anon_client, monkeypatch, tmp_path):
+        monkeypatch.delenv("RATINGS_SHEET_URL", raising=False)
+        token = self._csrf(anon_client)
+        r = anon_client.post("/request-access", data={"csrf": token, "name": "Pat Example", "email": "pat@example.com", "company": "Acme"})
+        assert r.status_code == 200 and "your request is in" in r.get_data(as_text=True)
+        assert "pat@example.com" in (tmp_path / "boardroom_beta_requests.jsonl").read_text()
+        anon_client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
+        page = anon_client.get("/admin?tab=requests").get_data(as_text=True)
+        assert "Pat Example" in page and "Acme" in page
+        csv = anon_client.get("/admin?tab=requests&download=csv")
+        assert csv.mimetype == "text/csv" and "pat@example.com" in csv.get_data(as_text=True)
+
+    def test_bad_email_and_honeypot_and_no_csrf(self, anon_client, tmp_path):
+        token = self._csrf(anon_client)
+        r = anon_client.post("/request-access", data={"csrf": token, "name": "Pat", "email": "nope"})
+        assert r.status_code == 400 and "check the email" in r.get_data(as_text=True)
+        r = anon_client.post("/request-access", data={"csrf": token, "name": "Bot", "email": "b@example.com", "website": "spam.example"})
+        assert r.status_code == 200
+        r = anon_client.post("/request-access", data={"name": "Pat", "email": "p@example.com"})
+        assert r.status_code == 400
+        assert not (tmp_path / "boardroom_beta_requests.jsonl").exists()
+
+    def test_requests_tab_needs_admin(self, client):
+        r = client.get("/admin?tab=requests")
+        assert r.status_code == 302 and "/admin/login" in r.headers["Location"]

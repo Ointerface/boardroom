@@ -36,6 +36,13 @@
     .error { color: #fca5a5; font-size: .88rem; margin-bottom: 1rem; }
     .foot { margin-top: 1.25rem; font-size: .85rem; color: #9aa0b4; }
     .foot a { color: #fdba74; }
+    .request { display: flex; flex-direction: column; gap: .15rem; margin-top: 1.25rem; padding: .9rem 1rem; border-radius: 10px;
+               border: 2px solid #f59e0b; background: rgba(245,158,11,.1); color: #fff; text-decoration: none;
+               animation: reqGlow 2.2s ease-in-out infinite; }
+    .request span { font-size: .95rem; color: #fde7c2; }
+    .request b { font-size: 1.15rem; }
+    @keyframes reqGlow { 0%, 100% { box-shadow: 0 0 10px rgba(245,158,11,.25); } 50% { box-shadow: 0 0 22px rgba(245,158,11,.6); } }
+    @media (prefers-reduced-motion: reduce) { .request { animation: none; } }
   </style>
 </head>
 <body>
@@ -55,7 +62,9 @@
     {% else %}
     <div class="error" role="alert">{{ 'The admin section is locked until ADMIN_PASSWORD is set in Render.' if admin else 'The beta is not open yet. Please check back soon.' }}</div>
     {% endif %}
-    <div class="foot">No password yet? <a href="{{ contact_url }}" target="_blank" rel="noopener">Contact O'Interface</a></div>
+    {% if not admin %}
+    <a class="request" href="/request-access"><span>Don't have a password?</span><b>Request beta access</b></a>
+    {% endif %}
   </main>
 </body>
 </html>

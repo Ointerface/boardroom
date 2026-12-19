@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Request beta access | AI Boardroom | O'Interface</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: radial-gradient(1000px 500px at 20% -10%, rgba(249,115,22,.12), transparent 60%), #0b1222;
+      color: #e4e6f0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 1.5rem; line-height: 1.55;
+    }
+    .box { width: 100%; max-width: 480px; background: #151d31; border: 1px solid #263150; border-radius: 16px;
+           padding: 2rem 1.6rem; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+    .brand { display: inline-block; font-size: .8rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+             color: #f97316; border: 1px solid rgba(249,115,22,.5); border-radius: 999px; padding: .25rem .8rem; }
+    h1 { margin: 1rem 0 .6rem; font-size: clamp(1.6rem, 6vw, 2.1rem); font-weight: 900; line-height: 1.15; color: #fff; letter-spacing: -0.02em; }
+    .sub { color: #d7dcea; font-size: 1.08rem; margin-bottom: 1.4rem; }
+    .ask { font-weight: 700; color: #fdba74; font-size: 1.05rem; margin-bottom: .8rem; }
+    label { display: block; font-size: 1rem; font-weight: 700; color: #f1f5f9; margin: .9rem 0 .35rem; }
+    label small { font-weight: 500; color: #9aa0b4; }
+    input { width: 100%; padding: .8rem .9rem; border-radius: 10px; border: 1px solid #2e3a5c; background: #1c2640;
+            color: #e4e6f0; font: inherit; font-size: max(16px, 1rem); }
+    input:focus { outline: none; border-color: #f97316; box-shadow: 0 0 0 3px rgba(249,115,22,.28); }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    button { width: 100%; margin-top: 1.4rem; min-height: 52px; padding: .85rem; border: none; border-radius: 10px;
+             font: inherit; font-size: 1.1rem; font-weight: 800; background: linear-gradient(135deg, #fb923c, #f59e0b);
+             color: #1a1000; cursor: pointer; }
+    .error { color: #fca5a5; font-size: .95rem; margin: .5rem 0; }
+    .foot { margin-top: 1.3rem; font-size: .95rem; color: #9aa0b4; text-align: center; }
+    .foot a { color: #fdba74; font-weight: 700; }
+    .done { text-align: center; }
+    .done .big { font-size: 2.6rem; }
+  </style>
+</head>
+<body>
+  <main class="box">
+    <span class="brand">AI Boardroom · Free beta</span>
+    <h1>{{ hero_title }}</h1>
+    <p class="sub">{{ hero_sub }}</p>
+    {% if done %}
+    <div class="done" role="status">
+      <div class="big" aria-hidden="true">🎉</div>
+      <p class="ask">Thanks, your request is in.</p>
+      <p class="sub">Raj will email you the beta password soon.</p>
+      <p class="foot"><a href="/login">Back to the sign in page</a></p>
+    </div>
+    {% else %}
+    <p class="ask">Request a beta password to try it free.</p>
+    {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="/request-access" novalidate>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="name">Your name</label>
+      <input id="name" name="name" autocomplete="name" maxlength="120" required value="{{ form.name }}">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="200" required value="{{ form.email }}">
+      <label for="company">Company <small>(optional)</small></label>
+      <input id="company" name="company" autocomplete="organization" maxlength="160" value="{{ form.company }}">
+      <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+      <button type="submit">Request beta access</button>
+    </form>
+    <p class="foot">Already have a password? <a href="/login">Sign in</a></p>
+    {% endif %}
+  </main>
+</body>
+</html>

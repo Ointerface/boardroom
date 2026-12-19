@@ -55,12 +55,29 @@
     </div>
   </div>
   <nav class="row" style="margin-bottom:1.5rem">
-    {% for id, name in [('settings','Settings'),('usage','API Usage'),('ratings','Ratings')] %}
+    {% for id, name in [('settings','Settings'),('usage','API Usage'),('ratings','Ratings'),('requests','Beta requests')] %}
     <a href="/admin{% if id != 'settings' %}?tab={{ id }}{% endif %}" {% if tab|default('settings') == id %}aria-current="page"{% endif %}>{{ name }}</a>
     {% endfor %}
   </nav>
   {% if tab == 'usage' %}
     {% include 'usage.html' %}
+  {% elif tab == 'requests' %}
+  <div class="card">
+    <h2>Beta requests ({{ requests|length }})</h2>
+    {% if requests %}
+    <p><a href="/admin?tab=requests&amp;download=csv">Download CSV</a></p>
+    <table>
+      <tr><td><b>When</b></td><td><b>Name</b></td><td><b>Email</b></td><td><b>Company</b></td></tr>
+      {% for r in requests %}
+      <tr><td>{{ r.when }}</td><td>{{ r.name }}</td><td>{{ r.email }}</td><td>{{ r.company }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p>No requests yet. People without the password can ask for one from the sign in page.</p>
+    {% endif %}
+    <p style="margin-top:1rem;">Google Sheet: {% if sheet_connected %}<b>connected</b>, every request is also saved on its "Beta requests" tab{% else %}<b>not set</b>{% endif %}</p>
+    <p class="hint">This list is wiped when the free server restarts, so the Sheet is the lasting copy. Each request is also written to the Render logs as a line starting with BETA_REQUEST.</p>
+  </div>
   {% elif tab == 'ratings' %}
   <div class="card">
     <h2>Ratings from testers</h2>
