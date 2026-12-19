@@ -764,18 +764,46 @@ def _board_seats(ais: list, board: Any, settings: Dict[str, Any]) -> list:
     return out
 
 
+NUMBER_WORDS = {2: "Two", 3: "Three", 4: "Four", 5: "Five"}
+
+
+def _hero_lines(seats: list, rounds: int) -> tuple:
+    """Headline and line under it, naming the AIs that have keys (never the keys)."""
+    names = []
+    for seat in seats:
+        if seat["name"] not in names:
+            names.append(seat["name"])
+    over = "over {} round{}".format(rounds, "" if rounds == 1 else "s")
+    if len(names) >= 2:
+        count = NUMBER_WORDS.get(len(names), str(len(names)))
+        listed = ", ".join(names[:-1]) + " and " + names[-1]
+        return (
+            count + " AIs debate your business question. You get one clear recommendation.",
+            listed + " each take a different angle, challenge each other " + over + ", then vote.",
+        )
+    who = names[0] if names else "AI"
+    return (
+        "AI advisors debate your business question. You get one clear recommendation.",
+        who + " plays each advisor from a different angle. They challenge each other " + over + ", then vote.",
+    )
+
+
 @app.route("/")
 def index():
     """Serve the boardroom page."""
     current = board_settings.load()
+    seats = _active_seats(current)
+    hero_title, hero_sub = _hero_lines(seats, current["rounds"])
     return render_template(
         "demo.html",
+        hero_title=hero_title,
+        hero_sub=hero_sub,
         max_rounds=current["rounds"],
         starters=current["starters"],
         startup_starters=current.get("startup_starters", []),
         tracks=persona_lib.TRACKS,
         default_track=current.get("default_track", persona_lib.DEFAULT_TRACK),
-        seats=_active_seats(current),
+        seats=seats,
         personas=persona_lib.personas(current.get("personas")),
         persona_groups=persona_lib.GROUPS,
         boards=persona_lib.BOARDS,

@@ -288,6 +288,24 @@ class TestBoard:
         r = client.post("/api/start", json={"topic": "t", "board": [{"persona": "altruist"}, {"persona": "profit_first"}, {"persona": "numbers_hawk"}]})
         assert [x["agent"] for x in self._seats(r)] == ["claude", "claude", "claude"]
 
+    def test_headline_names_the_ais_with_keys(self, client, monkeypatch):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "secret-a")
+        monkeypatch.setenv("OPENAI_API_KEY", "secret-b")
+        monkeypatch.setenv("GEMINI_API_KEY", "secret-c")
+        page = client.get("/").get_data(as_text=True)
+        assert "Three AIs debate your business question. You get one clear recommendation." in page
+        assert "each take a different angle, challenge each other over 3 rounds, then vote." in page
+        assert "secret-" not in page
+        monkeypatch.delenv("GEMINI_API_KEY")
+        monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+        page = client.get("/").get_data(as_text=True)
+        assert "Two AIs debate your business question." in page
+        assert "Gemini each take" not in page
+        monkeypatch.delenv("OPENAI_API_KEY")
+        page = client.get("/").get_data(as_text=True)
+        assert "AI advisors debate your business question." in page
+        assert "Claude plays each advisor from a different angle." in page
+
     def test_same_persona_twice_is_rejected(self, client, monkeypatch):
         r = self._start(client, monkeypatch, board=[{"persona": "numbers_hawk"}, {"persona": "numbers_hawk"}, {"persona": "devils_advocate"}])
         assert r.status_code == 400
