@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0a1020">
 <title>AI Boardroom | O'Interface</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: #0a1020;
@@ -26,7 +23,7 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { font-size: 18px; -webkit-text-size-adjust: 100%; }
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   background:
     radial-gradient(900px 500px at 10% -10%, rgba(249,115,22,0.16), transparent 60%),
     radial-gradient(800px 500px at 100% 0%, rgba(66,133,244,0.12), transparent 60%),
@@ -212,7 +209,7 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
   padding: 1rem .9rem .7rem; background: none; border: none; color: var(--text);
 }
 .seat-main:focus-visible, .flames:focus-visible, .persona-card:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-.ai-name { display: inline-block; align-self: flex-start; font-size: .82rem; font-weight: 800; color: #fff; background: #0b1222; border: 1.5px solid var(--ai, #475569); border-radius: 999px; padding: .1rem .6rem; margin: .15rem 0; }
+.ai-name { display: inline-block; font-size: .82rem; font-weight: 800; color: #fff; background: #0b1222; border: 1.5px solid var(--ai, #475569); border-radius: 999px; padding: .1rem .6rem; margin: .15rem 0; }
 .p-icon { font-size: 2.3rem; line-height: 1.2; margin: .2rem 0; }
 .p-name { font-size: 1.15rem; font-weight: 800; line-height: 1.25; color: #fff; }
 .p-tag { font-size: .95rem; color: var(--muted); line-height: 1.35; }
@@ -456,7 +453,8 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .take .t-full[hidden] { display: none; }
 .take.open .t-gist { display: none; }
 .take .t-more { background: none; border: none; padding: .35rem 0 0; min-height: 36px; color: var(--accent-2); font: inherit; font-size: .98rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.discuss { position: sticky; bottom: 14px; z-index: 5; display: flex; align-items: center; gap: .8rem; margin: .4rem auto 1rem; max-width: 560px; padding: .85rem 1.1rem; border-radius: 999px; background: #0f172a; border: 2px solid var(--accent); box-shadow: 0 8px 28px rgba(0,0,0,0.45); animation: discussGlow 1.6s ease-in-out infinite; }
+.take .t-more { min-height: 44px; padding-top: .45rem; }
+.discuss { position: sticky; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex; align-items: center; gap: .8rem; margin: .4rem auto 1rem; max-width: 560px; padding: .85rem 1.1rem; border-radius: 999px; background: #0f172a; border: 2px solid var(--accent); box-shadow: 0 8px 28px rgba(0,0,0,0.45); animation: discussGlow 1.6s ease-in-out infinite; }
 .discuss[hidden] { display: none; }
 .discuss-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); flex: none; animation: discussBlink 1s ease-in-out infinite; }
 .discuss-words { display: grid; min-width: 0; }
@@ -618,12 +616,22 @@ footer form { display: inline; }
   }
   .track-btn { font-size: .88rem; padding: 0 .65rem; }
   .table-grid { grid-template-columns: 1fr; gap: .65rem; }
-  .seat-card { flex-direction: row; }
   .seat-main { flex-direction: row; align-items: center; text-align: left; gap: .8rem; padding: .8rem .9rem; }
   .seat-main .p-icon { font-size: 2rem; margin: 0; }
   .seat-text { align-items: flex-start; min-width: 0; }
   .seat-main .swap { margin-top: .4rem; }
-  .flames { flex-direction: column; gap: .1rem; min-width: 104px; text-align: center; font-size: .9rem; }
+  .flames { flex-direction: row; gap: .5rem; text-align: center; font-size: .95rem; }
+  .flames .tap-hint { width: auto; font-size: .85rem; }
+  .seat-card { flex-direction: column; }
+  .seat-text .p-tag { display: block; width: 100%; }
+  .board-more { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; padding-bottom: .4rem; scrollbar-width: none; }
+  .board-more::-webkit-scrollbar { display: none; }
+  .board-more .chip { flex: none; white-space: nowrap; scroll-snap-align: start; }
+  .more-title::after { content: " · swipe for more"; font-weight: 500; color: var(--dim); }
+  .progress { position: static; }
+  .toast { top: calc(84px + env(safe-area-inset-top, 0px)); bottom: auto; transform: translateX(-50%) translateY(-20px); }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  textarea#topic-input, .rate textarea, .follow textarea, .fb-in { font-size: max(16px, 1rem); }
   .persona-card { flex-basis: 40%; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -703,7 +711,7 @@ footer form { display: inline; }
         <button class="chip big custom" type="button" data-board="custom"><span class="big-ic" aria-hidden="true">🛠️</span><b>Build my own</b><small>Choose each advisor</small></button>
       </div>
       <div class="more-title">Or pick a ready-made board</div>
-      <div class="board-more">
+      <div class="board-more" id="board-more">
         {% for b in boards %}
         <button class="chip" type="button" data-board="{{ b.id }}">{{ b.icon }} {{ b.name }}</button>
         {% endfor %}
@@ -1021,6 +1029,9 @@ function renderTable(flip, pop) {
     '<span class="swap">I\'m interested</span></span></button>' : '');
   const active = activeBoard();
   document.querySelectorAll('#boards .chip').forEach(c => c.classList.toggle('active', !!active && c.dataset.board === active.id));
+  // On phones the ready-made boards are one swipe row; bring the picked one into view.
+  const picked = document.querySelector('#board-more .chip.active');
+  if (picked && picked.parentElement.scrollWidth > picked.parentElement.clientWidth) picked.parentElement.scrollLeft = Math.max(0, picked.offsetLeft - picked.parentElement.offsetLeft - 8);
   if (!active) document.querySelector('#boards .custom').classList.add('active');
   const sub = $('board-sub');
   if (sub) sub.textContent = active && active.subtitle ? active.subtitle + '.' : '';
