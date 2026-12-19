@@ -267,8 +267,12 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 }
 .persona-card .p-icon { font-size: 1.8rem; margin: 0; }
 .persona-card b { font-size: 1.02rem; line-height: 1.25; }
-.persona-card span:last-child { font-size: .88rem; color: var(--muted); line-height: 1.3; }
+.persona-card .p-tagline { font-size: .88rem; color: var(--muted); line-height: 1.3; }
 .persona-card.active { border-color: #fff; box-shadow: 0 0 0 2px var(--c); }
+.persona-card .taken-note { display: none; }
+.persona-card.taken { opacity: .42; filter: grayscale(.85); cursor: not-allowed; }
+.persona-card.taken .p-tagline { display: none; }
+.persona-card.taken .taken-note { display: block; font-size: .85rem; font-weight: 700; color: var(--text); }
 .fiction-note { margin-top: .9rem; font-size: .9rem; color: var(--dim); text-align: center; }
 .start-step { margin-top: 1.8rem; }
 .seat-card.flip { animation: flip .5s cubic-bezier(.2,.9,.3,1.25) both; }
@@ -722,7 +726,7 @@ footer form { display: inline; }
         <button class="arrow prev" type="button" aria-label="Show earlier personas" hidden>‹</button>
         <div class="deck-row">
           {% for pid, p in group_items %}
-          <button class="persona-card" type="button" data-persona="{{ pid }}" style="--c: {{ p.color }}"><span class="p-icon" aria-hidden="true">{{ p.icon }}</span><b>{{ p.name }}</b><span>{{ p.tagline }}</span></button>
+          <button class="persona-card" type="button" data-persona="{{ pid }}" style="--c: {{ p.color }}"><span class="p-icon" aria-hidden="true">{{ p.icon }}</span><b>{{ p.name }}</b><span class="p-tagline">{{ p.tagline }}</span><span class="taken-note">Already on your board</span></button>
           {% endfor %}
         </div>
         <button class="arrow next" type="button" aria-label="Show more personas">›</button>
@@ -930,6 +934,7 @@ function setSeatCount(n) {
   if (preset) {
     const ids = preset.id === 'track' ? trackBoard(n).personas : preset.personas;
     BOARD = SEATS.map((_, i) => ({ persona: ids[i % ids.length], strength: old[i] ? old[i].strength : 2 }));
+    uniqueBoard();
   } else {
     BOARD = SEATS.map((_, i) => {
       if (old[i]) return old[i];
@@ -952,6 +957,19 @@ function setSeatCount(n) {
   $('seat-plus').setAttribute('aria-label', locked ? 'More seats are coming in a paid plan' : 'One more seat');
 }
 
+// Each seat plays a different persona. Any repeat gets the next persona not yet on the board.
+function uniqueBoard() {
+  const used = new Set();
+  const order = Object.keys(PERSONAS);
+  BOARD.forEach(pick => {
+    if (!pick) return;
+    if (used.has(pick.persona) || !PERSONAS[pick.persona]) {
+      const free = order.find(id => !used.has(id));
+      if (free) pick.persona = free;
+    }
+    used.add(pick.persona);
+  });
+}
 function boardFor(id) { return id === 'track' ? trackBoard() : (BOARDS.find(b => b.id === id) || BOARDS[0]); }
 
 function applyBoard(id, animate) {
@@ -968,6 +986,7 @@ function applyBoard(id, animate) {
   const b = boardFor(id);
   if (!b) return;
   BOARD = SEATS.map((_, i) => ({ persona: b.personas[i % b.personas.length], strength: 2 }));
+  uniqueBoard();
   renderTable(animate ? all : null);
 }
 
@@ -1013,7 +1032,13 @@ let customWalk = false;
 function openDeck(i) {
   deckSeat = i;
   $('deck-title').textContent = 'Who should ' + seatLabel(i) + ' play?' + (customWalk ? ' (' + (i + 1) + ' of ' + SEATS.length + ')' : '');
-  document.querySelectorAll('.persona-card').forEach(c => c.classList.toggle('active', c.dataset.persona === BOARD[i].persona));
+  const others = BOARD.filter((b, k) => k !== i && k < SEATS.length && b).map(b => b.persona);
+  document.querySelectorAll('.persona-card').forEach(c => {
+    c.classList.toggle('active', c.dataset.persona === BOARD[i].persona);
+    const taken = others.includes(c.dataset.persona);
+    c.classList.toggle('taken', taken);
+    c.setAttribute('aria-disabled', taken ? 'true' : 'false');
+  });
   $('deck').hidden = false;
   document.querySelectorAll('.deck-row').forEach(r => { r.scrollLeft = 0; });
   const current = document.querySelector('.persona-card.active');
@@ -2240,6 +2265,7 @@ function setupMic(input) {
     $('deck').addEventListener('click', (e) => {
       const card = e.target.closest('.persona-card');
       if (!card || deckSeat < 0) return;
+      if (card.classList.contains('taken')) return;
       const i = deckSeat;
       BOARD[i].persona = card.dataset.persona;
       const walking = customWalk && i < SEATS.length - 1;

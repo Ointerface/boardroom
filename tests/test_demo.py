@@ -250,12 +250,12 @@ class TestBoard:
         assert [x["contrarian"] for x in seats] == ["", "", "tough"]
 
     def test_bad_strength_falls_back_to_strong(self, client, monkeypatch):
-        board = [{"persona": "altruist", "strength": 9}, {"persona": "altruist"}, {"persona": "altruist", "strength": "x"}]
+        board = [{"persona": "altruist", "strength": 9}, {"persona": "profit_first"}, {"persona": "numbers_hawk", "strength": "x"}]
         seats = self._seats(self._start(client, monkeypatch, board=board))
         assert [x["strength"] for x in seats] == [2, 2, 2]
 
     def test_unknown_persona_is_rejected(self, client, monkeypatch):
-        board = [{"persona": "a_real_person"}, {"persona": "altruist"}, {"persona": "altruist"}]
+        board = [{"persona": "a_real_person"}, {"persona": "altruist"}, {"persona": "profit_first"}]
         assert self._start(client, monkeypatch, board=board).status_code == 400
 
     def test_wrong_seat_count_is_rejected(self, client, monkeypatch):
@@ -287,6 +287,11 @@ class TestBoard:
         monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
         r = client.post("/api/start", json={"topic": "t", "board": [{"persona": "altruist"}, {"persona": "profit_first"}, {"persona": "numbers_hawk"}]})
         assert [x["agent"] for x in self._seats(r)] == ["claude", "claude", "claude"]
+
+    def test_same_persona_twice_is_rejected(self, client, monkeypatch):
+        r = self._start(client, monkeypatch, board=[{"persona": "numbers_hawk"}, {"persona": "numbers_hawk"}, {"persona": "devils_advocate"}])
+        assert r.status_code == 400
+        assert "different persona" in r.get_json()["error"]
 
     def test_default_seat_count_from_admin(self, client, monkeypatch, tmp_path):
         from web import settings as board_settings

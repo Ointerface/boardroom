@@ -740,11 +740,15 @@ def _board_seats(ais: list, board: Any, settings: Dict[str, Any]) -> list:
         raise ValueError("More seats are coming in a paid plan. Please use fewer seats for now.")
     all_personas = persona_lib.personas(settings.get("personas"))
     out = []
+    seen = set()
     for i, pick in enumerate(board):
         x = ais[i % len(ais)]
         pid = str((pick or {}).get("persona", "") if isinstance(pick, dict) else "").strip()
         if pid not in all_personas:
             raise ValueError("Please pick a persona for every seat.")
+        if pid in seen:
+            raise ValueError("Each advisor needs a different persona. Please swap one of them.")
+        seen.add(pid)
         strength = persona_lib.clamp_strength(pick.get("strength"))
         p = all_personas[pid]
         out.append(
