@@ -454,7 +454,11 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .discuss-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); flex: none; animation: discussBlink 1s ease-in-out infinite; }
 .discuss-words { display: grid; min-width: 0; }
 .discuss-words b { font-size: 1.05rem; }
-.discuss-words span { font-size: .92rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.discuss-words span { font-size: .92rem; color: var(--muted); line-height: 1.35; }
+.discuss { border-radius: 22px; }
+.discuss.ready { animation: none; background: #16a34a; border-color: #16a34a; box-shadow: 0 8px 28px rgba(0,0,0,0.45); }
+.discuss.ready .discuss-dot { animation: none; background: #fff; }
+.discuss.ready .discuss-words span { color: #ecfdf5; }
 @keyframes discussBlink { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .25; transform: scale(.7); } }
 @keyframes discussGlow { 0%, 100% { box-shadow: 0 8px 28px rgba(0,0,0,0.45), 0 0 0 0 rgba(249,115,22,0.0); } 50% { box-shadow: 0 8px 28px rgba(0,0,0,0.45), 0 0 18px 2px rgba(249,115,22,0.45); } }
 .stage-next { display: flex; align-items: center; justify-content: center; gap: .6rem; color: var(--muted); font-size: 1rem; margin: .4rem 0 1rem; }
@@ -772,7 +776,7 @@ footer form { display: inline; }
     <div id="stage" aria-live="polite"></div>
     <div class="discuss" id="discuss" role="status" hidden>
       <span class="discuss-dot" aria-hidden="true"></span>
-      <div class="discuss-words"><b id="discuss-title">The board is discussing...</b><span id="discuss-sub">Please wait for the final recommendation</span></div>
+      <div class="discuss-words"><b id="discuss-title">The board is discussing...</b><span id="discuss-sub">Your recommendation will appear when all rounds are done</span></div>
     </div>
     <div id="messages"></div>
     <div id="score-slot"></div>
@@ -1215,10 +1219,23 @@ function removeThinking() { if (thinkingEl) { thinkingEl.remove(); thinkingEl = 
 function discuss(title, sub) {
   const d = $('discuss');
   if (!d) return;
-  if (title === false) { d.hidden = true; return; }
+  if (title === false) { d.hidden = true; d.classList.remove('ready'); clearTimeout(readyTimer); readyTimer = 0; return; }
+  d.classList.remove('ready');
   if (title) $('discuss-title').textContent = title;
   if (sub != null) $('discuss-sub').textContent = sub;
   d.hidden = false;
+}
+// When the result is in, the bar stops pulsing and turns solid green for a moment,
+// then the page moves to the recommendation.
+let readyTimer = 0;
+function discussReady(then) {
+  const d = $('discuss');
+  if (!d || d.hidden) { then(); return; }
+  $('discuss-title').textContent = '✓ Recommendation ready';
+  $('discuss-sub').textContent = 'Taking you there now';
+  d.classList.add('ready');
+  clearTimeout(readyTimer);
+  readyTimer = setTimeout(() => { readyTimer = 0; then(); discuss(false); }, 1200);
 }
 const stillMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -1264,7 +1281,7 @@ function showThinking(agent, round) {
   const seat = seatFor(agent);
   setSpeaking(seat);
   const p = personaOf(seat);
-  discuss('The board is discussing...', (p || seat).name + ' is thinking' + (round ? ', round ' + round + ' of ' + MAX_ROUNDS : ''));
+  discuss('The board is discussing · Round ' + (round || 1) + ' of ' + MAX_ROUNDS, (p || seat).name + ' is thinking. Your recommendation will appear when all rounds are done.');
 }
 
 // Replies arrive whole; reveal them word by word so the meeting reads like it is happening live.
@@ -1282,7 +1299,7 @@ function revealMessage(sender, content, meta) {
     el.querySelector('.text').innerHTML = toHtml(content);
     keepMessage(seat, round, content, el);
     const line = takeaway(seat, round, content);
-    discuss('The board is discussing...', 'Please wait for the final recommendation');
+    discuss('The board is discussing · Round ' + (round || 1) + ' of ' + MAX_ROUNDS, 'Your recommendation will appear when all rounds are done');
     followReply(line);
     // A short beat between lines so each takeaway can be read as it lands.
     setTimeout(resolve, stillMotion() ? 0 : 900);
@@ -1303,7 +1320,7 @@ function recoLoading(agent) {
   removeThinking();
   setSpeaking(null);
   setRound(MAX_ROUNDS, true);
-  discuss('Writing your final recommendation...', 'Counting the votes, almost there');
+  discuss('All rounds are done', 'Writing your recommendation now, almost there');
   const seat = seatFor(agent);
   $('reco-slot').innerHTML =
     '<section class="reco loading"><div class="eyebrow">★ Final recommendation</div>' +
@@ -1424,13 +1441,13 @@ function showReco(data, agent) {
   buildFolds();
   const votes = (data.votes || []).map(v => '* ' + v.name + ': ' + voteWord(v.vote) + (v.why ? ' (' + v.why + ')' : '')).join('\n');
   if (votes) recoText = 'Advisor votes:\n' + votes + (data.agreement != null ? '\nAgreement: ' + data.agreement + '%' : '') + '\n\n' + recoText;
-  showFinal($('reco-slot').firstChild || $('score-slot').firstChild);
+  const finalEl = $('reco-slot').firstChild || $('score-slot').firstChild;
+  discussReady(() => showFinal(finalEl));
 }
 
 // Bring the final recommendation to the middle of the screen once it's ready.
 // A card taller than the screen lines up at its top instead, so its heading stays in view.
 function showFinal(el) {
-  discuss(false);
   if (!el || !el.scrollIntoView) return;
   const tall = el.getBoundingClientRect().height > (window.innerHeight || 800) * 0.8;
   el.scrollIntoView({ block: tall ? 'start' : 'center', behavior: stillMotion() ? 'auto' : 'smooth' });
@@ -1496,7 +1513,7 @@ function countUpVotes() {
 function finish() {
   setSpeaking(null);
   removeThinking();
-  discuss(false);
+  if (!readyTimer) discuss(false);
   $('stop-btn').style.display = 'none';
   const loading = document.querySelector('.reco.loading');
   if (loading) loading.remove();
@@ -1613,7 +1630,7 @@ async function start(topicOverride, shownAs) {
     $('messages').innerHTML = '';
     $('stage').innerHTML = '';
     $('stage').style.display = '';
-    discuss('The board is discussing...', 'Getting your advisors seated');
+    discuss('The board is discussing · Round 1 of ' + MAX_ROUNDS, 'Your recommendation will appear when all rounds are done');
     $('rounds-slot').innerHTML = '';
     delete $('rounds-slot').dataset.built;
     $('debate-row').hidden = true;
