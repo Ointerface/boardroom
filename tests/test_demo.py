@@ -306,6 +306,14 @@ class TestBoard:
         assert "AI advisors debate your business question." in page
         assert "Claude plays each advisor from a different angle." in page
 
+    def test_legal_risk_advisor_can_take_a_seat(self, client, monkeypatch):
+        seats = self._seats(self._start(client, monkeypatch, board=[{"persona": "legal_risk"}, {"persona": "skeptical_cfo"}, {"persona": "devils_advocate"}]))
+        assert seats[0]["role"] == "Legal Risk Advisor"
+        assert "not legal advice" in seats[0]["brief"]
+        assert "qualified lawyer" in seats[0]["brief"]
+        page = client.get("/").get_data(as_text=True)
+        assert "Legal Risk Advisor" in page and "Legal risks and a safer path" in page
+
     def test_same_persona_twice_is_rejected(self, client, monkeypatch):
         r = self._start(client, monkeypatch, board=[{"persona": "numbers_hawk"}, {"persona": "numbers_hawk"}, {"persona": "devils_advocate"}])
         assert r.status_code == 400
