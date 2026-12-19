@@ -831,7 +831,7 @@ footer form { display: inline; }
         <button class="btn-ghost" id="follow-btn" type="button">Ask the board</button>
       </div>
     </div>
-    <div class="debate-row" id="debate-row" hidden><button class="link-btn" id="debate-link" type="button" aria-expanded="false">See how the board decided</button></div>
+    <div class="debate-row" id="debate-row" hidden><button class="link-btn" id="debate-link" type="button" aria-expanded="false">Read the full discussion</button></div>
     <div id="rounds-slot" hidden></div>
     <div class="ask-again" id="ask-again"><button class="btn-primary" id="again-btn" type="button">Ask another question</button></div>
   </section>
@@ -1144,12 +1144,12 @@ function buildFolds() {
     slot.appendChild(d);
   });
 }
-// Tapping "See how the board decided" opens every round with a short note,
+// Tapping "Read the full discussion" opens every round with a short note,
 // then glides to the start of round one. Hiding closes them all again.
 function closeDebate() {
   const slot = $('rounds-slot'), link = $('debate-link');
   if (slot) slot.hidden = true;
-  if (link) { link.textContent = 'See how the board decided'; link.setAttribute('aria-expanded', 'false'); }
+  if (link) { link.textContent = 'Read the full discussion'; link.setAttribute('aria-expanded', 'false'); }
 }
 function toggleDebate(open) {
   const folds = Array.from(document.querySelectorAll('#rounds-slot .fold'));
@@ -1157,9 +1157,9 @@ function toggleDebate(open) {
   if (!open) { closeDebate(); return; }
   if (!folds.length) return;
   $('rounds-slot').hidden = false;
-  $('debate-link').textContent = 'Hide how the board decided';
+  $('debate-link').textContent = 'Hide the full discussion';
   $('debate-link').setAttribute('aria-expanded', 'true');
-  toast('Showing how the board decided...');
+  toast('Showing the full discussion...');
   const top = Math.max(0, folds[0].getBoundingClientRect().top + window.scrollY - 90);
   setTimeout(() => window.scrollTo({ top: top, behavior: 'smooth' }), 150);
 }
@@ -1269,7 +1269,7 @@ function discussReady(then) {
 }
 const stillMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-// During the meeting each turn shows as a one-line takeaway; Read more opens the full text.
+// During the meeting each turn shows as a one-line takeaway; "Read Claude's full take" opens the full text.
 function takeaway(seat, round, content) {
   const stage = $('stage');
   const r = round || 1;
@@ -1290,15 +1290,17 @@ function takeaway(seat, round, content) {
   li.innerHTML = '<span class="t-icon" aria-hidden="true">' + esc(p && p.icon ? p.icon : '💬') + '</span>' +
     '<div class="t-body"><div class="t-name">' + esc(p ? p.name : seat.name) + '</div>' +
     '<div class="t-gist">' + esc(g) + '</div><div class="t-full" hidden></div>' +
-    (g.length < plain.length - 2 ? '<button class="t-more" type="button" aria-expanded="false">Read more</button>' : '') + '</div>';
+    (g.length < plain.length - 2 ? '<button class="t-more" type="button" aria-expanded="false"></button>' : '') + '</div>';
+  const readLabel = 'Read ' + (seat.name || 'the') + (seat.name ? "'s" : '') + ' full take';
   const more = li.querySelector('.t-more');
+  if (more) more.textContent = readLabel;
   if (more) more.addEventListener('click', () => {
     const full = li.querySelector('.t-full');
     const open = full.hidden;
     if (open && !full.innerHTML) full.innerHTML = toHtml(content);
     full.hidden = !open;
     li.classList.toggle('open', open);
-    more.textContent = open ? 'Show less' : 'Read more';
+    more.textContent = open ? 'Show less' : readLabel;
     more.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
   group.querySelector('.takes').appendChild(li);
