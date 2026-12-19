@@ -124,7 +124,7 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
   0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.65); }
   100% { box-shadow: 0 0 0 26px rgba(239,68,68,0); }
 }
-.mic-caption { font-size: .9rem; color: var(--muted); font-weight: 600; }
+.mic-caption { font-size: 1rem; color: #f1f5f9; font-weight: 700; text-align: center; max-width: 9rem; line-height: 1.3; }
 .mic-status { min-height: 1.5rem; margin-top: .6rem; font-size: 1rem; color: #fca5a5; }
 
 /* Dictation panel: live transcript, moving bars, cancel, stop and use buttons */
@@ -597,7 +597,7 @@ footer form { display: inline; }
   .ask-row { flex-direction: column; }
   .mic-wrap { flex-direction: row; justify-content: flex-start; gap: .9rem; }
   .mic-btn { width: 80px; height: 80px; }
-  .mic-caption { font-size: 1rem; }
+  .mic-caption { font-size: 1.05rem; text-align: left; max-width: 12rem; }
   .chips { flex-direction: column; }
   .chip { width: 100%; font-size: 1.05rem; }
   .seats { flex-direction: column; align-items: stretch; }
@@ -666,7 +666,7 @@ footer form { display: inline; }
         <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
         </button>
-        <span class="mic-caption" id="mic-caption" hidden>Tap to speak</span>
+        <span class="mic-caption" id="mic-caption" hidden>Tap to speak instead of typing</span>
       </div>
       <div class="dictate" id="dictate" hidden role="dialog" aria-label="Speak your question">
         <div class="dictate-hint"><span class="dot" aria-hidden="true"></span><span id="dictate-state">Listening. I stop when you pause.</span></div>
