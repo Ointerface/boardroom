@@ -435,6 +435,28 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 @keyframes bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .4; } 40% { transform: translateY(-6px); opacity: 1; } }
 
 #stage .msg { margin-bottom: .6rem; }
+.take-round { margin: 0 0 1rem; }
+.take-head { font-size: .85rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); margin: 0 0 .45rem .2rem; }
+.takes { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.take { position: relative; display: flex; gap: .7rem; align-items: flex-start; padding: .8rem .9rem .8rem 1rem; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); animation: rise .45s ease both; }
+.take::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: var(--c); }
+.take .t-icon { font-size: 1.35rem; line-height: 1.2; flex: none; }
+.take .t-body { flex: 1; min-width: 0; }
+.take .t-name { font-weight: 800; color: var(--c); font-size: 1rem; }
+.take .t-gist { font-size: 1.08rem; line-height: 1.5; color: #e6e9f3; overflow-wrap: anywhere; }
+.take .t-full { font-size: 1.05rem; line-height: 1.65; color: #e6e9f3; margin-top: .5rem; overflow-wrap: anywhere; }
+.take .t-full p + p { margin-top: .6rem; }
+.take .t-full[hidden] { display: none; }
+.take.open .t-gist { display: none; }
+.take .t-more { background: none; border: none; padding: .35rem 0 0; min-height: 36px; color: var(--accent-2); font: inherit; font-size: .98rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.discuss { position: sticky; bottom: 14px; z-index: 5; display: flex; align-items: center; gap: .8rem; margin: .4rem auto 1rem; max-width: 560px; padding: .85rem 1.1rem; border-radius: 999px; background: #0f172a; border: 2px solid var(--accent); box-shadow: 0 8px 28px rgba(0,0,0,0.45); animation: discussGlow 1.6s ease-in-out infinite; }
+.discuss[hidden] { display: none; }
+.discuss-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); flex: none; animation: discussBlink 1s ease-in-out infinite; }
+.discuss-words { display: grid; min-width: 0; }
+.discuss-words b { font-size: 1.05rem; }
+.discuss-words span { font-size: .92rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes discussBlink { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .25; transform: scale(.7); } }
+@keyframes discussGlow { 0%, 100% { box-shadow: 0 8px 28px rgba(0,0,0,0.45), 0 0 0 0 rgba(249,115,22,0.0); } 50% { box-shadow: 0 8px 28px rgba(0,0,0,0.45), 0 0 18px 2px rgba(249,115,22,0.45); } }
 .stage-next { display: flex; align-items: center; justify-content: center; gap: .6rem; color: var(--muted); font-size: 1rem; margin: .4rem 0 1rem; }
 .rounds-title { margin: 2rem 0 .8rem; font-size: 1.2rem; font-weight: 700; }
 .fold { margin-bottom: .9rem; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
@@ -748,6 +770,10 @@ footer form { display: inline; }
       <button class="stop-btn" id="stop-btn" type="button">Stop</button>
     </div>
     <div id="stage" aria-live="polite"></div>
+    <div class="discuss" id="discuss" role="status" hidden>
+      <span class="discuss-dot" aria-hidden="true"></span>
+      <div class="discuss-words"><b id="discuss-title">The board is discussing...</b><span id="discuss-sub">Please wait for the final recommendation</span></div>
+    </div>
     <div id="messages"></div>
     <div id="score-slot"></div>
     <div id="reco-slot"></div>
@@ -1185,24 +1211,60 @@ function bubble(seat, round) {
 
 function removeThinking() { if (thinkingEl) { thinkingEl.remove(); thinkingEl = null; } }
 
+// A pulsing bar tells people the board is still working, so they wait for the result.
+function discuss(title, sub) {
+  const d = $('discuss');
+  if (!d) return;
+  if (title === false) { d.hidden = true; return; }
+  if (title) $('discuss-title').textContent = title;
+  if (sub != null) $('discuss-sub').textContent = sub;
+  d.hidden = false;
+}
+const stillMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+// During the meeting each turn shows as a one-line takeaway; Read more opens the full text.
+function takeaway(seat, round, content) {
+  const stage = $('stage');
+  const r = round || 1;
+  let group = stage.querySelector('.take-round[data-r="' + r + '"]');
+  if (!group) {
+    group = document.createElement('div');
+    group.className = 'take-round';
+    group.dataset.r = String(r);
+    group.innerHTML = '<div class="take-head">Round ' + r + '</div><ul class="takes"></ul>';
+    stage.appendChild(group);
+  }
+  const p = personaOf(seat);
+  const g = gist(content);
+  const plain = String(content || '').replace(/\*\*?([^*\n]+)\*\*?/g, '$1').replace(/\s+/g, ' ').trim();
+  const li = document.createElement('li');
+  li.className = 'take';
+  li.style.setProperty('--c', (p && p.color) || seat.color || '#94a3b8');
+  li.innerHTML = '<span class="t-icon" aria-hidden="true">' + esc(p && p.icon ? p.icon : '💬') + '</span>' +
+    '<div class="t-body"><div class="t-name">' + esc(p ? p.name : seat.name) + '</div>' +
+    '<div class="t-gist">' + esc(g) + '</div><div class="t-full" hidden></div>' +
+    (g.length < plain.length - 2 ? '<button class="t-more" type="button" aria-expanded="false">Read more</button>' : '') + '</div>';
+  const more = li.querySelector('.t-more');
+  if (more) more.addEventListener('click', () => {
+    const full = li.querySelector('.t-full');
+    const open = full.hidden;
+    if (open && !full.innerHTML) full.innerHTML = toHtml(content);
+    full.hidden = !open;
+    li.classList.toggle('open', open);
+    more.textContent = open ? 'Show less' : 'Read more';
+    more.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  group.querySelector('.takes').appendChild(li);
+  return li;
+}
+
 function showThinking(agent, round) {
   removeThinking();
   if (round) setRound(round);
   const seat = seatFor(agent);
   setSpeaking(seat);
   const p = personaOf(seat);
-  thinkingEl = document.createElement('div');
-  thinkingEl.className = 'stage-next';
-  thinkingEl.style.setProperty('--c', (p && p.color) || seat.color || '#94a3b8');
-  thinkingEl.innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span>' + esc((p || seat).name) + ' is thinking</span>';
-  const stage = $('stage');
-  if (!stage.querySelector('.msg')) {
-    const b = bubble(seat, round);
-    b.classList.add('thinking');
-    b.querySelector('.text').appendChild(thinkingEl);
-    thinkingEl = b;
-  }
-  stage.appendChild(thinkingEl);
+  discuss('The board is discussing...', (p || seat).name + ' is thinking' + (round ? ', round ' + round + ' of ' + MAX_ROUNDS : ''));
 }
 
 // Replies arrive whole; reveal them word by word so the meeting reads like it is happening live.
@@ -1217,29 +1279,19 @@ function revealMessage(sender, content, meta) {
     transcript.push(p ? p.name + ' (played by ' + seat.name + ', ' + (STRENGTHS[p.strength] || '') + '): ' + content
                       : seat.name + (seat.role ? ' (' + seat.role + ')' : '') + ': ' + content);
     const el = bubble(seat, round);
-    const text = el.querySelector('.text');
+    el.querySelector('.text').innerHTML = toHtml(content);
     keepMessage(seat, round, content, el);
-    $('stage').innerHTML = '';
-    $('stage').appendChild(el);
-    showReply($('stage'));
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      text.innerHTML = toHtml(content); resolve(); return;
-    }
-    const words = content.split(/(\s+)/);
-    const step = Math.max(1, Math.ceil(words.length / 150));
-    let i = 0;
-    text.classList.add('caret');
-    const timer = setInterval(() => {
-      i = Math.min(words.length, i + step);
-      text.innerHTML = toHtml(words.slice(0, i).join(''));
-      followReply(el);
-      if (i >= words.length) { clearInterval(timer); text.classList.remove('caret'); resolve(); }
-    }, 26);
+    const line = takeaway(seat, round, content);
+    discuss('The board is discussing...', 'Please wait for the final recommendation');
+    followReply(line);
+    // A short beat between lines so each takeaway can be read as it lands.
+    setTimeout(resolve, stillMotion() ? 0 : 900);
   });
 }
 
 function note(text, isErr) {
   removeThinking();
+  if (isErr) discuss(false);
   const p = document.createElement('p');
   p.className = 'note' + (isErr ? ' err' : '');
   p.textContent = text;
@@ -1251,6 +1303,7 @@ function recoLoading(agent) {
   removeThinking();
   setSpeaking(null);
   setRound(MAX_ROUNDS, true);
+  discuss('Writing your final recommendation...', 'Counting the votes, almost there');
   const seat = seatFor(agent);
   $('reco-slot').innerHTML =
     '<section class="reco loading"><div class="eyebrow">★ Final recommendation</div>' +
@@ -1377,9 +1430,10 @@ function showReco(data, agent) {
 // Bring the final recommendation to the middle of the screen once it's ready.
 // A card taller than the screen lines up at its top instead, so its heading stays in view.
 function showFinal(el) {
+  discuss(false);
   if (!el || !el.scrollIntoView) return;
   const tall = el.getBoundingClientRect().height > (window.innerHeight || 800) * 0.8;
-  el.scrollIntoView({ block: tall ? 'start' : 'center', behavior: 'smooth' });
+  el.scrollIntoView({ block: tall ? 'start' : 'center', behavior: stillMotion() ? 'auto' : 'smooth' });
 }
 
 function voteSeat(name) {
@@ -1442,6 +1496,7 @@ function countUpVotes() {
 function finish() {
   setSpeaking(null);
   removeThinking();
+  discuss(false);
   $('stop-btn').style.display = 'none';
   const loading = document.querySelector('.reco.loading');
   if (loading) loading.remove();
@@ -1558,6 +1613,7 @@ async function start(topicOverride, shownAs) {
     $('messages').innerHTML = '';
     $('stage').innerHTML = '';
     $('stage').style.display = '';
+    discuss('The board is discussing...', 'Getting your advisors seated');
     $('rounds-slot').innerHTML = '';
     delete $('rounds-slot').dataset.built;
     $('debate-row').hidden = true;
@@ -1633,6 +1689,7 @@ function askAnother() {
 function reset(toQuestion) {
   if (source) { closedByApp = true; source.close(); }
   $('ask-again').classList.remove('show');
+  discuss(false);
   sessionId = null;
   $('meeting').style.display = 'none';
   $('setup').style.display = '';
