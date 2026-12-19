@@ -564,6 +564,7 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .fb-in[hidden] { display: none; }
 .fb-use button[aria-checked="true"] { background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00; border-color: transparent; }
 #rate-send { margin-top: .4rem; }
+.swap-hint { text-align: center; color: var(--accent-2); font-weight: 700; font-size: 1rem; margin: 1rem 0 .5rem; }
 .board-line { text-align: center; color: var(--muted); font-size: 1rem; margin: .2rem 0 -.6rem; min-height: 1.4rem; }
 .btn-primary, .btn-ghost {
   min-height: 60px; padding: .9rem 1.6rem; border-radius: 16px; font-size: 1.1rem; font-weight: 800; text-decoration: none;
@@ -735,6 +736,7 @@ footer form { display: inline; }
     <div class="step-title start-step"><span class="step-n">3</span>Start the meeting</div>
 
     <p class="board-line" id="board-line"></p>
+    <p class="swap-hint" id="swap-hint">Tap any advisor above to swap</p>
     <button id="start-btn" class="start-btn" type="button"{% if seats|length < 1 %} disabled{% endif %}>Start the meeting</button>
     <p class="start-note">{{ max_rounds }} rounds. Each advisor speaks once per round.<span id="q-left"></span></p>
     <div id="start-error" class="error" role="alert">{% if seats|length < 1 %}The boardroom isn't set up yet. Please check back soon.{% endif %}</div>
