@@ -569,7 +569,9 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .fb-in[hidden] { display: none; }
 .fb-use button[aria-checked="true"] { background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00; border-color: transparent; }
 #rate-send { margin-top: .4rem; }
-.swap-hint { text-align: center; color: var(--accent-2); font-weight: 700; font-size: 1.05rem; margin: 1rem 0 .5rem; }
+.swap-hint { display: block; margin: 1rem auto .5rem; min-height: 44px; padding: .5rem 1rem; background: none; border: none; text-align: center; color: var(--accent-2); font: inherit; font-weight: 700; font-size: 1.05rem; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.table-grid.spot { border-radius: 20px; outline: 3px solid var(--accent); outline-offset: 6px; animation: spot 1.6s ease; }
+@keyframes spot { 0% { box-shadow: 0 0 0 0 rgba(249,115,22,.55); } 50% { box-shadow: 0 0 0 14px rgba(249,115,22,.18); } 100% { box-shadow: 0 0 0 0 rgba(249,115,22,0); } }
 /* Labels people act on: body size or larger, bold and bright, so nobody skims past them. */
 .track-label, .qstrip-title, .more-title { color: #f1f5f9 !important; font-weight: 700 !important; font-size: 1.05rem !important; }
 .board-line { text-align: center; color: var(--muted); font-size: 1rem; margin: .2rem 0 -.6rem; min-height: 1.4rem; }
@@ -753,7 +755,7 @@ footer form { display: inline; }
     <div class="step-title start-step"><span class="step-n">3</span>Start the meeting</div>
 
     <p class="board-line" id="board-line"></p>
-    <p class="swap-hint" id="swap-hint">Tap any advisor above to swap</p>
+    <button class="swap-hint" id="swap-hint" type="button" aria-controls="table-grid"><span aria-hidden="true">↑</span> Tap any advisor above to swap</button>
     <button id="start-btn" class="start-btn" type="button"{% if seats|length < 1 %} disabled{% endif %}>Start the meeting</button>
     <p class="start-note">{{ max_rounds }} rounds. Each advisor speaks once per round.<span id="q-left"></span></p>
     <div id="start-error" class="error" role="alert">{% if seats|length < 1 %}The boardroom isn't set up yet. Please check back soon.{% endif %}</div>
@@ -2294,6 +2296,16 @@ function setupMic(input) {
       if (again) again.focus();
     });
     $('deck-close').addEventListener('click', closeDeck);
+    // "Tap any advisor above to swap" takes people back up to the advisor cards and lights them up.
+    if ($('swap-hint')) $('swap-hint').addEventListener('click', () => {
+      const grid = $('table-grid');
+      if (!grid) return;
+      const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      grid.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+      grid.classList.remove('spot'); void grid.offsetWidth; grid.classList.add('spot');
+      setTimeout(() => grid.classList.remove('spot'), 1800);
+      playSound('tick');
+    });
     setupRails();
   }
 })();
