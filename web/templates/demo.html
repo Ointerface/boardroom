@@ -627,7 +627,8 @@ footer form { display: inline; }
   .board-more { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; padding-bottom: .4rem; scrollbar-width: none; }
   .board-more::-webkit-scrollbar { display: none; }
   .board-more .chip { flex: none; white-space: nowrap; scroll-snap-align: start; }
-  .more-title::after { content: " · swipe for more"; font-weight: 500; color: var(--dim); }
+  .more-title::after { content: " · swipe →"; font-weight: 500; color: var(--dim); }
+  .qstrip-title { font-size: .95rem; }
   .progress { position: static; }
   .toast { top: calc(84px + env(safe-area-inset-top, 0px)); bottom: auto; transform: translateX(-50%) translateY(-20px); }
   .toast.show { transform: translateX(-50%) translateY(0); }
@@ -693,7 +694,7 @@ footer form { display: inline; }
     </div>
     </div>
     {% if starters or startup_starters %}
-    <div class="qstrip-title">Need an idea?</div>
+    <div class="qstrip-title">Can't think of a question? Tap one:</div>
     {% for tid, list in [('sales', starters), ('startup', startup_starters)] %}
     <div class="qstrip" data-starters="{{ tid }}"{% if tid != default_track %} hidden{% endif %} role="group" aria-label="Example questions">
       <div class="qtrack">
