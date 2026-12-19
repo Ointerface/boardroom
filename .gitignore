@@ -94,3 +94,6 @@ coverage/
 notebooks/
 scratchpad/
 logs/*.jsonl
+
+# Runtime data written by the app (ratings, feedback, beta requests)
+data/*.jsonl

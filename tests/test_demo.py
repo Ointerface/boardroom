@@ -1075,11 +1075,13 @@ class TestBetaRequests:
 
 class TestPersonalCodes:
     @pytest.fixture(autouse=True)
-    def _fresh(self, monkeypatch):
+    def _fresh(self, monkeypatch, tmp_path):
         from web import codes, demo
         codes._reset_for_tests()
         demo._request_hits.clear()
         monkeypatch.delenv("RATINGS_SHEET_URL", raising=False)
+        monkeypatch.delenv("RESEND_API_KEY", raising=False)
+        monkeypatch.setenv("DATA_DIR", str(tmp_path))
         yield
         codes._reset_for_tests()
 
@@ -1150,3 +1152,110 @@ class TestPersonalCodes:
         anon_client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
         admin = anon_client.get("/admin?tab=requests").get_data(as_text=True)
         assert code in admin and "<td>1</td>" in admin
+
+
+class TestNewCodeEmail:
+    @pytest.fixture(autouse=True)
+    def _fresh(self, monkeypatch, tmp_path):
+        from web import codes, demo, notify
+        codes._reset_for_tests()
+        demo._request_hits.clear()
+        monkeypatch.delenv("RATINGS_SHEET_URL", raising=False)
+        monkeypatch.delenv("NOTIFY_EMAIL", raising=False)
+        monkeypatch.delenv("NOTIFY_FROM", raising=False)
+        monkeypatch.setenv("DATA_DIR", str(tmp_path))
+        self.sent = []
+
+        class Now:
+            def __init__(self, target=None, args=(), **k):
+                self.target, self.args = target, args
+
+            def start(self):
+                self.target(*self.args)
+
+        monkeypatch.setattr(notify.threading, "Thread", Now)
+        yield
+        codes._reset_for_tests()
+
+    def _ask(self, c, email, name="Pat Example", company=""):
+        import re
+        page = c.get("/request-access").get_data(as_text=True)
+        token = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
+        return c.post("/request-access", data={"csrf": token, "name": name, "email": email, "company": company})
+
+    def _capture(self, monkeypatch):
+        from web import notify
+        monkeypatch.setattr(notify, "_send", lambda payload, key: self.sent.append((payload, key)))
+
+    def test_new_code_emails_raj_once(self, anon_client, monkeypatch):
+        monkeypatch.setenv("RESEND_API_KEY", "re_test_key")
+        self._capture(monkeypatch)
+        r = self._ask(anon_client, "pat@example.com", company="Acme")
+        assert r.status_code == 200 and len(self.sent) == 1
+        payload, key = self.sent[0]
+        assert key == "re_test_key"
+        assert payload["to"] == ["raj@ointerface.com"]
+        assert payload["from"] == "AI Boardroom <onboarding@resend.dev>"
+        assert payload["subject"] == "New AI Boardroom beta code: Pat Example"
+        for part in ("Name: Pat Example", "Email: pat@example.com", "Company: Acme", "Code: ", "When: "):
+            assert part in payload["text"]
+        assert "re_test_key" not in payload["text"]
+        # The same email asking again gets its code back with no second email.
+        assert self._ask(anon_client, "pat@example.com").status_code == 200
+        assert len(self.sent) == 1
+
+    def test_no_key_means_no_email_and_the_code_still_works(self, anon_client, monkeypatch):
+        monkeypatch.delenv("RESEND_API_KEY", raising=False)
+        self._capture(monkeypatch)
+        page = self._ask(anon_client, "pat@example.com").get_data(as_text=True)
+        assert "personal code" in page and self.sent == []
+
+    def test_resend_failure_does_not_break_the_request(self, anon_client, monkeypatch):
+        import urllib.error
+        from web import notify
+        monkeypatch.setenv("RESEND_API_KEY", "re_test_key")
+
+        def boom(*a, **k):
+            raise urllib.error.HTTPError(notify.RESEND_URL, 403, "Forbidden", {}, None)
+
+        monkeypatch.setattr(notify.urllib.request, "urlopen", boom)
+        r = self._ask(anon_client, "pat@example.com")
+        assert r.status_code == 200 and "personal code" in r.get_data(as_text=True)
+
+    def test_sender_and_recipient_come_from_env(self, monkeypatch):
+        from web import notify
+        monkeypatch.setenv("NOTIFY_EMAIL", "someone@ointerface.com")
+        monkeypatch.setenv("NOTIFY_FROM", "AI Boardroom <beta@ointerface.com>")
+        p = notify.build_new_code_email("Pat\nBcc: x", "pat@example.com", "", "ABCDEF-1234", 1797716946)
+        assert p["to"] == ["someone@ointerface.com"] and p["from"] == "AI Boardroom <beta@ointerface.com>"
+        assert "\n" not in p["subject"] and "Company: (none)" in p["text"]
+
+    def test_send_posts_to_resend_with_the_key_in_the_header(self, monkeypatch):
+        import json as _json
+        from web import notify
+        seen = {}
+
+        class Resp:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake(req, timeout=0):
+            seen["url"], seen["auth"] = req.full_url, req.get_header("Authorization")
+            seen["body"] = _json.loads(req.data)
+            return Resp()
+
+        monkeypatch.setattr(notify.urllib.request, "urlopen", fake)
+        assert notify._send({"to": ["a@b.c"]}, "re_k") == 200
+        assert seen == {"url": "https://api.resend.com/emails", "auth": "Bearer re_k", "body": {"to": ["a@b.c"]}}
+
+    def test_admin_says_whether_alerts_are_on(self, anon_client, monkeypatch):
+        anon_client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
+        assert "<b>off</b>" in anon_client.get("/admin?tab=requests").get_data(as_text=True).split("Email alert")[1][:60]
+        monkeypatch.setenv("RESEND_API_KEY", "re_test_key")
+        page = anon_client.get("/admin?tab=requests").get_data(as_text=True)
+        assert "<b>on</b>" in page.split("Email alert")[1][:60] and "re_test_key" not in page

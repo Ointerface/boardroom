@@ -43,6 +43,7 @@ from web import personas as persona_lib
 from web import settings as board_settings
 from web import ratings as rating_store
 from web import codes as code_store
+from web import notify
 
 # ---------------------------------------------------------------------------
 # App setup
@@ -248,6 +249,9 @@ def request_access():
                         "request.html", done=True, code="", limited=True, call_url=FREE_CALL_URL,
                         hero_title=hero_title, hero_sub=hero_sub,
                     ), 429
+                if got["new"]:
+                    # Only new codes: a repeat is the same person getting their code back.
+                    notify.new_code(form["name"], form["email"], form["company"], got["code"])
                 session.clear()
                 session.permanent = True
                 session["code"] = got["code"]
@@ -352,7 +356,7 @@ def admin():
             r["code"] = code_store.code_for(r.get("email"))
             r["used"] = code_store.cached_used(r["code"])
         return render_template("admin.html", tab="requests", requests=reqs,
-                               sheet_connected=rating_store.sheet_connected())
+                               sheet_connected=rating_store.sheet_connected(), email_alerts=notify.enabled())
     if request.method == "GET" and request.args.get("tab") == "ratings":
         return render_template("admin.html", tab="ratings", ratings=rating_store.summary(),
                                feedback=rating_store.feedback_summary(), sheet_connected=rating_store.sheet_connected())

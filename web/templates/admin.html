@@ -76,6 +76,7 @@
     <p>No requests yet. People without the password can ask for one from the sign in page.</p>
     {% endif %}
     <p style="margin-top:1rem;">Google Sheet: {% if sheet_connected %}<b>connected</b>, every request is also saved on its "Beta requests" tab{% else %}<b>not set</b>{% endif %}</p>
+    <p>Email alert for each new code: {% if email_alerts %}<b>on</b> (Resend key is set){% else %}<b>off</b> (set RESEND_API_KEY in Render to turn it on){% endif %}</p>
     <p class="hint">Each person gets a personal code at once and can start right away; free questions are counted per code. The Sheet's "Codes" tab keeps codes and counts after a restart. This list is wiped when the free server restarts, so the Sheet is the lasting copy. Each request is also written to the Render logs as a line starting with BETA_REQUEST.</p>
   </div>
   {% elif tab == 'ratings' %}
