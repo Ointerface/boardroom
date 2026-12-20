@@ -713,10 +713,10 @@ textarea#topic-input:focus { outline: none; border-color: #f59e0b; box-shadow: 0
 .after .rematch-row { margin: 0 0 1.1rem; }
 .rematch-btn { width: 100%; min-height: 54px; white-space: normal; line-height: 1.35; }
 .reco .eyebrow { scroll-margin-top: 1.2rem; }
-.reco.final.spot { border: 3px solid #f59e0b; animation: recoSpot 1s ease-in-out 3; }
+.reco.final.spot { border: 4px solid #fbbf24; box-shadow: 0 0 0 3px rgba(251,191,36,.35), 0 0 34px 6px rgba(251,191,36,.55); animation: recoSpot 1.1s ease-in-out 5; }
 @keyframes recoSpot {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0); }
-  50% { box-shadow: 0 0 0 8px rgba(245,158,11,0.35), 0 0 36px rgba(245,158,11,0.55); }
+  0%, 100% { box-shadow: 0 0 0 3px rgba(251,191,36,.35), 0 0 34px 6px rgba(251,191,36,.55); }
+  50% { box-shadow: 0 0 0 10px rgba(251,191,36,.5), 0 0 70px 18px rgba(251,191,36,.85); }
 }
 @media (prefers-reduced-motion: reduce) { .reco.final.spot { animation: none; } }
 @media (max-width: 640px) {
@@ -1569,7 +1569,8 @@ function discussReady(then) {
   $('discuss-sub').textContent = 'Taking you there now';
   d.classList.add('ready');
   clearTimeout(readyTimer);
-  readyTimer = setTimeout(() => { readyTimer = 0; then(); discuss(false); }, 1200);
+  // Hide the bar first so the page stops moving, then go to the recommendation.
+  readyTimer = setTimeout(() => { readyTimer = 0; discuss(false); then(); }, 1200);
 }
 const stillMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -1784,11 +1785,31 @@ function showReco(data, agent) {
 // Bring the final recommendation to the middle of the screen once it's ready.
 // A card taller than the screen lines up at its top instead, so its heading stays in view.
 function showFinal(el) {
-  if (!el || !el.scrollIntoView) return;
-  // Land on the "Recommendation" heading, then pulse the card for a few seconds and keep a steady border.
+  if (!el) return;
+  // Land on the "Final recommendation" heading just under the top bar, then pulse the card.
   const head = (el.querySelector && el.querySelector('.eyebrow')) || el;
-  head.scrollIntoView({ block: 'start', behavior: stillMotion() ? 'auto' : 'smooth' });
   if (el.classList && el.classList.contains('reco')) { el.classList.remove('spot'); void el.offsetWidth; el.classList.add('spot'); }
+  goTo(head);
+}
+// iPhone Safari can drop a smooth scroll when the page is still settling, so scroll by
+// the element's position and check again twice; stop if the person scrolls themselves.
+function goTo(target) {
+  let touched = false;
+  const stop = () => { touched = true; };
+  window.addEventListener('touchstart', stop, { once: true, passive: true });
+  window.addEventListener('wheel', stop, { once: true, passive: true });
+  const bar = document.querySelector('.topbar');
+  const y = () => Math.max(0, target.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0) - ((bar ? bar.offsetHeight : 0) + 14));
+  const go = (smooth) => {
+    const top = y();
+    try { window.scrollTo({ top: top, behavior: smooth && !stillMotion() ? 'smooth' : 'auto' }); } catch (e) { window.scrollTo(0, top); }
+  };
+  (window.requestAnimationFrame || setTimeout)(() => go(true));
+  [700, 1500].forEach(ms => setTimeout(() => {
+    if (touched) return;
+    const off = target.getBoundingClientRect().top - ((bar ? bar.offsetHeight : 0) + 14);
+    if (Math.abs(off) > 40) go(false);
+  }, ms));
 }
 
 function voteSeat(name) {
