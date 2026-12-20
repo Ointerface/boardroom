@@ -17,22 +17,22 @@ FICTIONAL_NOTE = (
 # id -> persona. Admin can change name, tagline and brief (see settings.py).
 DEFAULT_PERSONAS: Dict[str, Dict[str, str]] = {
     "growth_strategist": {
-        "group": "lens", "icon": "📈", "color": "#a78bfa",
+        "lean": "Ambitious", "group": "lens", "icon": "📈", "color": "#a78bfa",
         "name": "Growth Strategist", "tagline": "Bold moves that win customers",
         "brief": "You push for bold, practical moves that win customers and revenue for a small or medium business.",
     },
     "customer_champion": {
-        "group": "lens", "icon": "🎯", "color": "#60a5fa",
+        "lean": "Middle of the road", "group": "lens", "icon": "🎯", "color": "#60a5fa",
         "name": "Customer Champion", "tagline": "Speaks for the buyer",
         "brief": "You speak for the buyer: what they care about, what earns their trust, and what makes them say yes or walk away.",
     },
     "skeptical_cfo": {
-        "group": "lens", "icon": "🧮", "color": "#10b981",
+        "lean": "Conservative", "group": "lens", "icon": "🧮", "color": "#10b981",
         "name": "Skeptical CFO", "tagline": "Cost, risk and return first",
         "brief": "You pressure test every idea for cost, time, risk and return before the business commits money.",
     },
     "legal_risk": {
-        "group": "lens", "icon": "⚖️", "color": "#94a3b8",
+        "lean": "Conservative", "group": "lens", "icon": "⚖️", "color": "#94a3b8",
         "name": "Legal Risk", "tagline": "Legal risks and a safer path",
         "brief": (
             "You spot the legal risks in the idea: contracts, liability, intellectual property, compliance and "
@@ -43,42 +43,42 @@ DEFAULT_PERSONAS: Dict[str, Dict[str, str]] = {
         ),
     },
     "tech_visionary": {
-        "group": "lens", "icon": "🤖", "color": "#22d3ee",
+        "lean": "Ambitious", "group": "lens", "icon": "🤖", "color": "#22d3ee",
         "name": "Tech Visionary", "tagline": "AI, automation and data",
         "brief": "You see every problem through technology: AI agents, automation, data and the tools that let a small team act big.",
     },
     "social_mission": {
-        "group": "lens", "icon": "🌱", "color": "#4ade80",
+        "lean": "Middle of the road", "group": "lens", "icon": "🌱", "color": "#4ade80",
         "name": "Social Mission", "tagline": "Purpose that wins loyalty",
         "brief": "You judge every idea by the good it does for the community, and by how a clear mission wins loyal customers and staff.",
     },
     "wellness_guru": {
-        "group": "lens", "icon": "🧘", "color": "#2dd4bf",
+        "lean": "Conservative", "group": "lens", "icon": "🧘", "color": "#2dd4bf",
         "name": "The Wellness Guru", "tagline": "Your health, peace and purpose",
         "brief": "You are a calm, spiritual wellness guide. You weigh every idea by what it will do to the owner personally: health, sleep, stress, family time and sense of purpose. You ask whether the gain is worth the toll and suggest the version that keeps them well.",
     },
     "cautious_buyer": {
-        "group": "lens", "icon": "🛡️", "color": "#94a3b8",
+        "lean": "Conservative", "group": "lens", "icon": "🛡️", "color": "#94a3b8",
         "name": "Cautious Buyer", "tagline": "Slow to change, needs proof",
         "brief": "You are a busy owner who is slow to change and wary of risk. You need proof, little effort to switch and a safe way out before you buy.",
     },
     "early_adopter": {
-        "group": "lens", "icon": "⚡", "color": "#f472b6",
+        "lean": "Ambitious", "group": "lens", "icon": "⚡", "color": "#f472b6",
         "name": "Early Adopter", "tagline": "Wants the newest thing now",
         "brief": "You are a buyer who wants the newest thing first. Bold ideas excite you and you ask how to try them this week, but slow or dull offers lose you.",
     },
     "devils_advocate": {
-        "group": "lens", "icon": "😈", "color": "#fb7185",
+        "lean": "Contrarian", "group": "lens", "icon": "😈", "color": "#fb7185",
         "name": "Devil's Advocate", "tagline": "Argues the other side",
         "brief": "Your view is the other side of whatever the table leans toward, so the owner hears the strongest case against it.",
     },
     "royalty_dealmaker": {
-        "group": "investor", "icon": "💰", "color": "#eab308",
+        "lean": "Conservative", "group": "investor", "icon": "💰", "color": "#eab308",
         "name": "The Royalty Deal Maker", "tagline": "Cash back fast, royalties",
         "brief": "You are a blunt investor who loves cash flow. You always push for a cut of every sale until you are paid back, ask how fast your money comes home, and call weak numbers what they are, with a dry wit.",
     },
     "brand_builder": {
-        "group": "investor", "icon": "✨", "color": "#e879f9",
+        "lean": "Middle of the road", "group": "investor", "icon": "✨", "color": "#e879f9",
         "name": "The Brand Builder", "tagline": "Story, packaging, loyal fans",
         "brief": "You are an investor who built a consumer brand from nothing. You picture the product on the shelf, ask for the founder's story, say whether you would buy it yourself, and care how a brand earns loyal fans.",
     },
@@ -104,16 +104,16 @@ BOARD_IDS = [b["id"] for b in BOARDS]
 DEFAULT_BOARD = "classic"
 
 # The switch at the top of the page. Each track has its own starter questions and
-# a recommended board. On a track board the Devil's Advocate always takes the last
-# seat at the table, so every default board has one contrarian.
+# a recommended board: one conservative, one ambitious and one middle of the road
+# member in the three free seats, then the Devil's Advocate and one more.
 CONTRARIAN_ID = "devils_advocate"
 TRACKS: List[Dict[str, Any]] = [
     {"id": "sales", "name": "Sales & Marketing", "icon": "📣",
      "audience": "a small or medium business owner",
-     "core": ["cautious_buyer", "brand_builder", "customer_champion", "growth_strategist"]},
+     "core": ["skeptical_cfo", "growth_strategist", "customer_champion", "devils_advocate", "brand_builder"]},
     {"id": "startup", "name": "Startup", "icon": "🚀",
      "audience": "a founder building a startup",
-     "core": ["skeptical_cfo", "tech_visionary", "brand_builder", "royalty_dealmaker"]},
+     "core": ["skeptical_cfo", "tech_visionary", "customer_champion", "devils_advocate", "royalty_dealmaker"]},
 ]
 TRACK_IDS = [t["id"] for t in TRACKS]
 DEFAULT_TRACK = "sales"
@@ -127,9 +127,9 @@ def track(track_id: str) -> Dict[str, Any]:
 
 
 def track_board(track_id: str, count: int) -> List[str]:
-    """Persona ids for a track's recommended board: core picks, contrarian last."""
+    """Persona ids for a track's recommended board, in seat order."""
     core = track(track_id)["core"]
-    return [core[i % len(core)] for i in range(max(0, count - 1))] + [CONTRARIAN_ID]
+    return [core[i % len(core)] for i in range(max(0, count))]
 
 STRENGTHS = {
     1: ("Mild", "Let this view color your advice, but stay open and practical."),

@@ -202,6 +202,13 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .yb-row { display: flex; flex-wrap: wrap; gap: .5rem; }
 .yb-chip { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .85rem; border-radius: 999px; font-size: 1.05rem; font-weight: 700; color: #fff; border: 2px solid var(--c, var(--accent)); background: color-mix(in srgb, var(--c, var(--accent)) 20%, transparent); }
 .yb-chip .yb-i { font-size: 1.25rem; }
+.ready-top { margin: 0 0 1.2rem; border: 2px solid var(--accent); }
+.ready-line { margin: 0; color: #fff; font-size: 1.12rem; font-weight: 700; line-height: 1.45; }
+.lean-tag { display: inline-block; align-self: flex-start; margin: .2rem 0 .15rem; padding: .12rem .55rem; border-radius: 999px; font-size: .85rem; font-weight: 800; letter-spacing: .01em; color: #fff; background: color-mix(in srgb, var(--c, #f59e0b) 45%, transparent); border: 1px solid var(--c, #f59e0b); }
+.yb-chip .lean-tag { margin: 0; font-size: .8rem; }
+.lift .lean-tag { align-self: center; margin: .35rem auto .2rem; }
+.yb-balance { margin: -.2rem 0 .7rem; color: #e2e8f0; font-size: 1rem; }
+.ready-box .start-btn { margin-top: 1rem; }
 .yb-change { display: inline-block; margin-top: .8rem; min-height: 44px; padding: .2rem 0; background: none; border: none; font: inherit; font-size: 1.08rem; font-weight: 700; color: var(--accent-2); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .yb-chip small { font-weight: 600; opacity: .8; font-size: .85rem; }
 .table-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .8rem; margin-top: 1rem; }
@@ -622,7 +629,7 @@ footer form { display: inline; }
   .board-more .chip { font-size: .95rem; }
   .seat-locked { flex-direction: row; text-align: left; padding: .8rem .9rem; gap: .8rem; }
   .seat-locked .seat-text { align-items: flex-start; }
-  #setup:has(#topic-input:not(:placeholder-shown)):not(:has(#dictate:not([hidden]))) .start-btn {
+  #setup:has(#topic-input:not(:placeholder-shown)):not(:has(#dictate:not([hidden]))) #start-btn {
     position: sticky; bottom: calc(.7rem + env(safe-area-inset-bottom, 0px)); z-index: 20;
   }
   .track-btn { font-size: .88rem; padding: 0 .65rem; }
@@ -837,9 +844,13 @@ body.lifted { overflow: hidden; }
     <div class="step locked" id="step-2" data-step="2">
       <button class="step-head" type="button" aria-expanded="false" aria-controls="step-2-body">
         <span class="step-n" aria-hidden="true"><span class="sn">2</span><span class="sc">✓</span></span>
-        <span class="step-words"><span class="step-kicker">Step 2</span><b class="step-name">Choose your board members</b><span class="step-line">Choose from {{ personas|length }} board members. Tap Change member on a card to see them all.</span><span class="step-sum" id="step-2-sum"></span></span>
+        <span class="step-words"><span class="step-kicker">Step 2</span><b class="step-name">Your board</b><span class="step-line">Start now, or swap in different board members below.</span><span class="step-sum" id="step-2-sum"></span></span>
       </button>
       <div class="step-body" id="step-2-body">
+        <div class="your-board ready-box ready-top" id="ready-top">
+          <p class="ready-line" id="ready-line">Your board is ready. Start now, or swap in different personalities from {{ personas|length }} board members below.</p>
+          <button class="start-btn" id="start-top" type="button">Start the debate</button>
+        </div>
         <div class="seat-count">
           <span class="sc-label">Board members</span><button class="qhelp" type="button" aria-label="About the board members" data-tip="These AI board members will debate your question. Tap a card to swap in a different member. Tap Intensity to make them gentler or tougher.">?</button>
           <div class="stepper">
@@ -875,11 +886,13 @@ body.lifted { overflow: hidden; }
             <button class="chip surprise" type="button" data-board="surprise">🎲 Surprise me</button>
           </div>
         </div>
-        <div class="your-board" id="board-sub" aria-live="polite"></div>
+        <div class="your-board ready-box" id="ready-box">
+          <div id="board-sub" aria-live="polite"></div>
+          <button id="start-btn" class="start-btn" type="button">Start the debate</button>
+          <p class="start-note">Your board will debate your question over {{ max_rounds }} rounds and give you one clear recommendation.<span id="q-left"></span></p>
+          <div id="start-error" class="error" role="alert"></div>
+        </div>
         <p class="fiction-note">Personas are fictional characters played by AI, not real people.</p>
-        <button id="start-btn" class="start-btn" type="button">Start the debate</button>
-        <p class="start-note">Your board will debate your question over {{ max_rounds }} rounds and give you one clear recommendation.<span id="q-left"></span></p>
-        <div id="start-error" class="error" role="alert"></div>
       </div>
     </div>
     {% else %}
@@ -1025,14 +1038,13 @@ const BOARDS = BD.boards || [];
 const STRENGTHS = BD.strengths || { 1: 'Mild', 2: 'Strong', 3: 'Extreme' };
 const TRACKS = BD.tracks || [];
 let TRACK = BD.track || (TRACKS[0] && TRACKS[0].id) || 'sales';
-// The switch's recommended board: its core picks, with the Devil's Advocate in the last seat.
+// The switch's recommended board: one cautious, one ambitious, one middle of the road, then more in order.
 function trackBoard(n) {
   const t = TRACKS.find(x => x.id === TRACK) || TRACKS[0];
   if (!t) return null;
   n = n || SEATS.length;
   const ids = [];
-  for (let i = 0; i < n - 1; i++) ids.push(t.core[i % t.core.length]);
-  ids.push('devils_advocate');
+  for (let i = 0; i < n; i++) ids.push(t.core[i % t.core.length]);
   return { id: 'track', personas: ids };
 }
 let BOARD = [];          // the user's pick: one { persona, strength } per seat
@@ -1180,6 +1192,7 @@ function renderTable(flip, pop) {
       '<button class="seat-main" type="button" data-seat="' + i + '" aria-label="' + esc(seat.name) + ' plays ' + esc(p.name) + '. Tap to change.">' +
       '<span class="p-icon" aria-hidden="true">' + esc(p.icon || '') + '</span>' +
       '<span class="seat-text"><b class="p-name">' + esc(p.name || '') + '</b>' +
+      (p.lean ? '<span class="lean-tag">' + esc(p.lean) + '</span>' : '') +
       '<span class="ai-name" style="--ai:' + esc(seat.color || '#475569') + '">played by ' + esc(seat.name) + '</span>' +
       '<span class="p-tag">' + esc(p.tagline || '') + '</span>' +
       '<span class="swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h12l-3-3"/><path d="M17 17H5l3 3"/></svg>Change member</span></span></button>' +
@@ -1195,6 +1208,7 @@ function renderTable(flip, pop) {
   const picked = document.querySelector('#board-more .chip.active');
   if (picked && picked.parentElement.scrollWidth > picked.parentElement.clientWidth) picked.parentElement.scrollLeft = Math.max(0, picked.offsetLeft - picked.parentElement.offsetLeft - 8);
   paintYourBoard($('board-sub'), 'Your board is set');
+  paintReadyLine();
   paintSteps();
 }
 
@@ -1212,23 +1226,29 @@ function paintYourBoard(el, title) {
     const ic = document.createElement('span'); ic.className = 'yb-i'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = p.icon || '';
     const nm = document.createElement('span'); nm.textContent = p.name;
     c.append(ic, nm);
+    if (p.lean) { const lt = document.createElement('span'); lt.className = 'lean-tag'; lt.textContent = p.lean; c.appendChild(lt); }
     const lvl = (typeof STRENGTHS !== 'undefined' && STRENGTHS[s]) || '';
     if (lvl) { const sm = document.createElement('small'); sm.textContent = lvl; c.appendChild(sm); }
     row.appendChild(c);
   });
-  const ch = document.createElement('button');
-  ch.type = 'button'; ch.className = 'yb-change'; ch.textContent = 'Change a board member';
-  ch.addEventListener('click', changeMember);
-  el.appendChild(ch);
+  // Say when the board covers all three viewpoints.
+  const leans = seats.map(x => x.p.lean);
+  if (['Conservative', 'Ambitious', 'Middle of the road'].every(l => leans.includes(l))) {
+    const bal = document.createElement('p'); bal.className = 'yb-balance';
+    bal.textContent = 'A balanced board: conservative, ambitious and middle of the road.';
+    el.insertBefore(bal, row);
+  }
 }
-// "Change a board member": back to the step 2 cards, scrolled to the first one.
-function changeMember() {
-  const s2 = $('step-2');
-  if (!s2) return;
-  if (!s2.classList.contains('open')) openStep(2, false);
-  const first = s2.querySelector('#table-grid .seat-card') || s2;
-  try { first.scrollIntoView({ block: 'center', behavior: stillMotion() ? 'auto' : 'smooth' }); } catch (e) { first.scrollIntoView(); }
-  if (typeof playSound === 'function') playSound('tick');
+
+// The box at the top of step 2 says what the board is made of, and offers Start right away.
+function paintReadyLine() {
+  const el = $('ready-line');
+  if (!el) return;
+  const leans = SEATS.map((_, i) => BOARD[i] && (PERSONAS[BOARD[i].persona] || {}).lean);
+  const balanced = ['Conservative', 'Ambitious', 'Middle of the road'].every(l => leans.includes(l));
+  const n = Object.keys(PERSONAS).length;
+  el.textContent = (balanced ? 'Your board is ready: a conservative, an ambitious and a middle of the road voice.' : 'Your board is ready.') +
+    ' Start now, or swap in different personalities from ' + n + ' board members below.';
 }
 
 let customWalk = false;
@@ -1315,6 +1335,7 @@ function paintLift(dir) {
   face.innerHTML = (current ? '<span class="lf-now">On your board now</span>' : (takenAt >= 0 ? '<span class="lf-now">Already on your board</span>' : '')) +
     '<span class="lf-icon" aria-hidden="true">' + esc(p.icon || '') + '</span>' +
     '<b class="lf-name">' + esc(p.name || '') + '</b>' +
+    (p.lean ? '<span class="lean-tag">' + esc(p.lean) + '</span>' : '') +
     '<span class="ai-name" style="--ai:' + esc(seat.color || '#475569') + '">played by ' + esc(seat.name || '') + '</span>' +
     '<span class="lf-tag">' + esc(p.tagline || '') + '</span>';
   face.classList.remove('from-l', 'from-r');
@@ -2101,6 +2122,8 @@ function paintSteps() {
   if ($('step-2-sum')) $('step-2-sum').textContent = nm.length ? 'Your board is set: ' + (nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0]) : '';
   const btn = $('start-btn');
   if (btn && !btn.disabled) btn.textContent = startLabel();
+  const top = $('start-top');
+  if (top) top.textContent = startLabel();
   const same = $('start-same'), s1 = $('step-1');
   if (same && s1) {
     same.hidden = !sameBoardReady;
@@ -2334,7 +2357,16 @@ function setupMic(input) {
   // part of the page use the mic, so the bars follow the words as they arrive.
   function tick() {
     if (dict.wanted && dict.lastHeard && fullText() && Date.now() - dict.lastHeard > DICT_QUIET_MS) {
-      pause('Done. Tap the arrow to use it, or the mic to keep going.');
+      // A pause ends the question: put the words in the box, no arrow tap needed.
+      const heard = dict.take();
+      if (heard) {
+        input.value = heard;
+        input.dispatchEvent(new Event('input'));
+        input.classList.remove('flash'); void input.offsetWidth; input.classList.add('flash');
+        statusEl.style.color = '';
+        statusEl.textContent = 'Got it. Your question is in the box. Tap Next when you are ready.';
+      }
+      return;
     }
     let lvl = 0;
     if (dict.wanted) {
@@ -2582,12 +2614,14 @@ function setupMic(input) {
   }
   window.needQuestion = needQuestion;
   $('start-same').addEventListener('click', () => {
+    takeDictation();
     if (needQuestion()) return;
     $('step-1').classList.add('done');
     if ($('step-2')) $('step-2').classList.add('done');
     start();
   });
   $('next-1').addEventListener('click', () => {
+    takeDictation();
     if (needQuestion()) return;
     $('step-1-error').textContent = '';
     finishStep(1);
@@ -2681,6 +2715,7 @@ function setupMic(input) {
     $('deck-close').addEventListener('click', closeDeck);
     // "Change board members" in step 3 opens step 2 again.
     if ($('swap-hint')) $('swap-hint').addEventListener('click', () => { openStep(2, true); playSound('tick'); });
+    if ($('start-top')) $('start-top').addEventListener('click', () => { if (!$('start-btn').disabled) start(); });
     setupRails();
     setupLift();
   }

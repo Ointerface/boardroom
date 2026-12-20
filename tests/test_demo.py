@@ -124,7 +124,7 @@ class TestPasswordGate:
         assert sess["rounds"] == 3
         assert [x["agent"] for x in sess["seats"]] == ["claude", "gemini", "chatgpt"]
         assert sess["delay"] == 2.0
-        assert sess["seats"][2]["role"] == "Devil's Advocate"
+        assert sess["seats"][2]["role"] == "Customer Champion"
 
     def test_seat_without_key_sits_out(self, client, monkeypatch):
         from web import demo
@@ -232,9 +232,9 @@ class TestBoard:
 
     def test_default_board_is_the_sales_track(self, client, monkeypatch):
         seats = self._seats(self._start(client, monkeypatch))
-        assert [x["persona"] for x in seats] == ["cautious_buyer", "brand_builder", "devils_advocate"]
+        assert [x["persona"] for x in seats] == ["skeptical_cfo", "growth_strategist", "customer_champion"]
         assert [x["strength"] for x in seats] == [3, 3, 3]
-        assert [x["contrarian"] for x in seats] == ["", "", "tough"]
+        assert [x["contrarian"] for x in seats] == ["", "", ""]
         assert "not any real person" in seats[0]["brief"]
 
     def test_pick_personas_and_strengths(self, client, monkeypatch):
@@ -326,7 +326,7 @@ class TestBoard:
         monkeypatch.setenv("DATA_DIR", str(tmp_path))
         board_settings.save({"default_seats": 5, "free_seats": 5, "default_track": "startup"})
         seats = self._seats(self._start(client, monkeypatch))
-        assert [x["persona"] for x in seats] == ["skeptical_cfo", "tech_visionary", "brand_builder", "royalty_dealmaker", "devils_advocate"]
+        assert [x["persona"] for x in seats] == ["skeptical_cfo", "tech_visionary", "customer_champion", "devils_advocate", "royalty_dealmaker"]
         assert board_settings.sanitize({"default_seats": 9})["default_seats"] == 5
         assert board_settings.sanitize({"default_seats": "x"})["default_seats"] == 3
 
@@ -378,9 +378,9 @@ class TestBoard:
         from web import settings as board_settings
 
         monkeypatch.setenv("DATA_DIR", str(tmp_path))
-        board_settings.save({"personas": {"cautious_buyer": {"name": "Wary Owner"}}})
+        board_settings.save({"personas": {"skeptical_cfo": {"name": "Wary Owner"}}})
         seats = self._seats(self._start(client, monkeypatch))
-        assert [x["persona"] for x in seats] == ["cautious_buyer", "brand_builder", "devils_advocate"]
+        assert [x["persona"] for x in seats] == ["skeptical_cfo", "growth_strategist", "customer_champion"]
         assert seats[0]["role"] == "Wary Owner"
 
     def test_page_shows_the_board_picker(self, client, monkeypatch):
@@ -1291,10 +1291,10 @@ class TestThreeSteps:
         monkeypatch.setenv("OPENAI_API_KEY", "y")
         monkeypatch.setenv("GEMINI_API_KEY", "z")
         page = client.get("/").get_data(as_text=True)
-        for text in ("Step 1", "Step 2", "Start the debate", "What should the boardroom decide?", "Choose your board members",
+        for text in ("Step 1", "Step 2", "Start the debate", "What should the boardroom decide?",
                      "What's your question about?", "Growing my business", "Sales and marketing",
                      "Type your business question here", "Tap to speak your question", "Not sure what to ask?",
-                     "Board members", "Or choose a ready-made board", "Next: choose your board members",
+                     "Board members", "Or choose a ready-made board", "Next: choose your board members", "Your board", "Your board is ready", "swap in different personalities from 12 board members",
                      "Get a different recommendation with different board members"):
             assert text in page, text
         assert 'class="step open" id="step-1"' in page and 'class="step locked" id="step-2"' in page
@@ -1316,3 +1316,19 @@ class TestPersonaPrompts:
                 assert persona["brief"] in line and p.STRENGTHS[n][1] in line and p.FICTIONAL_NOTE in line, (pid, n)
                 lines.add(line)
             assert len(lines) == 3, pid
+
+
+class TestBalancedBoard:
+    def test_default_board_is_conservative_ambitious_middle(self):
+        from web import personas as p
+        ids = p.track_board("sales", 3)
+        leans = [p.DEFAULT_PERSONAS[i]["lean"] for i in ids]
+        assert ids == ["skeptical_cfo", "growth_strategist", "customer_champion"]
+        assert leans == ["Conservative", "Ambitious", "Middle of the road"]
+        startup = [p.DEFAULT_PERSONAS[i]["lean"] for i in p.track_board("startup", 3)]
+        assert sorted(startup) == sorted(leans)
+
+    def test_every_member_has_a_viewpoint_label(self):
+        from web import personas as p
+        for pid, persona in p.DEFAULT_PERSONAS.items():
+            assert persona.get("lean") in ("Conservative", "Ambitious", "Middle of the road", "Contrarian"), pid
