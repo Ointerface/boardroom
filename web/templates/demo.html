@@ -708,8 +708,7 @@ textarea#topic-input:focus { outline: none; border-color: #f59e0b; box-shadow: 0
 .ready-link { font-size: 1rem; color: var(--accent-2); }
 .board-more { margin-top: .7rem; }
 .board-more[hidden] { display: none !important; }
-#step-3 .board-line { margin: 0 0 1rem; color: #e2e8f0; font-size: 1.05rem; }
-#step-3 .swap-hint { margin: .9rem auto 0; font-size: 1rem; }
+#step-2 .start-btn { margin-top: 1.2rem; }
 .start-btn { width: 100%; }
 .after .rematch-row { margin: 0 0 1.1rem; }
 .rematch-btn { width: 100%; min-height: 54px; white-space: normal; line-height: 1.35; }
@@ -878,23 +877,21 @@ body.lifted { overflow: hidden; }
         </div>
         <div class="your-board" id="board-sub" aria-live="polite"></div>
         <p class="fiction-note">Personas are fictional characters played by AI, not real people.</p>
-        <button class="next-btn" id="next-2" type="button">Next: let your board debate your question</button>
+        <button id="start-btn" class="start-btn" type="button">Start the debate</button>
+        <p class="start-note">Your board will debate your question over {{ max_rounds }} rounds and give you one clear recommendation.<span id="q-left"></span></p>
+        <div id="start-error" class="error" role="alert"></div>
+      </div>
+    </div>
+    {% else %}
+    <div class="step open" id="step-2" data-step="2">
+      <div class="step-body">
+        <button id="start-btn" class="start-btn" type="button" disabled>Start the debate</button>
+        <span id="q-left" hidden></span>
+        <div id="start-error" class="error" role="alert">The boardroom isn't set up yet. Please check back soon.</div>
       </div>
     </div>
     {% endif %}
 
-    <div class="step locked" id="step-3" data-step="3">
-      <button class="step-head" type="button" aria-expanded="false" aria-controls="step-3-body">
-        <span class="step-n" aria-hidden="true"><span class="sn">3</span><span class="sc">✓</span></span>
-        <span class="step-words"><span class="step-kicker">Step 3</span><b class="step-name">Start the meeting</b><span class="step-line">Your board will debate your question and give you one clear recommendation.</span><span class="step-sum"></span></span>
-      </button>
-      <div class="step-body" id="step-3-body">
-        <div class="your-board" id="board-line"></div>
-        <button id="start-btn" class="start-btn" type="button"{% if seats|length < 1 %} disabled{% endif %}>Start the meeting</button>
-        <p class="start-note">{{ max_rounds }} rounds. Each board member speaks once per round.<span id="q-left"></span></p>
-        <div id="start-error" class="error" role="alert">{% if seats|length < 1 %}The boardroom isn't set up yet. Please check back soon.{% endif %}</div>
-      </div>
-    </div>
   </section>
   <div class="sheet" id="paid-sheet" hidden>
       <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="paid-title">
@@ -1198,7 +1195,6 @@ function renderTable(flip, pop) {
   const picked = document.querySelector('#board-more .chip.active');
   if (picked && picked.parentElement.scrollWidth > picked.parentElement.clientWidth) picked.parentElement.scrollLeft = Math.max(0, picked.offsetLeft - picked.parentElement.offsetLeft - 8);
   paintYourBoard($('board-sub'), 'Your board is set');
-  paintYourBoard($('board-line'), 'Your board is set');
   paintSteps();
 }
 
@@ -1925,8 +1921,8 @@ async function start(topicOverride, shownAs) {
   errEl.textContent = '';
   if (!topic) {
     if (fromFollow) return;
-    errEl.textContent = 'Please type or say a question first.';
-    $('topic-input').focus();
+    if (window.needQuestion && $('step-1')) { openStep(1, false); window.needQuestion(); }
+    else { errEl.textContent = 'Please type or say a question first.'; $('topic-input').focus(); }
     return;
   }
   const freeFollow = fromFollow && followsUsed < FREE_FOLLOW;
@@ -2072,7 +2068,7 @@ function differentBoard() {
 // ---------- Three steps that fold open one at a time ----------
 function startLabel() {
   const n = SEATS.length;
-  return n > 0 ? 'Start the meeting with these ' + n : 'Start the meeting';
+  return n > 0 ? 'Start the debate with these ' + n : 'Start the debate';
 }
 function boardNames() {
   return SEATS.map((_, i) => BOARD[i] && (PERSONAS[BOARD[i].persona] || {}).name).filter(Boolean);
@@ -2563,11 +2559,11 @@ function setupMic(input) {
     if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) {} }
     return true;
   }
+  window.needQuestion = needQuestion;
   $('start-same').addEventListener('click', () => {
     if (needQuestion()) return;
     $('step-1').classList.add('done');
     if ($('step-2')) $('step-2').classList.add('done');
-    openStep(3, false);
     start();
   });
   $('next-1').addEventListener('click', () => {

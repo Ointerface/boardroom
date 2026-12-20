@@ -799,7 +799,7 @@ class TestRatings:
 
     def test_page_has_stars_share_and_follow_up(self, client):
         page = client.get("/").get_data(as_text=True)
-        assert 'id="stars"' in page and 'id="share-btn"' in page and 'id="follow-btn"' in page and 'id="board-line"' in page
+        assert 'id="stars"' in page and 'id="share-btn"' in page and 'id="follow-btn"' in page and 'id="start-btn"' in page
 
 
 class TestRatingsSheet:
@@ -1291,14 +1291,14 @@ class TestThreeSteps:
         monkeypatch.setenv("OPENAI_API_KEY", "y")
         monkeypatch.setenv("GEMINI_API_KEY", "z")
         page = client.get("/").get_data(as_text=True)
-        for text in ("Step 1", "Step 2", "Step 3", "What should the boardroom decide?", "Choose your board members",
+        for text in ("Step 1", "Step 2", "Start the debate", "What should the boardroom decide?", "Choose your board members",
                      "What's your question about?", "Growing my business", "Sales and marketing",
                      "Type your business question here", "Tap to speak your question", "Not sure what to ask?",
                      "Board members", "Or choose a ready-made board", "Next: choose your board members",
                      "Get a different recommendation with different board members"):
             assert text in page, text
         assert 'class="step open" id="step-1"' in page and 'class="step locked" id="step-2"' in page
-        for gone in ("Use our pick", "Build my own", "Can't think of a question?"):
+        for gone in ("Use our pick", "Build my own", "Can't think of a question?", "Step 3", 'id="next-2"'):
             assert gone not in page, gone
 
 
