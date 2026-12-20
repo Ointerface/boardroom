@@ -202,6 +202,7 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .yb-row { display: flex; flex-wrap: wrap; gap: .5rem; }
 .yb-chip { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .85rem; border-radius: 999px; font-size: 1.05rem; font-weight: 700; color: #fff; border: 2px solid var(--c, var(--accent)); background: color-mix(in srgb, var(--c, var(--accent)) 20%, transparent); }
 .yb-chip .yb-i { font-size: 1.25rem; }
+.yb-change { display: inline-block; margin-top: .8rem; min-height: 44px; padding: .2rem 0; background: none; border: none; font: inherit; font-size: 1.08rem; font-weight: 700; color: var(--accent-2); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .yb-chip small { font-weight: 600; opacity: .8; font-size: .85rem; }
 .table-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .8rem; margin-top: 1rem; }
 .seat-card {
@@ -667,6 +668,7 @@ footer form { display: inline; }
 .step.done:not(.open) .step-line { display: none; }
 .step.done:not(.open) .step-sum:not(:empty) { display: -webkit-box; }
 .step.done:not(.open) .step-sum::after { content: " · Edit"; color: var(--accent-2); font-weight: 700; }
+#step-2.done:not(.open) .step-sum::after { content: " · Change a board member"; text-decoration: underline; text-underline-offset: 3px; }
 .step:not(.open) .step-body { display: none; }
 .step-body { padding-bottom: 1.4rem; scroll-margin-top: 1rem; }
 .step { scroll-margin-top: .75rem; }
@@ -891,7 +893,6 @@ body.lifted { overflow: hidden; }
         <button id="start-btn" class="start-btn" type="button"{% if seats|length < 1 %} disabled{% endif %}>Start the meeting</button>
         <p class="start-note">{{ max_rounds }} rounds. Each board member speaks once per round.<span id="q-left"></span></p>
         <div id="start-error" class="error" role="alert">{% if seats|length < 1 %}The boardroom isn't set up yet. Please check back soon.{% endif %}</div>
-        {% if seats|length >= 1 %}<button class="swap-hint" id="swap-hint" type="button" aria-controls="step-2">Change board members</button>{% endif %}
       </div>
     </div>
   </section>
@@ -1196,8 +1197,8 @@ function renderTable(flip, pop) {
   // On phones the ready-made boards are one swipe row; bring the picked one into view.
   const picked = document.querySelector('#board-more .chip.active');
   if (picked && picked.parentElement.scrollWidth > picked.parentElement.clientWidth) picked.parentElement.scrollLeft = Math.max(0, picked.offsetLeft - picked.parentElement.offsetLeft - 8);
-  paintYourBoard($('board-sub'), 'Your board:');
-  paintYourBoard($('board-line'), 'Your board will debate your question:');
+  paintYourBoard($('board-sub'), 'Your board is set');
+  paintYourBoard($('board-line'), 'Your board is set');
   paintSteps();
 }
 
@@ -1219,6 +1220,19 @@ function paintYourBoard(el, title) {
     if (lvl) { const sm = document.createElement('small'); sm.textContent = lvl; c.appendChild(sm); }
     row.appendChild(c);
   });
+  const ch = document.createElement('button');
+  ch.type = 'button'; ch.className = 'yb-change'; ch.textContent = 'Change a board member';
+  ch.addEventListener('click', changeMember);
+  el.appendChild(ch);
+}
+// "Change a board member": back to the step 2 cards, scrolled to the first one.
+function changeMember() {
+  const s2 = $('step-2');
+  if (!s2) return;
+  if (!s2.classList.contains('open')) openStep(2, false);
+  const first = s2.querySelector('#table-grid .seat-card') || s2;
+  try { first.scrollIntoView({ block: 'center', behavior: stillMotion() ? 'auto' : 'smooth' }); } catch (e) { first.scrollIntoView(); }
+  if (typeof playSound === 'function') playSound('tick');
 }
 
 let customWalk = false;
@@ -2067,7 +2081,7 @@ function paintSteps() {
   const q = ($('topic-input') && $('topic-input').value || '').trim();
   if ($('step-1-sum')) $('step-1-sum').textContent = q ? 'Your question: ' + q : '';
   const nm = boardNames();
-  if ($('step-2-sum')) $('step-2-sum').textContent = nm.length ? 'Your board members: ' + (nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0]) : '';
+  if ($('step-2-sum')) $('step-2-sum').textContent = nm.length ? 'Your board is set: ' + (nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0]) : '';
   const btn = $('start-btn');
   if (btn && !btn.disabled) btn.textContent = startLabel();
   const same = $('start-same'), s1 = $('step-1');
