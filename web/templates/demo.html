@@ -826,8 +826,17 @@ body.lifted { overflow: hidden; }
 /* "I'm done with my question" sits inside the question box, docked at the bottom like a send button. */
 .q-box { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .q-box textarea#topic-input { flex: none; width: 100%; }
-.q-box.has-q textarea#topic-input { padding-bottom: 5.4rem; resize: none; overflow-y: auto; min-height: 190px; scroll-padding-bottom: 5.4rem; }
-.q-box #done-q { position: absolute; left: .65rem; right: .65rem; bottom: .65rem; width: auto; margin: 0; min-height: 56px; border-radius: 13px; font-size: 1.12rem; animation: choicePop .3s ease; }
+.q-box.has-bar textarea#topic-input { padding-bottom: 5.4rem; resize: none; overflow-y: auto; min-height: 190px; scroll-padding-bottom: 5.4rem; }
+/* The record button and "I'm done" share a bar docked at the bottom of the box. */
+.q-bar { position: absolute; left: .65rem; right: .65rem; bottom: .65rem; display: flex; gap: .55rem; align-items: stretch; pointer-events: none; }
+.q-bar > * { pointer-events: auto; }
+.q-box #done-q { flex: 1; width: auto; margin: 0; min-height: 56px; border-radius: 13px; font-size: 1.12rem; animation: choicePop .3s ease; }
+#q-box .q-bar .mic-btn { flex: 1; width: auto; height: 56px; min-height: 56px; border-radius: 13px; padding: 0 1rem; gap: .6rem; display: flex; align-items: center; justify-content: center; }
+#q-box .q-bar .mic-btn[hidden] { display: none; }
+#q-box .q-bar .mic-btn svg { width: 28px; height: 28px; flex: none; }
+#q-box .q-bar .mic-btn .mic-caption { font-size: 1.1rem; font-weight: 800; color: #fff; max-width: none; }
+#q-box.has-q .q-bar .mic-btn { flex: none; width: 56px; padding: 0; }
+#q-box.has-q .q-bar .mic-btn .mic-caption { display: none; }
 @media (prefers-reduced-motion: reduce) { .q-box #done-q { animation: none; } }
 </style>
 </head>
@@ -867,12 +876,14 @@ body.lifted { overflow: hidden; }
         <div class="ask-row">
           <div class="q-box" id="q-box">
             <textarea id="topic-input" placeholder="Type your business question here" aria-label="Your business question"></textarea>
-            <button class="next-btn done-q" id="done-q" type="button" hidden>I'm done with my question</button>
+            <div class="q-bar" id="q-bar">
+              <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
+                <span class="mic-caption" id="mic-caption" hidden>Tap to speak your question</span>
+              </button>
+              <button class="next-btn done-q" id="done-q" type="button" hidden>I'm done with my question</button>
+            </div>
           </div>
-          <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
-            <span class="mic-caption" id="mic-caption" hidden>Tap to speak your question</span>
-          </button>
           <div class="dictate" id="dictate" hidden role="dialog" aria-label="Speak your question">
             <div class="dictate-hint"><span class="dot" aria-hidden="true"></span><span id="dictate-state">Listening. I stop when you pause.</span></div>
             <div class="dictate-text" id="dictate-text" aria-live="polite"></div>
@@ -2218,7 +2229,7 @@ let choiceOpen = false;
 // Grow the question box to fit the words, so nothing hides behind the button docked inside it.
 function fitBox(el) {
   if (!el || !el.style) return;
-  const box = $('q-box'), mode = box && box.classList.contains('has-q') ? 'q' : '';
+  const box = $('q-box'), mode = box && box.classList.contains('has-bar') ? 'q' : '';
   const key = mode + '|' + el.clientWidth + '|' + el.value;
   if (el.dataset.fit === key) return;
   el.dataset.fit = key;
@@ -2234,7 +2245,11 @@ function paintChoice() {
   const has = !!input.value.trim();
   if (!has) choiceOpen = false;
   done.hidden = !has || choiceOpen;
-  if ($('q-box')) $('q-box').classList.toggle('has-q', !done.hidden);
+  const qb = $('q-box'), mic = $('mic-btn');
+  if (qb) {
+    qb.classList.toggle('has-q', !done.hidden);
+    qb.classList.toggle('has-bar', !done.hidden || !!(mic && !mic.hidden));
+  }
   fitBox(input);
   box.hidden = !has || !choiceOpen;
   const st = $('swap-title'), n = SEATS.length;

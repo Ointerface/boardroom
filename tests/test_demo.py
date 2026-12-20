@@ -1312,7 +1312,7 @@ class TestThreeSteps:
             assert text in page, text
         assert '<button class="next-btn done-q" id="done-q" type="button" hidden>' in page
         assert '<div class="choice" id="choice" hidden>' in page
-        assert page.index('id="q-box"') < page.index('id="done-q"') < page.index('id="mic-btn"')
+        assert page.index('id="q-box"') < page.index('id="q-bar"') < page.index('id="mic-btn"') < page.index('id="done-q"') < page.index('id="dictate"')
 
 
 class TestPersonaPrompts:
