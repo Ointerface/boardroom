@@ -209,8 +209,9 @@ class TestMeeting:
         assert summary and summary[0]["data"]["recommendation"] == "Run a 30 day pilot."
         # Each advisor knows the others and the role, and hears who said what.
         name, prompt, messages = calls[-1]
-        assert name == "ChatGPT" and "Skeptical CFO" in prompt and "Gemini as Voice of the Customer" in prompt
-        assert "Gemini (Voice of the Customer) said:" in messages[-1]["content"]
+        assert name == "ChatGPT" and "Skeptical CFO" in prompt and "Voice of the Customer (played by Gemini)" in prompt
+        assert "Never call anyone by the AI's name" in prompt and "Do not use dashes" in prompt
+        assert "Voice of the Customer (played by Gemini) said:" in messages[-1]["content"]
 
 
 class TestBoard:
@@ -471,7 +472,7 @@ class TestBoard:
         assert "contrarian" not in msgs["Claude"]["metadata"]
         assert "Take the opposite position" in prompts["ChatGPT"]
         assert "devil's advocate at this table" not in prompts["Claude"]
-        assert "ChatGPT as Skeptical CFO (the devil's advocate)" in prompts["Claude"]
+        assert "Skeptical CFO (played by ChatGPT) (the devil's advocate)" in prompts["Claude"]
 
     def test_five_seat_meeting_names_each_seat(self, monkeypatch, tmp_path):
         import asyncio
@@ -516,7 +517,7 @@ class TestBoard:
         msgs = [e for e in events if e["type"] == "message"]
         assert [m["sender"] for m in msgs] == ["Claude-1", "ChatGPT-2", "Claude-3", "ChatGPT-4", "Claude-5"]
         assert [m["metadata"]["seat"] for m in msgs] == [0, 1, 2, 3, 4]
-        assert "Claude-3 as Tech Visionary" in prompts["Claude-1"]
+        assert "Tech Visionary (played by Claude-3)" in prompts["Claude-1"]
         assert any(e["type"] == "summary" for e in events)
 
 

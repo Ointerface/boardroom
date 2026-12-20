@@ -318,7 +318,7 @@ class BaseAgent(ABC):
         for seat in self.panel:
             if seat.get("name") == sender:
                 role = seat.get("role", "")
-                return f"{sender} ({role})" if role else sender
+                return f"{role} (played by {sender})" if role else sender
         return sender
 
     async def _build_messages(self) -> List[Dict[str, str]]:
@@ -328,8 +328,8 @@ class BaseAgent(ABC):
         for m in context:
             role = "assistant" if m["sender"] == self.agent_name else "user"
             content = m["content"]
-            if role == "user" and len(self.panel) > 2:
-                # With three or more seats, say who spoke so each AI can reply by name.
+            if role == "user" and len(self.panel) > 1:
+                # Say who spoke, by seat first, so each AI replies to the seat name.
                 content = f"{self._speaker_label(m['sender'])} said:\n{content}"
             if messages and messages[-1]["role"] == role:
                 messages[-1] = {"role": role, "content": f"{messages[-1]['content']}\n\n{content}"}
@@ -404,7 +404,7 @@ class BaseAgent(ABC):
         others = [s for s in self.panel if s.get("name") != self.agent_name]
         if others:
             table = "; ".join(
-                (f"{s['name']} as {s['role']}" if s.get("role") else s["name"])
+                (f"{s['role']} (played by {s['name']})" if s.get("role") else s["name"])
                 + (" (the devil's advocate)" if s.get("contrarian") else "")
                 for s in others
             )
@@ -423,8 +423,12 @@ class BaseAgent(ABC):
             "HOW TO SPEAK:\n"
             f"- Keep each reply under {word_limit} words, in plain, warm, natural prose. "
             "One main point per turn, with a concrete example, number or next step.\n"
-            "- Address the other board members by name when you build on or push back on them. "
-            "Acknowledge their strongest point in a sentence, then add something new.\n"
+            "- Address the other board members by their seat name, for example Skeptical CFO, "
+            "when you build on or push back on them. Never call anyone by the AI's name "
+            "(Claude, Gemini, ChatGPT). Acknowledge their strongest point in a sentence, "
+            "then add something new.\n"
+            "- Open with your point. No warm-up line about your seat or about opening.\n"
+            "- Do not use dashes as punctuation; use commas or full stops.\n"
             "- Disagree directly but respectfully when warranted, and say what you would do instead.\n"
             "- No headings, no bullet lists, no step labels, no restating the question, "
             "no talk about the meeting itself.\n"
@@ -452,7 +456,9 @@ class BaseAgent(ABC):
             '"votes": [{"name": "board member name exactly as listed", "vote": "Go or Wait or No", '
             '"why": "one short sentence from that board member\'s final position"}], '
             '"agreement": "a whole number from 0 to 100 for how much the board members agree"}\n'
-            "Give one vote for every board member, judged from where each one ended the meeting."
+            "Give one vote for every board member, judged from where each one ended the meeting. "
+            "In every sentence, refer to board members by their seat (for example Skeptical CFO), "
+            "never by the AI's name (Claude, Gemini, ChatGPT)."
         )
         members = ", ".join(
             (f"{p['name']} ({p['role']})" if p.get("role") else p["name"]) for p in self.panel
