@@ -822,6 +822,13 @@ body.lifted { overflow: hidden; }
   50% { box-shadow: 0 0 0 10px rgba(34,197,94,.5), 0 0 70px 18px rgba(74,222,128,.85); }
 }
 @media (prefers-reduced-motion: reduce) { .reco.final, .reco.final .eyebrow, .reco.final.spot { animation: none; } }
+
+/* "I'm done with my question" sits inside the question box, docked at the bottom like a send button. */
+.q-box { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.q-box textarea#topic-input { flex: 1; width: 100%; }
+.q-box.has-q textarea#topic-input { padding-bottom: 4.9rem; resize: none; }
+.q-box #done-q { position: absolute; left: .65rem; right: .65rem; bottom: .65rem; width: auto; margin: 0; min-height: 56px; border-radius: 13px; font-size: 1.12rem; animation: choicePop .3s ease; }
+@media (prefers-reduced-motion: reduce) { .q-box #done-q { animation: none; } }
 </style>
 </head>
 <body>
@@ -858,7 +865,10 @@ body.lifted { overflow: hidden; }
         </div>
         <div class="step-error" id="step-1-error" role="alert"></div>
         <div class="ask-row">
-          <textarea id="topic-input" placeholder="Type your business question here" aria-label="Your business question"></textarea>
+          <div class="q-box" id="q-box">
+            <textarea id="topic-input" placeholder="Type your business question here" aria-label="Your business question"></textarea>
+            <button class="next-btn done-q" id="done-q" type="button" hidden>I'm done with my question</button>
+          </div>
           <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
             <span class="mic-caption" id="mic-caption" hidden>Tap to speak your question</span>
@@ -892,7 +902,6 @@ body.lifted { overflow: hidden; }
         </div>
         {% endif %}
         <button class="next-btn" id="start-same" type="button" hidden>Start with the same board members</button>
-        <button class="next-btn done-q" id="done-q" type="button" hidden>I'm done with my question</button>
         <div class="choice" id="choice" hidden>
           <button class="choice-btn go" id="go-start" type="button">
             <span class="choice-title">Start: have your board debate your question in real time</span>
@@ -2212,6 +2221,7 @@ function paintChoice() {
   const has = !!input.value.trim();
   if (!has) choiceOpen = false;
   done.hidden = !has || choiceOpen;
+  if ($('q-box')) $('q-box').classList.toggle('has-q', !done.hidden);
   box.hidden = !has || !choiceOpen;
   const st = $('swap-title'), n = SEATS.length;
   if (st) st.textContent = n === 1 ? 'Swap your board member' : 'Swap any of your ' + n + ' board members';
