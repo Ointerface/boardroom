@@ -375,7 +375,7 @@ class BaseAgent(ABC):
             "others skip, in a friendly tone, and agree where they are clearly right."
         ),
         "firm": (
-            "Push back on the other advisors in every reply. Name the weakest assumption "
+            "Push back on the other board members in every reply. Name the weakest assumption "
             "in what was just said and argue for a different path. Agree only when the "
             "evidence leaves no real doubt."
         ),
@@ -408,22 +408,22 @@ class BaseAgent(ABC):
                 + (" (the devil's advocate)" if s.get("contrarian") else "")
                 for s in others
             )
-            table_line = f"The other advisors at the table are {table}.\n"
+            table_line = f"The other board members at the table are {table}.\n"
         else:
             table_line = ""
         rounds = self.total_rounds or 3
         return (
-            f"You are {self.agent_name}, one of {len(self.panel)} AI advisors in a short "
+            f"You are {self.agent_name}, one of {len(self.panel)} AI board members in a short "
             f"boardroom meeting for {self._audience()}. The question is: "
             f"{safe_topic}.\n"
             f"{self._role_line()}"
             f"{table_line}"
-            f"The meeting runs exactly {rounds} rounds and every advisor speaks once per round.\n"
+            f"The meeting runs exactly {rounds} rounds and every board member speaks once per round.\n"
             "\n"
             "HOW TO SPEAK:\n"
             f"- Keep each reply under {word_limit} words, in plain, warm, natural prose. "
             "One main point per turn, with a concrete example, number or next step.\n"
-            "- Address the other advisors by name when you build on or push back on them. "
+            "- Address the other board members by name when you build on or push back on them. "
             "Acknowledge their strongest point in a sentence, then add something new.\n"
             "- Disagree directly but respectfully when warranted, and say what you would do instead.\n"
             "- No headings, no bullet lists, no step labels, no restating the question, "
@@ -441,20 +441,20 @@ class BaseAgent(ABC):
     async def summarize(self, transcript: str) -> Tuple[str, int]:
         """Write the closing recommendation from the full meeting transcript."""
         self._system_override = (
-            "You are the chair of a short boardroom meeting where AI advisors debated a "
+            "You are the chair of a short boardroom meeting where AI board members debated a "
             f"business question for {self._audience()}. Write the final "
             "recommendation for them. Be concrete, plain and brief. Do not use dashes "
             "as punctuation. Reply with JSON only, no code fences, in exactly this shape:\n"
             '{"recommendation": "one or two sentences: the decision you recommend", '
-            '"agreed": ["2 or 3 short points the advisors agreed on"], '
+            '"agreed": ["2 or 3 short points the board members agreed on"], '
             '"watch_out": "one sentence on the main risk or open disagreement", '
             '"next_steps": ["3 short, specific actions for this week or month"], '
-            '"votes": [{"name": "advisor name exactly as listed", "vote": "Go or Wait or No", '
-            '"why": "one short sentence from that advisor\'s final position"}], '
-            '"agreement": "a whole number from 0 to 100 for how much the advisors agree"}\n'
-            "Give one vote for every advisor, judged from where each one ended the meeting."
+            '"votes": [{"name": "board member name exactly as listed", "vote": "Go or Wait or No", '
+            '"why": "one short sentence from that board member\'s final position"}], '
+            '"agreement": "a whole number from 0 to 100 for how much the board members agree"}\n'
+            "Give one vote for every board member, judged from where each one ended the meeting."
         )
-        advisors = ", ".join(
+        members = ", ".join(
             (f"{p['name']} ({p['role']})" if p.get("role") else p["name"]) for p in self.panel
         )
         try:
@@ -463,7 +463,7 @@ class BaseAgent(ABC):
                     "role": "user",
                     "content": (
                         f"The question was: {self._safe_topic()}\n\n"
-                        + (f"The advisors were: {advisors}.\n\n" if advisors else "")
+                        + (f"The board members were: {members}.\n\n" if members else "")
                         + f"The meeting transcript:\n\n{transcript}\n\n"
                         "Write the final recommendation as JSON now."
                     ),

@@ -714,6 +714,35 @@ textarea#topic-input:focus { outline: none; border-color: #f59e0b; box-shadow: 0
 }
 #start-same[hidden] { display: none; }
 #step-1.same #next-1 { background: none; box-shadow: none; color: var(--accent-2); text-decoration: underline; text-underline-offset: 4px; font-size: 1.02rem; min-height: 48px; margin-top: .4rem; }
+
+/* ---------- Change member: the card lifts up and you swipe through members ---------- */
+.seat-main .swap { margin-top: .6rem; padding: .55rem 1.1rem; min-height: 44px; font-size: 1.02rem; font-weight: 800; color: #0b1222; background: var(--c); border: none; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--c) 70%, transparent); }
+.seat-main .swap svg { width: 18px; height: 18px; }
+.seat-main:hover .swap, .seat-main:active .swap { background: var(--c); filter: brightness(1.08); }
+body.lifted { overflow: hidden; }
+.lift { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 1rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); background: rgba(3,7,18,0.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.lift[hidden] { display: none; }
+.lift-card { width: min(440px, 100%); background: #151d33; border: 2px solid var(--c, var(--accent)); border-radius: 26px; padding: 1.1rem 1.1rem 1.3rem; box-shadow: 0 40px 90px -30px rgba(0,0,0,0.9), 0 0 0 6px color-mix(in srgb, var(--c, #f97316) 18%, transparent); transform-origin: var(--ox, 50%) var(--oy, 50%); }
+.lift.in .lift-card { animation: liftUp .38s cubic-bezier(.2,.9,.3,1.15) both; }
+@keyframes liftUp { from { opacity: 0; transform: translateY(40px) scale(.72); } to { opacity: 1; transform: none; } }
+.lift-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .6rem; }
+.lift-top b { font-size: 1.1rem; color: #fff; }
+.lift-x { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.06); color: #fff; font-size: 1.1rem; cursor: pointer; }
+.lift-stage { display: flex; align-items: center; gap: .4rem; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.lift-arrow { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.07); color: #fff; font-size: 1.8rem; line-height: 1; cursor: pointer; }
+.lift-face { flex: 1; min-width: 0; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .45rem; text-align: center; padding: 1rem .6rem; border-radius: 20px; background: color-mix(in srgb, var(--c, #f97316) 14%, #0f172a); border: 1.5px solid color-mix(in srgb, var(--c, #f97316) 55%, transparent); }
+.lift-face .lf-icon { font-size: 3.4rem; line-height: 1.1; }
+.lift-face .lf-name { font-size: 1.45rem; font-weight: 800; color: #fff; line-height: 1.2; }
+.lift-face .lf-tag { font-size: 1.05rem; color: #e2e8f0; line-height: 1.4; }
+.lift-face .lf-now { font-size: .85rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-2); }
+.lift-face.from-r { animation: fromR .26s ease-out both; }
+.lift-face.from-l { animation: fromL .26s ease-out both; }
+@keyframes fromR { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes fromL { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+.lift-count { text-align: center; margin-top: .7rem; color: var(--muted); font-size: .95rem; font-weight: 700; }
+.lift-hint { text-align: center; margin: .2rem 0 0; color: #cbd5e1; font-size: .98rem; }
+.lift .next-btn { margin-top: 1rem; }
+@media (prefers-reduced-motion: reduce) { .lift.in .lift-card, .lift-face.from-r, .lift-face.from-l { animation: none; } }
 </style>
 </head>
 <body>
@@ -792,7 +821,7 @@ textarea#topic-input:focus { outline: none; border-color: #f59e0b; box-shadow: 0
     <div class="step locked" id="step-2" data-step="2">
       <button class="step-head" type="button" aria-expanded="false" aria-controls="step-2-body">
         <span class="step-n" aria-hidden="true"><span class="sn">2</span><span class="sc">✓</span></span>
-        <span class="step-words"><span class="step-kicker">Step 2</span><b class="step-name">Choose your board members</b><span class="step-line">Tap a card to swap a member or make them tougher.</span><span class="step-sum" id="step-2-sum"></span></span>
+        <span class="step-words"><span class="step-kicker">Step 2</span><b class="step-name">Choose your board members</b><span class="step-line">Tap Change member to pick someone else, or tap the flames to make them tougher.</span><span class="step-sum" id="step-2-sum"></span></span>
       </button>
       <div class="step-body" id="step-2-body">
         <div class="seat-count">
@@ -855,7 +884,7 @@ textarea#topic-input:focus { outline: none; border-color: #f59e0b; box-shadow: 0
       <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="paid-title">
         <div class="sheet-lock" aria-hidden="true">🔒</div>
         <b id="paid-title">More seats are coming in a paid plan</b>
-        <p id="paid-text">Bigger boards with up to {{ max_seats }} advisors are on the way. Tell us you're interested and we'll reach out.</p>
+        <p id="paid-text">Bigger boards with up to {{ max_seats }} board members are on the way. Tell us you're interested and we'll reach out.</p>
         <a class="btn-primary" id="interest-btn" href="{{ interest_url }}" target="_blank" rel="noopener">I'm interested</a>
         <button class="sheet-close" id="paid-close" type="button">Not now</button>
       </div>
@@ -864,7 +893,7 @@ textarea#topic-input:focus { outline: none; border-color: #f59e0b; box-shadow: 0
   <div class="sheet" id="brief-sheet" hidden>
     <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="brief-title">
       <b id="brief-title">Here's what I heard</b>
-      <p class="brief-sub">Your advisors will read this short version.</p>
+      <p class="brief-sub">Your board members will read this short version.</p>
       <div class="brief-text" id="brief-text"></div>
       <textarea class="brief-edit" id="brief-edit" maxlength="2000" aria-label="Edit the short version" hidden></textarea>
       <button class="btn-primary" id="brief-go" type="button">Looks right, start</button>
@@ -947,6 +976,19 @@ textarea#topic-input:focus { outline: none; border-color: #f59e0b; box-shadow: 0
   · <form method="post" action="/logout"><button type="submit">Sign out</button></form>
 </footer>
 
+<div class="lift" id="lift" hidden role="dialog" aria-modal="true" aria-labelledby="lift-title">
+  <div class="lift-card" id="lift-card">
+    <div class="lift-top"><b id="lift-title">Change board member</b><button class="lift-x" id="lift-x" type="button" aria-label="Close">✕</button></div>
+    <div class="lift-stage" id="lift-stage">
+      <button class="lift-arrow" id="lift-prev" type="button" aria-label="Previous member">‹</button>
+      <div class="lift-face" id="lift-face" aria-live="polite"></div>
+      <button class="lift-arrow" id="lift-next" type="button" aria-label="Next member">›</button>
+    </div>
+    <div class="lift-count" id="lift-count"></div>
+    <p class="lift-hint">Swipe left or right to see other members</p>
+    <button class="next-btn" id="lift-pick" type="button">Pick this member</button>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script id="seats-data" type="application/json">{{ seats|tojson }}</script>
@@ -1007,7 +1049,7 @@ const UNLIMITED = {{ 'true' if unlimited else 'false' }};  // signed in to the a
 const FREE_FOLLOW = {{ free_followups|int }};  // follow-ups per meeting that don't use a free question
 let followsUsed = 0;
 const SHEET = {
-  seats: ['More seats are coming in a paid plan', "Bigger boards with up to {{ max_seats }} advisors are on the way. Tell us you're interested and we'll reach out."],
+  seats: ['More seats are coming in a paid plan', "Bigger boards with up to {{ max_seats }} board members are on the way. Tell us you're interested and we'll reach out."],
   questions: ['More questions are coming in a paid plan', "You've used your free questions in this beta. More questions are a paid option coming soon. Tell us you're interested and we'll reach out."]
 };
 // With a personal code the server counts questions for that code; with the shared
@@ -1127,7 +1169,7 @@ function renderTable(flip, pop) {
       '<span class="seat-text"><b class="p-name">' + esc(p.name || '') + '</b>' +
       '<span class="ai-name" style="--ai:' + esc(seat.color || '#475569') + '">played by ' + esc(seat.name) + '</span>' +
       '<span class="p-tag">' + esc(p.tagline || '') + '</span>' +
-      '<span class="swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Swap advisor</span></span></button>' +
+      '<span class="swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h12l-3-3"/><path d="M17 17H5l3 3"/></svg>Change member</span></span></button>' +
       '<button class="flames lvl-' + pick.strength + (pop === i ? ' pop' : '') + '" type="button" data-flames="' + i + '" aria-label="Strength ' + esc(STRENGTHS[pick.strength]) + '. Tap to change.">' +
       '<span class="fl" aria-hidden="true">' + flames(pick.strength) + '</span><span class="lvl">Intensity: ' + esc(STRENGTHS[pick.strength]) + '</span><small class="tap-hint" aria-hidden="true">Tap to change</small></button></div>';
   }).join('') + (SEATS.length >= FREE_SEATS && FREE_SEATS < SEAT_RANGE.max ?
@@ -1199,6 +1241,105 @@ function setupRails() {
   window.addEventListener('resize', () => document.querySelectorAll('.rail').forEach(updateRail));
 }
 
+// ---------- Change member: the tapped card lifts up; swipe or tap the arrows, then pick ----------
+let lift = { seat: -1, list: [], idx: 0, from: null };
+function openLift(i, fromEl) {
+  if (!BOARD[i]) return;
+  closeDeck();
+  const others = new Set(BOARD.filter((b, k) => k !== i && k < SEATS.length && b).map(b => b.persona));
+  const list = Object.keys(PERSONAS).filter(id => !others.has(id));
+  lift = { seat: i, list: list, idx: Math.max(0, list.indexOf(BOARD[i].persona)), from: fromEl || null };
+  const box = $('lift'), card = $('lift-card');
+  if (fromEl && fromEl.getBoundingClientRect) {
+    const r = fromEl.getBoundingClientRect();
+    card.style.setProperty('--ox', Math.round(r.left + r.width / 2) + 'px');
+    card.style.setProperty('--oy', Math.round(r.top + r.height / 2) + 'px');
+  }
+  $('lift-title').textContent = 'Change board member ' + (i + 1);
+  paintLift(0);
+  box.hidden = false;
+  box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
+  document.body.classList.add('lifted');
+  playSound('tick');
+  try { $('lift-pick').focus({ preventScroll: true }); } catch (e) {}
+}
+function paintLift(dir) {
+  const id = lift.list[lift.idx];
+  const p = PERSONAS[id] || {};
+  const seat = SEATS[lift.seat] || {};
+  const current = BOARD[lift.seat] && BOARD[lift.seat].persona === id;
+  const face = $('lift-face');
+  $('lift-card').style.setProperty('--c', p.color || '#f97316');
+  face.innerHTML = (current ? '<span class="lf-now">On your board now</span>' : '') +
+    '<span class="lf-icon" aria-hidden="true">' + esc(p.icon || '') + '</span>' +
+    '<b class="lf-name">' + esc(p.name || '') + '</b>' +
+    '<span class="ai-name" style="--ai:' + esc(seat.color || '#475569') + '">played by ' + esc(seat.name || '') + '</span>' +
+    '<span class="lf-tag">' + esc(p.tagline || '') + '</span>';
+  face.classList.remove('from-l', 'from-r');
+  if (dir) { void face.offsetWidth; face.classList.add(dir > 0 ? 'from-r' : 'from-l'); }
+  $('lift-count').textContent = (lift.idx + 1) + ' of ' + lift.list.length;
+  $('lift-pick').textContent = current ? 'Keep ' + (p.name || 'this member') : 'Pick ' + (p.name || 'this member');
+}
+function moveLift(d) {
+  if (lift.seat < 0 || !lift.list.length) return;
+  lift.idx = (lift.idx + d + lift.list.length) % lift.list.length;
+  paintLift(d);
+  playSound('tick');
+}
+function closeLift(focusSeat) {
+  const box = $('lift');
+  if (!box || box.hidden) return;
+  box.hidden = true;
+  box.classList.remove('in');
+  document.body.classList.remove('lifted');
+  const i = lift.seat;
+  lift.seat = -1;
+  if (focusSeat !== false) { const again = document.querySelector('[data-seat="' + i + '"]'); if (again) again.focus(); }
+}
+function pickLift() {
+  const i = lift.seat;
+  if (i < 0 || !BOARD[i]) return;
+  const id = lift.list[lift.idx];
+  const changed = BOARD[i].persona !== id;
+  BOARD[i].persona = id;
+  closeLift(false);
+  renderTable(changed ? [i] : null);
+  const again = document.querySelector('[data-seat="' + i + '"]');
+  if (again) again.focus();
+  if (changed) toast((PERSONAS[id] || {}).name + ' joined your board');
+}
+function setupLift() {
+  const box = $('lift');
+  if (!box) return;
+  $('lift-prev').addEventListener('click', () => moveLift(-1));
+  $('lift-next').addEventListener('click', () => moveLift(1));
+  $('lift-pick').addEventListener('click', pickLift);
+  $('lift-x').addEventListener('click', () => closeLift());
+  box.addEventListener('click', (e) => { if (e.target === box) closeLift(); });
+  document.addEventListener('keydown', (e) => {
+    if (box.hidden) return;
+    if (e.key === 'Escape') closeLift();
+    else if (e.key === 'ArrowLeft') moveLift(-1);
+    else if (e.key === 'ArrowRight') moveLift(1);
+  });
+  // Swipe left or right on the card.
+  const stage = $('lift-stage');
+  let x0 = null, y0 = null;
+  stage.addEventListener('touchstart', (e) => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+  stage.addEventListener('touchend', (e) => {
+    if (x0 === null) return;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) moveLift(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  stage.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { x0 = e.clientX; y0 = e.clientY; } });
+  stage.addEventListener('pointerup', (e) => {
+    if (e.pointerType !== 'mouse' || x0 === null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) moveLift(dx < 0 ? 1 : -1);
+  });
+}
 function closeDeck() { deckSeat = -1; customWalk = false; if ($('deck')) $('deck').hidden = true; }
 
 function personaOf(seat) {
@@ -1590,7 +1731,7 @@ function showReco(data, agent) {
   showScore(data);
   buildFolds();
   const votes = (data.votes || []).map(v => '* ' + v.name + ': ' + voteWord(v.vote) + (v.why ? ' (' + v.why + ')' : '')).join('\n');
-  if (votes) recoText = 'Advisor votes:\n' + votes + (data.agreement != null ? '\nAgreement: ' + data.agreement + '%' : '') + '\n\n' + recoText;
+  if (votes) recoText = 'Board member votes:\n' + votes + (data.agreement != null ? '\nAgreement: ' + data.agreement + '%' : '') + '\n\n' + recoText;
   const finalEl = $('reco-slot').firstChild || $('score-slot').firstChild;
   discussReady(() => showFinal(finalEl));
 }
@@ -1642,7 +1783,7 @@ function showScore(data) {
       '<div class="meter-bar" role="img" aria-label="' + word + ', ' + a + ' percent"><i style="width:' + a + '%; --full:' + (a ? (10000 / a) : 100) + '%"></i></div></div>';
   }
   setTimeout(countUpVotes, 0);
-  $('score-slot').innerHTML = '<section class="score"><div class="eyebrow">🗳️ Advisor votes <button class="qhelp" type="button" aria-label="About the votes" data-tip="Each advisor votes Yes, Not yet or No on your question. The final recommendation sums up where they landed.">?</button></div>' + tally + rows + meter + '</section>';
+  $('score-slot').innerHTML = '<section class="score"><div class="eyebrow">🗳️ Board member votes <button class="qhelp" type="button" aria-label="About the votes" data-tip="Each board member votes Yes, Not yet or No on your question. The final recommendation sums up where they landed.">?</button></div>' + tally + rows + meter + '</section>';
 }
 
 // The vote numbers tick up from zero, one vote at a time.
@@ -1690,7 +1831,7 @@ async function askBrief(topic) {
     if (res.status === 401) { window.location.href = '/login'; return; }
     const d = await res.json().catch(() => ({}));
     if (res.ok && d.summarized && d.brief) brief = String(d.brief);
-  } catch { /* no brief: the advisors get the question as typed */ }
+  } catch { /* no brief: the board members get the question as typed */ }
   btn.disabled = false;
   btn.textContent = startLabel();
   if (!brief) { approvedBrief = { forTopic: topic, text: '' }; start(); return; }
@@ -2449,7 +2590,7 @@ function setupMic(input) {
         return;
       }
       const main = e.target.closest('[data-seat]');
-      if (main) openDeck(Number(main.dataset.seat));
+      if (main) openLift(Number(main.dataset.seat), main);
     });
     $('deck').addEventListener('click', (e) => {
       const card = e.target.closest('.persona-card');
@@ -2468,6 +2609,7 @@ function setupMic(input) {
     // "Change board members" in step 3 opens step 2 again.
     if ($('swap-hint')) $('swap-hint').addEventListener('click', () => { openStep(2, true); playSound('tick'); });
     setupRails();
+    setupLift();
   }
   paintSteps();
 })();

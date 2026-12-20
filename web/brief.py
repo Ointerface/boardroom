@@ -1,7 +1,7 @@
-"""Shrink a long question into a short brief before the advisors read it.
+"""Shrink a long question into a short brief before the board members read it.
 
 People can type or say as much as they like. Long questions get one small,
-cheap model call that turns them into a short brief; the advisors only read
+cheap model call that turns them into a short brief; the board members only read
 the brief, which keeps every meeting's cost about the same. Short questions
 skip this. The key comes only from the ANTHROPIC_API_KEY environment variable.
 """
@@ -10,7 +10,7 @@ import os
 
 from core.usage import ProviderClient
 
-BRIEF_MIN_CHARS = 500     # questions up to this long go to the advisors as typed
+BRIEF_MIN_CHARS = 500     # questions up to this long go to the board members as typed
 MAX_INPUT_CHARS = 20000   # safety guard on what one request can send (about 25 minutes of talking)
 MAX_BRIEF_WORDS = 120
 
@@ -18,7 +18,7 @@ MAX_BRIEF_WORDS = 120
 _MODELS = [m for m in [os.getenv("BRIEF_MODEL", "").strip(), "claude-haiku-5-5", "claude-haiku-4-5"] if m]
 
 _PROMPT = (
-    "Below is a question someone wants to put to a board of business advisors. "
+    "Below is a question someone wants to put to a business board. "
     "They may have typed it or spoken it, so it can ramble, repeat itself or include filler. "
     "Rewrite it as a short brief, written in first person as if they wrote it, under "
     f"{MAX_BRIEF_WORDS} words. Keep the actual decision or question they want help with, and every "

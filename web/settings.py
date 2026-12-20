@@ -262,7 +262,7 @@ def _seats_from(raw: Dict[str, Any]):
         seats.append(
             {
                 "agent": agent,
-                "role": _clean_text(item.get("role"), "Advisor", 40),
+                "role": _clean_text(item.get("role"), "Board member", 40),
                 "brief": _clean_text(item.get("brief"), "", 300),
             }
         )

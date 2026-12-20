@@ -303,16 +303,16 @@ class TestBoard:
         assert "Gemini each take" not in page
         monkeypatch.delenv("OPENAI_API_KEY")
         page = client.get("/").get_data(as_text=True)
-        assert "AI advisors debate your business question." in page
-        assert "Claude plays each advisor from a different angle." in page
+        assert "AI board members debate your business question." in page
+        assert "Claude plays each board member from a different angle." in page
 
     def test_legal_risk_advisor_can_take_a_seat(self, client, monkeypatch):
         seats = self._seats(self._start(client, monkeypatch, board=[{"persona": "legal_risk"}, {"persona": "skeptical_cfo"}, {"persona": "devils_advocate"}]))
-        assert seats[0]["role"] == "Legal Risk Advisor"
+        assert seats[0]["role"] == "Legal Risk"
         assert "not legal advice" in seats[0]["brief"]
         assert "qualified lawyer" in seats[0]["brief"]
         page = client.get("/").get_data(as_text=True)
-        assert "Legal Risk Advisor" in page and "Legal risks and a safer path" in page
+        assert "Legal Risk" in page and "Legal risks and a safer path" in page
 
     def test_same_persona_twice_is_rejected(self, client, monkeypatch):
         r = self._start(client, monkeypatch, board=[{"persona": "numbers_hawk"}, {"persona": "numbers_hawk"}, {"persona": "devils_advocate"}])
@@ -412,7 +412,7 @@ class TestBoard:
 
     @pytest.mark.parametrize("level,phrase", [
         ("gentle", "Raise thoughtful doubts"),
-        ("firm", "Push back on the other advisors in every reply"),
+        ("firm", "Push back on the other board members in every reply"),
         ("tough", "Take the opposite position"),
     ])
     def test_prompt_carries_the_level(self, level, phrase):

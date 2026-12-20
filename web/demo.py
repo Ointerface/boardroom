@@ -107,7 +107,7 @@ FREE_CALL_URL = os.getenv("FREE_CALL_URL", "https://cal.com/ointerface/15min")
 INTEREST_FORM_URL = os.getenv("INTEREST_FORM_URL", "").strip()
 POWER_HOUR_URL = os.getenv("POWER_HOUR_URL", "https://cal.com/ointerface/ai-power-hour-video")
 
-# Debates default to 3 rounds; in each round every advisor speaks once.
+# Debates default to 3 rounds; in each round every board member speaks once.
 MAX_ROUNDS = 3
 
 
@@ -372,7 +372,7 @@ def admin():
                     "rounds": f.get("rounds"),
                     "delay": f.get("delay"),
                     "seats": [
-                        {"agent": f.get(f"seat{n}_agent", "off"), "role": "Advisor", "brief": ""}
+                        {"agent": f.get(f"seat{n}_agent", "off"), "role": "Board member", "brief": ""}
                         for n in range(1, board_settings.MAX_SEATS + 1)
                     ],
                     "starters": board_settings.parse_starters(f.get("starters", "")),
@@ -837,7 +837,7 @@ def _board_seats(ais: list, board: Any, settings: Dict[str, Any]) -> list:
         if pid not in all_personas:
             raise ValueError("Please pick a persona for every seat.")
         if pid in seen:
-            raise ValueError("Each advisor needs a different persona. Please swap one of them.")
+            raise ValueError("Each board member needs a different persona. Please swap one of them.")
         seen.add(pid)
         strength = persona_lib.clamp_strength(pick.get("strength"))
         p = all_personas[pid]
@@ -873,8 +873,8 @@ def _hero_lines(seats: list, rounds: int) -> tuple:
         )
     who = names[0] if names else "AI"
     return (
-        "AI advisors debate your business question. You get one clear recommendation.",
-        who + " plays each advisor from a different angle. They challenge each other " + over + ", then vote.",
+        "AI board members debate your business question. You get one clear recommendation.",
+        who + " plays each board member from a different angle. They challenge each other " + over + ", then vote.",
     )
 
 
@@ -997,7 +997,7 @@ _brief_hits: Dict[str, list] = defaultdict(list)
 
 @app.route("/api/brief", methods=["POST"])
 def question_brief():
-    """Turn a long question into a short brief the advisors read instead."""
+    """Turn a long question into a short brief the board members read instead."""
     data = request.get_json(force=True, silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be a JSON object."}), 400

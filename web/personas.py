@@ -33,12 +33,12 @@ DEFAULT_PERSONAS: Dict[str, Dict[str, str]] = {
     },
     "legal_risk": {
         "group": "lens", "icon": "⚖️", "color": "#94a3b8",
-        "name": "Legal Risk Advisor", "tagline": "Legal risks and a safer path",
+        "name": "Legal Risk", "tagline": "Legal risks and a safer path",
         "brief": (
             "You spot the legal risks in the idea: contracts, liability, intellectual property, compliance and "
             "regulation, privacy and data, and hiring and employment. Name the biggest risks, rate each one low, "
             "medium or high, and suggest a safer legal strategy that still gets the business what it wants. "
-            "You are a fictional advisor, not a lawyer: end each turn with one short line saying this is not "
+            "You are a fictional board member, not a lawyer: end each turn with one short line saying this is not "
             "legal advice and to check with a qualified lawyer before acting."
         ),
     },
@@ -208,5 +208,5 @@ def clamp_strength(value: Any) -> int:
 
 
 def seat_brief(persona: Dict[str, str], strength: int) -> str:
-    """The brief an advisor gets for its persona and strength."""
+    """The brief a board member gets for its persona and strength."""
     return f"{persona['brief']} {STRENGTHS[strength][1]} {FICTIONAL_NOTE}"
