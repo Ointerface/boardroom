@@ -363,7 +363,7 @@ class BaseAgent(ABC):
         role = (self.role or "").replace("\n", " ").strip()[:40]
         if not role:
             return self._contrarian_line()
-        brief = (self.role_brief or "").replace("\n", " ").strip()[:700]
+        brief = (self.role_brief or "").replace("\n", " ").strip()[:1200]
         return (
             f"Your seat at the table is {role}. {brief} Argue from that seat in every "
             f"reply, and keep your advice concrete for {self._audience()}.\n"

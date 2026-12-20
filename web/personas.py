@@ -162,7 +162,7 @@ STRENGTHS = {
     3: ("Extreme", "Play this view to the hilt: stay in character, push it as far as it "
                    "sensibly goes and give ground only to a truly better argument. Stay respectful."),
 }
-DEFAULT_STRENGTH = 2
+DEFAULT_STRENGTH = 3  # Raj: start every board member at the strongest level
 
 # How many seats a board can have. Extra seats reuse the AIs that have keys.
 MIN_SEATS, MAX_SEATS, DEFAULT_SEATS = 2, 5, 3

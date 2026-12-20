@@ -232,8 +232,8 @@ class TestBoard:
     def test_default_board_is_the_sales_track(self, client, monkeypatch):
         seats = self._seats(self._start(client, monkeypatch))
         assert [x["persona"] for x in seats] == ["cautious_buyer", "brand_builder", "devils_advocate"]
-        assert [x["strength"] for x in seats] == [2, 2, 2]
-        assert [x["contrarian"] for x in seats] == ["", "", "firm"]
+        assert [x["strength"] for x in seats] == [3, 3, 3]
+        assert [x["contrarian"] for x in seats] == ["", "", "tough"]
         assert "not any real person" in seats[0]["brief"]
 
     def test_pick_personas_and_strengths(self, client, monkeypatch):
@@ -249,10 +249,10 @@ class TestBoard:
         assert "stay open" in seats[1]["brief"]
         assert [x["contrarian"] for x in seats] == ["", "", "tough"]
 
-    def test_bad_strength_falls_back_to_strong(self, client, monkeypatch):
+    def test_bad_strength_falls_back_to_strongest(self, client, monkeypatch):
         board = [{"persona": "altruist", "strength": 9}, {"persona": "profit_first"}, {"persona": "numbers_hawk", "strength": "x"}]
         seats = self._seats(self._start(client, monkeypatch, board=board))
-        assert [x["strength"] for x in seats] == [2, 2, 2]
+        assert [x["strength"] for x in seats] == [3, 3, 3]
 
     def test_unknown_persona_is_rejected(self, client, monkeypatch):
         board = [{"persona": "a_real_person"}, {"persona": "altruist"}, {"persona": "profit_first"}]
@@ -1299,3 +1299,19 @@ class TestThreeSteps:
         assert 'class="step open" id="step-1"' in page and 'class="step locked" id="step-2"' in page
         for gone in ("Use our pick", "Build my own", "Can't think of a question?"):
             assert gone not in page, gone
+
+
+class TestPersonaPrompts:
+    def test_every_brief_reaches_the_ai_whole_at_every_intensity(self):
+        from agents.base import BaseAgent
+        from web import personas as p
+        for pid, persona in p.personas(None).items():
+            lines = set()
+            for n in (1, 2, 3):
+                brief = p.seat_brief(persona, n)
+                a = BaseAgent.__new__(BaseAgent)
+                a.role, a.role_brief, a.contrarian, a.audience = persona["name"], brief, "", ""
+                line = a._role_line()
+                assert persona["brief"] in line and p.STRENGTHS[n][1] in line and p.FICTIONAL_NOTE in line, (pid, n)
+                lines.add(line)
+            assert len(lines) == 3, pid
