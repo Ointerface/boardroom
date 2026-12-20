@@ -884,9 +884,11 @@ def index():
     current = board_settings.load()
     seats = _active_seats(current)
     hero_title, hero_sub = _hero_lines(seats, current["rounds"])
-    code = _code_user() if not (_is_admin() or _password_authed()) else ""
+    admin = _is_admin()
+    code = _code_user() if not (admin or _password_authed()) else ""
     return render_template(
         "demo.html",
+        unlimited=admin,
         code_used=(code_store.used(code) if code else None),
         hero_title=hero_title,
         hero_sub=hero_sub,
@@ -902,7 +904,8 @@ def index():
         default_board=current.get("default_board", persona_lib.DEFAULT_BOARD),
         default_seats=_start_seats(current),
         free_seats=_free_seats(current),
-        free_questions=current.get("free_questions", 2),
+        # Signed in to the admin page: no question limit, for Raj's own testing.
+        free_questions=(0 if admin else current.get("free_questions", 2)),
         free_followups=current.get("free_followups", 1),
         interest_url=_interest_url(current),
         min_seats=persona_lib.MIN_SEATS,

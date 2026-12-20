@@ -911,6 +911,7 @@ function seatLabel(i) {
 
 const FREE_SEATS = Math.min(SEAT_RANGE.free || SEAT_RANGE.max, SEAT_RANGE.max);
 const FREE_Q = {{ free_questions|int }};
+const UNLIMITED = {{ 'true' if unlimited else 'false' }};  // signed in to the admin page
 const FREE_FOLLOW = {{ free_followups|int }};  // follow-ups per meeting that don't use a free question
 let followsUsed = 0;
 const SHEET = {
@@ -934,7 +935,7 @@ function showQuestionsLeft() {
   const el = $('q-left');
   if (!el) return;
   const n = questionsLeft();
-  el.textContent = n === Infinity ? '' : (n === 0 ? " You've used your free questions." : ' ' + n + ' free question' + (n === 1 ? '' : 's') + ' left.');
+  el.textContent = n === Infinity ? (UNLIMITED ? ' Admin test mode: unlimited questions.' : '') : (n === 0 ? " You've used your free questions." : ' ' + n + ' free question' + (n === 1 ? '' : 's') + ' left.');
 }
 
 function openPaid(kind) {

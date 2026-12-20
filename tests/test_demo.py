@@ -1259,3 +1259,26 @@ class TestNewCodeEmail:
         monkeypatch.setenv("RESEND_API_KEY", "re_test_key")
         page = anon_client.get("/admin?tab=requests").get_data(as_text=True)
         assert "<b>on</b>" in page.split("Email alert")[1][:60] and "re_test_key" not in page
+
+
+class TestAdminUnlimited:
+    def test_admin_browser_has_no_question_limit(self, anon_client):
+        anon_client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
+        page = anon_client.get("/").get_data(as_text=True)
+        assert "const FREE_Q = 0;" in page and "const UNLIMITED = true;" in page
+        assert "unlimited questions" in anon_client.get("/admin").get_data(as_text=True)
+
+    def test_testers_keep_the_limit(self, client):
+        page = client.get("/").get_data(as_text=True)
+        assert "const FREE_Q = 2;" in page and "const UNLIMITED = false;" in page
+
+    def test_admin_is_never_stopped_by_the_server(self, anon_client, monkeypatch):
+        from web import demo
+        anon_client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        monkeypatch.setenv("GEMINI_API_KEY", "z")
+        monkeypatch.setattr(demo, "_check_rate_limit", lambda ip: True)
+        monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
+        for _ in range(5):
+            assert anon_client.post("/api/start", json={"topic": "t"}).status_code == 200
