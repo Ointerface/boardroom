@@ -1301,6 +1301,18 @@ class TestThreeSteps:
         for gone in ("Use our pick", "Build my own", "Can't think of a question?", "Step 3", 'id="next-2"'):
             assert gone not in page, gone
 
+    def test_step_one_offers_start_or_swap(self, client, monkeypatch):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        monkeypatch.setenv("GEMINI_API_KEY", "z")
+        page = client.get("/").get_data(as_text=True)
+        for text in ("I'm done with my question", "Start: have your board debate your question in real time",
+                     "Swap any of your 3 board members", "for a marketer, a lawyer, a tech expert or other personalities.",
+                     'id="go-start"', 'id="go-change"', 'class="choice-or"'):
+            assert text in page, text
+        assert '<button class="next-btn done-q" id="done-q" type="button" hidden>' in page
+        assert '<div class="choice" id="choice" hidden>' in page
+
 
 class TestPersonaPrompts:
     def test_every_brief_reaches_the_ai_whole_at_every_intensity(self):

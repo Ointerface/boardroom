@@ -737,6 +737,24 @@ textarea#topic-input:focus { outline: none; border-color: #f59e0b; box-shadow: 0
   .more-title::after { content: none; }
 }
 #start-same[hidden] { display: none; }
+/* Step 1: "I'm done with my question", then Start or Change, with a big "or" between them. */
+#step-1:not(.same) #next-1 { display: none; }
+#step-1.same #done-q, #step-1.same #choice { display: none; }
+#done-q[hidden], #choice[hidden] { display: none; }
+.choice { display: grid; grid-template-columns: 1fr auto 1fr; gap: .9rem; align-items: stretch; margin-top: 1.2rem; animation: choicePop .35s ease; }
+@keyframes choicePop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.choice-btn { display: flex; flex-direction: column; align-items: flex-start; gap: .7rem; text-align: left; padding: 1.15rem 1.2rem; border-radius: 18px; font: inherit; cursor: pointer; min-height: 120px; }
+.choice-btn:active { transform: scale(.98); }
+.choice-btn.go { border: none; background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00; box-shadow: 0 14px 30px -12px rgba(249,115,22,.75); }
+.choice-btn.alt { background: rgba(255,255,255,.05); border: 2px solid #94a3b8; color: #fff; justify-content: center; }
+.choice-title { font-size: 1.25rem; font-weight: 900; line-height: 1.3; }
+.choice-line { font-size: 1.05rem; font-weight: 600; color: #cbd5e1; }
+.choice-or { align-self: center; justify-self: center; font-size: 1.7rem; font-weight: 900; color: var(--accent-2); text-transform: uppercase; letter-spacing: .04em; }
+.choice-board { display: flex; flex-direction: column; gap: .4rem; }
+.choice-member { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; font-size: 1.08rem; font-weight: 800; }
+.choice-btn.go .lean-tag { margin: 0; color: #1a0f00; background: rgba(255,255,255,.6); border-color: rgba(26,15,0,.3); }
+@media (prefers-reduced-motion: reduce) { .choice { animation: none; } }
+@media (max-width: 640px) { .choice { grid-template-columns: 1fr; gap: .6rem; } .choice-btn { min-height: 0; } }
 #step-1.same #next-1 { background: none; box-shadow: none; color: var(--accent-2); text-decoration: underline; text-underline-offset: 4px; font-size: 1.02rem; min-height: 48px; margin-top: .4rem; }
 
 /* ---------- Change member: the card lifts up and you swipe through members ---------- */
@@ -839,6 +857,18 @@ body.lifted { overflow: hidden; }
         </div>
         {% endif %}
         <button class="next-btn" id="start-same" type="button" hidden>Start with the same board members</button>
+        <button class="next-btn done-q" id="done-q" type="button" hidden>I'm done with my question</button>
+        <div class="choice" id="choice" hidden>
+          <button class="choice-btn go" id="go-start" type="button">
+            <span class="choice-title">Start: have your board debate your question in real time</span>
+            <span class="choice-board" id="choice-board"></span>
+          </button>
+          <div class="choice-or" aria-hidden="true">or</div>
+          <button class="choice-btn alt" id="go-change" type="button">
+            <span class="choice-title" id="swap-title">Swap any of your 3 board members</span>
+            <span class="choice-line">for a marketer, a lawyer, a tech expert or other personalities.</span>
+          </button>
+        </div>
         <button class="next-btn" id="next-1" type="button">Next: choose your board members</button>
       </div>
     </div>
@@ -2137,6 +2167,34 @@ function paintSteps() {
     s1.classList.toggle('same', sameBoardReady);
     $('next-1').textContent = sameBoardReady ? 'Or choose different board members' : 'Next: choose your board members';
   }
+  paintChoice();
+}
+// Step 1 shows "I'm done with my question" once there is text, then Start or Change.
+let choiceOpen = false;
+function paintChoice() {
+  const input = $('topic-input'), done = $('done-q'), box = $('choice');
+  if (!input || !done || !box) return;
+  const has = !!input.value.trim();
+  if (!has) choiceOpen = false;
+  done.hidden = !has || choiceOpen;
+  box.hidden = !has || !choiceOpen;
+  const st = $('swap-title'), n = SEATS.length;
+  if (st) st.textContent = n === 1 ? 'Swap your board member' : 'Swap any of your ' + n + ' board members';
+  const list = $('choice-board');
+  if (!list) return;
+  const want = SEATS.map((_, i) => BOARD[i] && BOARD[i].persona).join('|');
+  if (list.dataset.board === want) return;
+  list.dataset.board = want;
+  list.textContent = '';
+  SEATS.forEach((_, i) => {
+    const p = BOARD[i] && PERSONAS[BOARD[i].persona];
+    if (!p) return;
+    const row = document.createElement('span'); row.className = 'choice-member';
+    const nm = document.createElement('span'); nm.textContent = (p.icon ? p.icon + ' ' : '') + p.name;
+    row.appendChild(nm);
+    if (p.lean) { const lt = document.createElement('span'); lt.className = 'lean-tag'; lt.textContent = p.lean; row.appendChild(lt); }
+    list.appendChild(row);
+  });
 }
 function openStep(n, scroll) {
   document.querySelectorAll('#setup .step').forEach(st => {
@@ -2370,7 +2428,7 @@ function setupMic(input) {
         input.dispatchEvent(new Event('input'));
         input.classList.remove('flash'); void input.offsetWidth; input.classList.add('flash');
         statusEl.style.color = '';
-        statusEl.textContent = 'Got it. Your question is in the box. Tap Next when you are ready.';
+        statusEl.textContent = 'Got it. Your question is in the box. Tap "I\'m done with my question" when you are ready.';
       }
       return;
     }
@@ -2555,7 +2613,7 @@ function setupMic(input) {
     if (!text) return;
     input.value = text;
     $('start-error').textContent = '';
-    toast('Question added. Tap Next to choose your board members.');
+    toast('Question added. Tap "I\'m done with my question" when you are ready.');
   });
   panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { input.value = dict.before; close(); } });
 }
@@ -2632,6 +2690,26 @@ function setupMic(input) {
     $('step-1-error').textContent = '';
     finishStep(1);
   });
+  $('done-q').addEventListener('click', () => {
+    takeDictation();
+    if (needQuestion()) return;
+    $('step-1-error').textContent = '';
+    choiceOpen = true;
+    paintChoice();
+    playSound('tick');
+    const box = $('choice');
+    try { box.scrollIntoView({ block: 'center', behavior: stillMotion() ? 'auto' : 'smooth' }); } catch (e) {}
+  });
+  $('go-start').addEventListener('click', () => {
+    takeDictation();
+    if (needQuestion()) return;
+    $('step-1').classList.add('done');
+    if ($('step-2')) $('step-2').classList.add('done');
+    start();
+  });
+  $('go-change').addEventListener('click', () => $('next-1').click());
+  input.addEventListener('input', paintChoice);
+  setInterval(paintChoice, 500);
   if ($('next-2')) $('next-2').addEventListener('click', () => { closeDeck(); finishStep(2); });
   if ($('ready-toggle')) $('ready-toggle').addEventListener('click', () => {
     const more = $('board-more'), open = more.hidden;
