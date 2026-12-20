@@ -825,8 +825,8 @@ body.lifted { overflow: hidden; }
 
 /* "I'm done with my question" sits inside the question box, docked at the bottom like a send button. */
 .q-box { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.q-box textarea#topic-input { flex: 1; width: 100%; }
-.q-box.has-q textarea#topic-input { padding-bottom: 5.2rem; resize: none; overflow: hidden; min-height: 190px; }
+.q-box textarea#topic-input { flex: none; width: 100%; }
+.q-box.has-q textarea#topic-input { padding-bottom: 5.4rem; resize: none; overflow-y: auto; min-height: 190px; scroll-padding-bottom: 5.4rem; }
 .q-box #done-q { position: absolute; left: .65rem; right: .65rem; bottom: .65rem; width: auto; margin: 0; min-height: 56px; border-radius: 13px; font-size: 1.12rem; animation: choicePop .3s ease; }
 @media (prefers-reduced-motion: reduce) { .q-box #done-q { animation: none; } }
 </style>
@@ -2225,6 +2225,8 @@ function fitBox(el) {
   if (!mode) { if (el.style.height) el.style.height = ''; return; }
   el.style.height = 'auto';
   el.style.height = el.scrollHeight + 2 + 'px';
+  // If the box still can't show it all, scroll it so the newest words sit above the button.
+  if (el.scrollHeight > el.clientHeight) el.scrollTop = el.scrollHeight;
 }
 function paintChoice() {
   const input = $('topic-input'), done = $('done-q'), box = $('choice');
@@ -2252,6 +2254,17 @@ function paintChoice() {
     if (p.lean) { const lt = document.createElement('span'); lt.className = 'lean-tag'; lt.textContent = p.lean; row.appendChild(lt); }
     list.appendChild(row);
   });
+}
+// On a phone the keyboard covers the bottom of the screen: keep the end of the question and the
+// done button above it while typing or speaking into the box.
+function keepTypingInView(el) {
+  if (!el || document.activeElement !== el || !el.getBoundingClientRect) return;
+  if (typeof el.selectionEnd === 'number' && el.selectionEnd < el.value.length) return;
+  const vv = window.visualViewport;
+  const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+  const r = el.getBoundingClientRect();
+  const over = r.bottom + 12 - bottom;
+  if (over > 0) { try { window.scrollBy({ top: over, behavior: 'auto' }); } catch (e) { window.scrollBy(0, over); } }
 }
 function openStep(n, scroll) {
   document.querySelectorAll('#setup .step').forEach(st => {
@@ -2576,7 +2589,7 @@ function setupMic(input) {
         const heard = fullText();
         const msg = dict.fatal;
         close();
-        if (heard) input.value = heard;
+        if (heard) { input.value = heard; input.dispatchEvent(new Event('input')); }
         statusEl.style.color = '#fca5a5';
         statusEl.textContent = msg;
         return;
@@ -2669,6 +2682,7 @@ function setupMic(input) {
     close();
     if (!text) return;
     input.value = text;
+    input.dispatchEvent(new Event('input'));
     $('start-error').textContent = '';
     toast('Question added. Tap "I\'m done with my question" when you are ready.');
   });
@@ -2765,7 +2779,8 @@ function setupMic(input) {
     start();
   });
   $('go-change').addEventListener('click', () => $('next-1').click());
-  input.addEventListener('input', paintChoice);
+  input.addEventListener('input', () => { paintChoice(); keepTypingInView(input); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (document.activeElement === input) keepTypingInView(input); });
   setInterval(paintChoice, 500);
   if ($('next-2')) $('next-2').addEventListener('click', () => { closeDeck(); finishStep(2); });
   if ($('ready-toggle')) $('ready-toggle').addEventListener('click', () => {
