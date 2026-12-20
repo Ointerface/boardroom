@@ -205,7 +205,10 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .ready-top { margin: 0 0 1.2rem; border: 2px solid var(--accent); }
 .ready-line { margin: 0; color: #fff; font-size: 1.12rem; font-weight: 700; line-height: 1.45; }
 .lean-tag { display: inline-block; align-self: flex-start; margin: .2rem 0 .15rem; padding: .12rem .55rem; border-radius: 999px; font-size: .85rem; font-weight: 800; letter-spacing: .01em; color: #fff; background: color-mix(in srgb, var(--c, #f59e0b) 45%, transparent); border: 1px solid var(--c, #f59e0b); }
-.yb-chip .lean-tag { margin: 0; font-size: .8rem; }
+.yb-chip { flex-wrap: wrap; border-radius: 18px; }
+.yb-tags { flex-basis: 100%; display: flex; align-items: center; gap: .5rem; padding-left: 1.7rem; }
+.yb-chip .lean-tag { margin: 0; font-size: .8rem; white-space: nowrap; }
+.lean-tag { white-space: nowrap; }
 .lift .lean-tag { align-self: center; margin: .35rem auto .2rem; }
 .yb-balance { margin: -.2rem 0 .7rem; color: #e2e8f0; font-size: 1rem; }
 .ready-box .start-btn { margin-top: 1rem; }
@@ -1226,9 +1229,12 @@ function paintYourBoard(el, title) {
     const ic = document.createElement('span'); ic.className = 'yb-i'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = p.icon || '';
     const nm = document.createElement('span'); nm.textContent = p.name;
     c.append(ic, nm);
-    if (p.lean) { const lt = document.createElement('span'); lt.className = 'lean-tag'; lt.textContent = p.lean; c.appendChild(lt); }
+    // Name on the first line, viewpoint and intensity under it, so nothing wraps on a phone.
+    const tags = document.createElement('span'); tags.className = 'yb-tags';
+    if (p.lean) { const lt = document.createElement('span'); lt.className = 'lean-tag'; lt.textContent = p.lean; tags.appendChild(lt); }
     const lvl = (typeof STRENGTHS !== 'undefined' && STRENGTHS[s]) || '';
-    if (lvl) { const sm = document.createElement('small'); sm.textContent = lvl; c.appendChild(sm); }
+    if (lvl) { const sm = document.createElement('small'); sm.textContent = lvl; tags.appendChild(sm); }
+    if (tags.childNodes.length) c.appendChild(tags);
     row.appendChild(c);
   });
   // Say when the board covers all three viewpoints.
