@@ -743,6 +743,8 @@ body.lifted { overflow: hidden; }
 .lift-hint { text-align: center; margin: .2rem 0 0; color: #cbd5e1; font-size: .98rem; }
 .lift .next-btn { margin-top: 1rem; }
 @media (prefers-reduced-motion: reduce) { .lift.in .lift-card, .lift-face.from-r, .lift-face.from-l { animation: none; } }
+.lift-face.taken { opacity: .55; filter: grayscale(.5); }
+#lift-pick:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
 </style>
 </head>
 <body>
@@ -821,7 +823,7 @@ body.lifted { overflow: hidden; }
     <div class="step locked" id="step-2" data-step="2">
       <button class="step-head" type="button" aria-expanded="false" aria-controls="step-2-body">
         <span class="step-n" aria-hidden="true"><span class="sn">2</span><span class="sc">✓</span></span>
-        <span class="step-words"><span class="step-kicker">Step 2</span><b class="step-name">Choose your board members</b><span class="step-line">Tap Change member to pick someone else, or tap the flames to make them tougher.</span><span class="step-sum" id="step-2-sum"></span></span>
+        <span class="step-words"><span class="step-kicker">Step 2</span><b class="step-name">Choose your board members</b><span class="step-line">Choose from {{ personas|length }} board members. Tap Change member on a card to see them all.</span><span class="step-sum" id="step-2-sum"></span></span>
       </button>
       <div class="step-body" id="step-2-body">
         <div class="seat-count">
@@ -1246,8 +1248,8 @@ let lift = { seat: -1, list: [], idx: 0, from: null };
 function openLift(i, fromEl) {
   if (!BOARD[i]) return;
   closeDeck();
-  const others = new Set(BOARD.filter((b, k) => k !== i && k < SEATS.length && b).map(b => b.persona));
-  const list = Object.keys(PERSONAS).filter(id => !others.has(id));
+  // All members are in the swipe list; ones already in another seat show as taken.
+  const list = Object.keys(PERSONAS);
   lift = { seat: i, list: list, idx: Math.max(0, list.indexOf(BOARD[i].persona)), from: fromEl || null };
   const box = $('lift'), card = $('lift-card');
   if (fromEl && fromEl.getBoundingClientRect) {
@@ -1268,17 +1270,21 @@ function paintLift(dir) {
   const p = PERSONAS[id] || {};
   const seat = SEATS[lift.seat] || {};
   const current = BOARD[lift.seat] && BOARD[lift.seat].persona === id;
+  const takenAt = BOARD.findIndex((b, k) => k !== lift.seat && k < SEATS.length && b && b.persona === id);
   const face = $('lift-face');
   $('lift-card').style.setProperty('--c', p.color || '#f97316');
-  face.innerHTML = (current ? '<span class="lf-now">On your board now</span>' : '') +
+  face.classList.toggle('taken', takenAt >= 0);
+  face.innerHTML = (current ? '<span class="lf-now">On your board now</span>' : (takenAt >= 0 ? '<span class="lf-now">Already on your board</span>' : '')) +
     '<span class="lf-icon" aria-hidden="true">' + esc(p.icon || '') + '</span>' +
     '<b class="lf-name">' + esc(p.name || '') + '</b>' +
     '<span class="ai-name" style="--ai:' + esc(seat.color || '#475569') + '">played by ' + esc(seat.name || '') + '</span>' +
     '<span class="lf-tag">' + esc(p.tagline || '') + '</span>';
   face.classList.remove('from-l', 'from-r');
   if (dir) { void face.offsetWidth; face.classList.add(dir > 0 ? 'from-r' : 'from-l'); }
-  $('lift-count').textContent = (lift.idx + 1) + ' of ' + lift.list.length;
-  $('lift-pick').textContent = current ? 'Keep ' + (p.name || 'this member') : 'Pick ' + (p.name || 'this member');
+  $('lift-count').textContent = 'Board member ' + (lift.idx + 1) + ' of ' + lift.list.length;
+  const pick = $('lift-pick');
+  pick.disabled = takenAt >= 0;
+  pick.textContent = current ? 'Keep ' + (p.name || 'this member') : (takenAt >= 0 ? 'Already on your board' : 'Pick ' + (p.name || 'this member'));
 }
 function moveLift(d) {
   if (lift.seat < 0 || !lift.list.length) return;
@@ -1300,6 +1306,7 @@ function pickLift() {
   const i = lift.seat;
   if (i < 0 || !BOARD[i]) return;
   const id = lift.list[lift.idx];
+  if (BOARD.some((b, k) => k !== i && k < SEATS.length && b && b.persona === id)) return;
   const changed = BOARD[i].persona !== id;
   BOARD[i].persona = id;
   closeLift(false);

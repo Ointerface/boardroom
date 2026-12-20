@@ -239,7 +239,7 @@ class TestBoard:
     def test_pick_personas_and_strengths(self, client, monkeypatch):
         board = [
             {"persona": "royalty_dealmaker", "strength": 3},
-            {"persona": "numbers_hawk", "strength": 1},
+            {"persona": "brand_builder", "strength": 1},
             {"persona": "devils_advocate", "strength": 3},
         ]
         seats = self._seats(self._start(client, monkeypatch, board=board))
@@ -250,31 +250,31 @@ class TestBoard:
         assert [x["contrarian"] for x in seats] == ["", "", "tough"]
 
     def test_bad_strength_falls_back_to_strongest(self, client, monkeypatch):
-        board = [{"persona": "altruist", "strength": 9}, {"persona": "profit_first"}, {"persona": "numbers_hawk", "strength": "x"}]
+        board = [{"persona": "wellness_guru", "strength": 9}, {"persona": "social_mission"}, {"persona": "brand_builder", "strength": "x"}]
         seats = self._seats(self._start(client, monkeypatch, board=board))
         assert [x["strength"] for x in seats] == [3, 3, 3]
 
     def test_unknown_persona_is_rejected(self, client, monkeypatch):
-        board = [{"persona": "a_real_person"}, {"persona": "altruist"}, {"persona": "profit_first"}]
+        board = [{"persona": "a_real_person"}, {"persona": "wellness_guru"}, {"persona": "social_mission"}]
         assert self._start(client, monkeypatch, board=board).status_code == 400
 
     def test_wrong_seat_count_is_rejected(self, client, monkeypatch):
-        assert self._start(client, monkeypatch, board=[{"persona": "altruist"}]).status_code == 400
+        assert self._start(client, monkeypatch, board=[{"persona": "wellness_guru"}]).status_code == 400
 
     def test_five_seats_reuse_the_ais_in_order(self, client, monkeypatch, tmp_path):
         from web import settings as board_settings
 
         monkeypatch.setenv("DATA_DIR", str(tmp_path))
         board_settings.save({"free_seats": 5})
-        board = [{"persona": p} for p in ("growth_strategist", "customer_champion", "skeptical_cfo", "tech_visionary", "altruist")]
+        board = [{"persona": p} for p in ("growth_strategist", "customer_champion", "skeptical_cfo", "tech_visionary", "wellness_guru")]
         seats = self._seats(self._start(client, monkeypatch, board=board))
         assert [x["agent"] for x in seats] == ["claude", "gemini", "chatgpt", "claude", "gemini"]
         assert seats[3]["role"] == "Tech Visionary"
 
     def test_two_seats_and_six_seats(self, client, monkeypatch):
-        two = self._seats(self._start(client, monkeypatch, board=[{"persona": "altruist"}, {"persona": "profit_first"}]))
+        two = self._seats(self._start(client, monkeypatch, board=[{"persona": "wellness_guru"}, {"persona": "social_mission"}]))
         assert [x["agent"] for x in two] == ["claude", "gemini"]
-        six = [{"persona": "altruist"}] * 6
+        six = [{"persona": "wellness_guru"}] * 6
         assert self._start(client, monkeypatch, board=six).status_code == 400
 
     def test_one_ai_with_a_key_fills_every_seat(self, client, monkeypatch):
@@ -285,7 +285,7 @@ class TestBoard:
         monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
         monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
-        r = client.post("/api/start", json={"topic": "t", "board": [{"persona": "altruist"}, {"persona": "profit_first"}, {"persona": "numbers_hawk"}]})
+        r = client.post("/api/start", json={"topic": "t", "board": [{"persona": "wellness_guru"}, {"persona": "social_mission"}, {"persona": "brand_builder"}]})
         assert [x["agent"] for x in self._seats(r)] == ["claude", "claude", "claude"]
 
     def test_headline_names_the_ais_with_keys(self, client, monkeypatch):
@@ -315,7 +315,7 @@ class TestBoard:
         assert "Legal Risk" in page and "Legal risks and a safer path" in page
 
     def test_same_persona_twice_is_rejected(self, client, monkeypatch):
-        r = self._start(client, monkeypatch, board=[{"persona": "numbers_hawk"}, {"persona": "numbers_hawk"}, {"persona": "devils_advocate"}])
+        r = self._start(client, monkeypatch, board=[{"persona": "brand_builder"}, {"persona": "brand_builder"}, {"persona": "devils_advocate"}])
         assert r.status_code == 400
         assert "different persona" in r.get_json()["error"]
 
@@ -325,14 +325,14 @@ class TestBoard:
         monkeypatch.setenv("DATA_DIR", str(tmp_path))
         board_settings.save({"default_seats": 5, "free_seats": 5, "default_track": "startup"})
         seats = self._seats(self._start(client, monkeypatch))
-        assert [x["persona"] for x in seats] == ["numbers_hawk", "tech_mogul", "heart_investor", "skeptical_cfo", "devils_advocate"]
+        assert [x["persona"] for x in seats] == ["skeptical_cfo", "tech_visionary", "brand_builder", "royalty_dealmaker", "devils_advocate"]
         assert board_settings.sanitize({"default_seats": 9})["default_seats"] == 5
         assert board_settings.sanitize({"default_seats": "x"})["default_seats"] == 3
 
     def test_seats_past_the_free_limit_are_refused(self, client, monkeypatch, tmp_path):
         from web import settings as board_settings
 
-        four = [{"persona": p} for p in ("altruist", "profit_first", "numbers_hawk", "tech_mogul")]
+        four = [{"persona": p} for p in ("wellness_guru", "social_mission", "brand_builder", "early_adopter")]
         r = self._start(client, monkeypatch, board=four)
         assert r.status_code == 400 and "paid plan" in r.get_json()["error"]
         monkeypatch.setenv("DATA_DIR", str(tmp_path))
@@ -387,7 +387,7 @@ class TestBoard:
         monkeypatch.setenv("OPENAI_API_KEY", "y")
         page = client.get("/").get_data(as_text=True)
         assert "Pick your board" in page and "Investor Showdown" in page
-        assert 'data-persona="tech_mogul"' in page
+        assert 'data-persona="early_adopter"' in page
         assert "fictional characters played by AI, not real people" in page
 
     def test_end_of_meeting_offers_free_call_and_power_hour(self, client, monkeypatch):
@@ -563,9 +563,9 @@ class TestAdmin:
                 "starters": "Short | Full question one?\nAnother question",
                 "default_track": "startup",
                 "startup_starters": "Founder Q | Should I raise money now?",
-                "p_altruist_name": "The Giver",
-                "p_altruist_tagline": "",
-                "p_altruist_brief": "",
+                "p_wellness_guru_name": "The Giver",
+                "p_wellness_guru_tagline": "",
+                "p_wellness_guru_brief": "",
             },
         )
         assert r.status_code == 200 and "Saved" in r.get_data(as_text=True)
@@ -575,7 +575,7 @@ class TestAdmin:
         from web import settings as board_settings
 
         saved = board_settings.load()
-        assert saved["personas"] == {"altruist": {"name": "The Giver"}}
+        assert saved["personas"] == {"wellness_guru": {"name": "The Giver"}}
         assert [x["agent"] for x in saved["seats"]] == ["chatgpt", "claude"]
 
     def test_admin_save_needs_csrf(self, anon_client):

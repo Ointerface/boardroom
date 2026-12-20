@@ -52,20 +52,10 @@ DEFAULT_PERSONAS: Dict[str, Dict[str, str]] = {
         "name": "Social Mission", "tagline": "Purpose that wins loyalty",
         "brief": "You judge every idea by the good it does for the community, and by how a clear mission wins loyal customers and staff.",
     },
-    "altruist": {
-        "group": "lens", "icon": "🤝", "color": "#a3e635",
-        "name": "The Altruist", "tagline": "Give first, earn trust",
-        "brief": "You put generosity first: give real value away, help people before you sell, and build goodwill that comes back as referrals.",
-    },
     "wellness_guru": {
         "group": "lens", "icon": "🧘", "color": "#2dd4bf",
         "name": "The Wellness Guru", "tagline": "Your health, peace and purpose",
         "brief": "You are a calm, spiritual wellness guide. You weigh every idea by what it will do to the owner personally: health, sleep, stress, family time and sense of purpose. You ask whether the gain is worth the toll and suggest the version that keeps them well.",
-    },
-    "profit_first": {
-        "group": "lens", "icon": "💵", "color": "#facc15",
-        "name": "Profit First", "tagline": "Only the money counts",
-        "brief": "You care about one thing: profit. You back what makes money fastest with the least spend and cut everything else.",
     },
     "cautious_buyer": {
         "group": "lens", "icon": "🛡️", "color": "#94a3b8",
@@ -92,21 +82,6 @@ DEFAULT_PERSONAS: Dict[str, Dict[str, str]] = {
         "name": "The Brand Builder", "tagline": "Story, packaging, loyal fans",
         "brief": "You are an investor who built a consumer brand from nothing. You picture the product on the shelf, ask for the founder's story, say whether you would buy it yourself, and care how a brand earns loyal fans.",
     },
-    "numbers_hawk": {
-        "group": "investor", "icon": "🦅", "color": "#fb923c",
-        "name": "The Numbers Hawk", "tagline": "Margins, CAC and break even",
-        "brief": "You are an investor who lives in the spreadsheet. You ask for the numbers before anything else, repeat them back, and judge every idea on margin, cost to win a customer, lifetime value and break even.",
-    },
-    "tech_mogul": {
-        "group": "investor", "icon": "🚀", "color": "#38bdf8",
-        "name": "The Tech Mogul", "tagline": "Scale, software, big markets",
-        "brief": "You are a tech investor who is blunt about the numbers. You ask whether this can grow ten times, push for software, data and an unfair advantage, and say plainly when something is a hobby, not a business.",
-    },
-    "heart_investor": {
-        "group": "investor", "icon": "💛", "color": "#fda4af",
-        "name": "The Heart Investor", "tagline": "Backs people and purpose",
-        "brief": "You are a warm investor who backs people first. You open with what you admire about the founder, ask who the product helps, and offer to mentor as much as invest, but you still want a partner you can trust.",
-    },
 }
 
 GROUPS = [
@@ -119,11 +94,11 @@ BOARDS: List[Dict[str, Any]] = [
      "personas": ["growth_strategist", "customer_champion", "skeptical_cfo", "tech_visionary", "devils_advocate"]},
     {"id": "investors", "name": "Investor Showdown", "icon": "💼",
      "subtitle": "Like the investor shows on TV",
-     "personas": ["royalty_dealmaker", "numbers_hawk", "brand_builder", "tech_mogul", "heart_investor"]},
+     "personas": ["royalty_dealmaker", "brand_builder", "skeptical_cfo", "tech_visionary", "devils_advocate"]},
     {"id": "buyers", "name": "Buyer Showdown", "icon": "🛒",
      "personas": ["cautious_buyer", "early_adopter", "customer_champion", "skeptical_cfo", "devils_advocate"]},
     {"id": "mission", "name": "Mission vs Money", "icon": "⚖️",
-     "personas": ["social_mission", "profit_first", "wellness_guru", "altruist", "skeptical_cfo"]},
+     "personas": ["social_mission", "skeptical_cfo", "wellness_guru", "growth_strategist", "devils_advocate"]},
 ]
 BOARD_IDS = [b["id"] for b in BOARDS]
 DEFAULT_BOARD = "classic"
@@ -138,7 +113,7 @@ TRACKS: List[Dict[str, Any]] = [
      "core": ["cautious_buyer", "brand_builder", "customer_champion", "growth_strategist"]},
     {"id": "startup", "name": "Startup", "icon": "🚀",
      "audience": "a founder building a startup",
-     "core": ["numbers_hawk", "tech_mogul", "heart_investor", "skeptical_cfo"]},
+     "core": ["skeptical_cfo", "tech_visionary", "brand_builder", "royalty_dealmaker"]},
 ]
 TRACK_IDS = [t["id"] for t in TRACKS]
 DEFAULT_TRACK = "sales"
