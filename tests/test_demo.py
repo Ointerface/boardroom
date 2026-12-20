@@ -1282,3 +1282,20 @@ class TestAdminUnlimited:
         monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
         for _ in range(5):
             assert anon_client.post("/api/start", json={"topic": "t"}).status_code == 200
+
+
+class TestThreeSteps:
+    def test_setup_is_three_folding_steps(self, client, monkeypatch):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        monkeypatch.setenv("GEMINI_API_KEY", "z")
+        page = client.get("/").get_data(as_text=True)
+        for text in ("Step 1", "Step 2", "Step 3", "What should the boardroom decide?", "Choose your board members",
+                     "What's your question about?", "Growing my business", "Sales and marketing",
+                     "Type your business question here", "Tap to speak your question", "Not sure what to ask?",
+                     "Board members", "Or choose a ready-made board", "Next: choose your board members",
+                     "Get a different recommendation with different board members"):
+            assert text in page, text
+        assert 'class="step open" id="step-1"' in page and 'class="step locked" id="step-2"' in page
+        for gone in ("Use our pick", "Build my own", "Can't think of a question?"):
+            assert gone not in page, gone

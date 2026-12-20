@@ -641,6 +641,79 @@ footer form { display: inline; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Three step setup (iPhone first) ---------- */
+.step { border-top: 1px solid var(--line); }
+.step:first-child { border-top: none; }
+.step-head { width: 100%; display: flex; align-items: flex-start; gap: .85rem; padding: 1.15rem 0; margin: 0; background: none; border: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.step.locked .step-head { cursor: default; opacity: .55; }
+.step.open .step-head { cursor: default; }
+.step-head .step-n { width: 42px; height: 42px; font-size: 1.15rem; margin-top: .1rem; }
+.step-n .sc { display: none; }
+.step.done:not(.open) .step-n { background: var(--green); color: #052e1c; }
+.step.done:not(.open) .step-n .sn { display: none; }
+.step.done:not(.open) .step-n .sc { display: inline; }
+.step-words { display: flex; flex-direction: column; gap: .3rem; min-width: 0; flex: 1; }
+.step-kicker { font-size: .9rem; font-weight: 800; text-transform: uppercase; letter-spacing: .09em; color: var(--accent-2); }
+.step-name { font-size: 1.55rem; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; color: #fff; }
+.step-line { font-size: 1.08rem; color: #cbd5e1; line-height: 1.4; }
+.step-sum { display: none; font-size: 1.05rem; color: #e2e8f0; line-height: 1.4; overflow: hidden; display: none; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.step.done:not(.open) .step-line { display: none; }
+.step.done:not(.open) .step-sum:not(:empty) { display: -webkit-box; }
+.step.done:not(.open) .step-sum::after { content: " · Edit"; color: var(--accent-2); font-weight: 700; }
+.step:not(.open) .step-body { display: none; }
+.step-body { padding-bottom: 1.4rem; scroll-margin-top: 1rem; }
+.step { scroll-margin-top: .75rem; }
+.next-btn { display: block; width: 100%; min-height: 58px; margin-top: 1.2rem; border: none; border-radius: 16px; font: inherit; font-weight: 800; font-size: 1.15rem; background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00; cursor: pointer; box-shadow: 0 12px 28px -12px rgba(249,115,22,0.7); }
+.next-btn:active { transform: scale(.98); }
+.step-error { color: #fca5a5; font-weight: 600; min-height: 0; margin-top: .6rem; }
+.step-error:empty { display: none; }
+.track-row { margin: 0 0 1rem; }
+.track-label { display: block; margin-bottom: .55rem; }
+#track { display: flex; width: 100%; }
+#track .track-btn { flex: 1; min-height: 52px; padding: .4rem .5rem; font-size: 1.02rem; font-weight: 800; white-space: normal; line-height: 1.2; }
+.ask-row { flex-direction: column; gap: .9rem; }
+textarea#topic-input { width: 100%; background: #fdf6e3; color: #1f2937; border: 3px solid #f59e0b; caret-color: #c2410c; }
+textarea#topic-input::placeholder { color: #6b7280; opacity: 1; }
+textarea#topic-input:focus { outline: none; border-color: #f59e0b; box-shadow: 0 0 0 5px rgba(245,158,11,0.32), 0 0 26px rgba(245,158,11,0.55); }
+.mic-btn { width: 100%; height: auto; min-height: 150px; border-radius: 20px; display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 1rem; font: inherit; }
+.mic-btn:hover { transform: none; filter: brightness(1.05); }
+.mic-btn:active { transform: scale(.98); }
+.mic-btn svg { width: 56px; height: 56px; flex: none; }
+.mic-btn .mic-caption { max-width: none; font-size: 1.3rem; font-weight: 800; color: #fff; text-align: left; }
+.ex-toggle { display: block; width: 100%; margin: .9rem 0 0; min-height: 48px; padding: .5rem 0; background: none; border: none; color: #f1f5f9; font: inherit; font-weight: 700; font-size: 1.08rem; text-align: left; cursor: pointer; }
+.ex-toggle u { color: var(--accent-2); text-underline-offset: 4px; }
+.ex-list { display: grid; gap: .6rem; margin-top: .4rem; }
+.ex-list[hidden], .ex-group[hidden] { display: none; }
+.ex-group { display: grid; gap: .6rem; }
+.ex-q { width: 100%; min-height: 54px; padding: .8rem 1rem; border-radius: 14px; border: 1.5px solid rgba(249,115,22,0.45); background: rgba(249,115,22,0.08); color: #f8fafc; font: inherit; font-size: 1.05rem; font-weight: 600; text-align: left; line-height: 1.35; cursor: pointer; }
+.ex-q:active { transform: scale(.98); }
+.sc-label { font-size: 1.1rem; }
+.boards { margin-top: 1.1rem; }
+.ready-link { font-size: 1rem; color: var(--accent-2); }
+.board-more { margin-top: .7rem; }
+.board-more[hidden] { display: none !important; }
+#step-3 .board-line { margin: 0 0 1rem; color: #e2e8f0; font-size: 1.05rem; }
+#step-3 .swap-hint { margin: .9rem auto 0; font-size: 1rem; }
+.start-btn { width: 100%; }
+.after .rematch-row { margin: 0 0 1.1rem; }
+.rematch-btn { width: 100%; min-height: 54px; white-space: normal; line-height: 1.35; }
+.reco .eyebrow { scroll-margin-top: 1.2rem; }
+.reco.final.spot { border: 3px solid #f59e0b; animation: recoSpot 1s ease-in-out 3; }
+@keyframes recoSpot {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0); }
+  50% { box-shadow: 0 0 0 8px rgba(245,158,11,0.35), 0 0 36px rgba(245,158,11,0.55); }
+}
+@media (prefers-reduced-motion: reduce) { .reco.final.spot { animation: none; } }
+@media (max-width: 640px) {
+  .step-name { font-size: 1.4rem; }
+  .mic-btn { min-height: 150px; }
+  .board-more { flex-wrap: wrap; overflow: visible; }
+  .board-more .chip { white-space: normal; }
+  .more-title::after { content: none; }
+}
+#start-same[hidden] { display: none; }
+#step-1.same #next-1 { background: none; box-shadow: none; color: var(--accent-2); text-decoration: underline; text-underline-offset: 4px; font-size: 1.02rem; min-height: 48px; margin-top: .4rem; }
 </style>
 </head>
 <body>
@@ -661,104 +734,122 @@ footer form { display: inline; }
   </section>
 
   <section id="setup" class="card">
-    <label class="ask-label step-title" for="topic-input"><span class="step-n">1</span>What should the boardroom decide?</label>
-    <div class="ask-row">
-      <textarea id="topic-input" placeholder="Type your question, tap the red mic to say it, or pick one below."></textarea>
-      <div class="mic-wrap">
-        <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
-        </button>
-        <span class="mic-caption" id="mic-caption" hidden>Tap to speak instead of typing</span>
-      </div>
-      <div class="dictate" id="dictate" hidden role="dialog" aria-label="Speak your question">
-        <div class="dictate-hint"><span class="dot" aria-hidden="true"></span><span id="dictate-state">Listening. I stop when you pause.</span></div>
-        <div class="dictate-text" id="dictate-text" aria-live="polite"></div>
-        <div class="dictate-row">
-          <button class="d-btn" id="d-cancel" type="button" aria-label="Cancel and clear">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-          </button>
-          <div class="bars" id="d-bars" aria-hidden="true"></div>
-          <button class="d-btn" id="d-stop" type="button" aria-label="Stop listening">
-            <svg id="d-stop-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/></svg>
-          </button>
-          <button class="d-btn send" id="d-send" type="button" aria-label="Use this question">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-          </button>
+    <div class="step open" id="step-1" data-step="1">
+      <button class="step-head" type="button" aria-expanded="true" aria-controls="step-1-body">
+        <span class="step-n" aria-hidden="true"><span class="sn">1</span><span class="sc">✓</span></span>
+        <span class="step-words"><span class="step-kicker">Step 1</span><b class="step-name">What should the boardroom decide?</b><span class="step-line">Type or speak your business question.</span><span class="step-sum" id="step-1-sum"></span></span>
+      </button>
+      <div class="step-body" id="step-1-body">
+        <div class="track-row">
+          <span class="track-label" id="track-label">What's your question about?</span>
+          <div class="track" id="track" role="radiogroup" aria-labelledby="track-label">
+            {% for tid, tlabel in [('startup', 'Growing my business'), ('sales', 'Sales and marketing')] %}{% if tracks|selectattr('id', 'equalto', tid)|list %}
+            <button class="track-btn" type="button" role="radio" data-track="{{ tid }}" aria-checked="{{ 'true' if tid == default_track else 'false' }}">{{ tlabel }}</button>
+            {% endif %}{% endfor %}
+          </div>
         </div>
-      </div>
-    </div>
-    <div class="mic-status" id="mic-status" aria-live="polite"></div>
-    <div class="track-row">
-    <span class="track-label" id="track-label">Select the board type:</span><button class="qhelp" type="button" aria-label="What is the board type?" data-tip="Pick the kind of question you have. Each type comes with advisors suited to it.">?</button>
-    <div class="track" id="track" role="radiogroup" aria-labelledby="track-label">
-      {% for t in tracks %}
-      <button class="track-btn" type="button" role="radio" data-track="{{ t.id }}" aria-checked="{{ 'true' if t.id == default_track else 'false' }}">{{ t.icon }} {{ t.name }}</button>
-      {% endfor %}
-    </div>
-    </div>
-    {% if starters or startup_starters %}
-    <div class="qstrip-title">Can't think of a question? Tap one:</div>
-    {% for tid, list in [('sales', starters), ('startup', startup_starters)] %}
-    <div class="qstrip" data-starters="{{ tid }}"{% if tid != default_track %} hidden{% endif %} role="group" aria-label="Example questions">
-      <div class="qtrack">
-        {% for s in list %}<button class="chip qchip" type="button" data-topic="{{ s.question }}"><span>{{ s.label }}</span><span class="qgo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span></button>{% endfor %}
-      </div>
-    </div>
-    {% endfor %}
-    {% endif %}
-
-    {% if seats|length >= 1 %}
-    <div class="step-title"><span class="step-n">2</span>Pick your board, or build your own</div>
-    <div class="boards" id="boards" role="group" aria-label="Choose your board">
-      <div class="board-big">
-        <button class="chip big rec" type="button" data-board="track"><span class="big-ic" aria-hidden="true">⭐</span><b>Use our pick</b><small>Ready to go</small></button>
-        <button class="chip big custom" type="button" data-board="custom"><span class="big-ic" aria-hidden="true">🛠️</span><b>Build my own</b><small>Choose each advisor</small></button>
-      </div>
-      <div class="more-title">Or pick a ready-made board</div>
-      <div class="board-more" id="board-more">
-        {% for b in boards %}
-        <button class="chip" type="button" data-board="{{ b.id }}">{{ b.icon }} {{ b.name }}</button>
-        {% endfor %}
-        <button class="chip surprise" type="button" data-board="surprise">🎲 Surprise me</button>
-      </div>
-    </div>
-    <p class="board-sub" id="board-sub"></p>
-    <div class="seat-count">
-      <span class="sc-label">Advisors</span><button class="qhelp" type="button" aria-label="About the advisors" data-tip="These AI advisors will debate your question. Tap a card to swap in a different advisor. Tap Intensity to make them gentler or tougher.">?</button>
-      <div class="stepper">
-        <button type="button" id="seat-minus" aria-label="One fewer seat">−</button>
-        <b id="seat-n" aria-live="polite">{{ default_seats }}</b>
-        <button type="button" id="seat-plus" aria-label="One more seat">+</button>
-      </div>
-    </div>
-    <div class="table-grid" id="table-grid"></div>
-    <div class="deck" id="deck" hidden>
-      <div class="deck-head"><b id="deck-title">Pick a persona</b><button class="deck-close" id="deck-close" type="button">Done</button></div>
-      {% for g in persona_groups %}
-      {% set group_items = personas.items()|selectattr('1.group', 'equalto', g.id)|list %}
-      <div class="deck-group">{{ g.name }} · {{ group_items|length }}</div>
-      <div class="rail">
-        <button class="arrow prev" type="button" aria-label="Show earlier personas" hidden>‹</button>
-        <div class="deck-row">
-          {% for pid, p in group_items %}
-          <button class="persona-card" type="button" data-persona="{{ pid }}" style="--c: {{ p.color }}"><span class="p-icon" aria-hidden="true">{{ p.icon }}</span><b>{{ p.name }}</b><span class="p-tagline">{{ p.tagline }}</span><span class="taken-note">Already on your board</span></button>
+        <div class="ask-row">
+          <textarea id="topic-input" placeholder="Type your business question here" aria-label="Your business question"></textarea>
+          <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
+            <span class="mic-caption" id="mic-caption" hidden>Tap to speak your question</span>
+          </button>
+          <div class="dictate" id="dictate" hidden role="dialog" aria-label="Speak your question">
+            <div class="dictate-hint"><span class="dot" aria-hidden="true"></span><span id="dictate-state">Listening. I stop when you pause.</span></div>
+            <div class="dictate-text" id="dictate-text" aria-live="polite"></div>
+            <div class="dictate-row">
+              <button class="d-btn" id="d-cancel" type="button" aria-label="Cancel and clear">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+              </button>
+              <div class="bars" id="d-bars" aria-hidden="true"></div>
+              <button class="d-btn" id="d-stop" type="button" aria-label="Stop listening">
+                <svg id="d-stop-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/></svg>
+              </button>
+              <button class="d-btn send" id="d-send" type="button" aria-label="Use this question">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="mic-status" id="mic-status" aria-live="polite"></div>
+        {% if starters or startup_starters %}
+        <button class="ex-toggle" id="ex-toggle" type="button" aria-expanded="false" aria-controls="ex-list">Not sure what to ask? <u>See examples</u></button>
+        <div class="ex-list" id="ex-list" hidden>
+          {% for tid, list in [('sales', starters), ('startup', startup_starters)] %}
+          <div class="ex-group" data-starters="{{ tid }}"{% if tid != default_track %} hidden{% endif %} role="group" aria-label="Example questions">
+            {% for s in list[:4] %}<button class="ex-q" type="button" data-topic="{{ s.question }}">{{ s.label }}</button>{% endfor %}
+          </div>
           {% endfor %}
         </div>
-        <button class="arrow next" type="button" aria-label="Show more personas">›</button>
-        <div class="rail-foot"><div class="rail-dots" aria-hidden="true"></div><span class="rail-hint">Swipe or tap › for more</span></div>
+        {% endif %}
+        <div class="step-error" id="step-1-error" role="alert"></div>
+        <button class="next-btn" id="start-same" type="button" hidden>Start with the same board members</button>
+        <button class="next-btn" id="next-1" type="button">Next: choose your board members</button>
       </div>
-      {% endfor %}
     </div>
-    <p class="fiction-note">Personas are fictional characters played by AI, not real people.</p>
+
+    {% if seats|length >= 1 %}
+    <div class="step locked" id="step-2" data-step="2">
+      <button class="step-head" type="button" aria-expanded="false" aria-controls="step-2-body">
+        <span class="step-n" aria-hidden="true"><span class="sn">2</span><span class="sc">✓</span></span>
+        <span class="step-words"><span class="step-kicker">Step 2</span><b class="step-name">Choose your board members</b><span class="step-line">Tap a card to swap a member or make them tougher.</span><span class="step-sum" id="step-2-sum"></span></span>
+      </button>
+      <div class="step-body" id="step-2-body">
+        <div class="seat-count">
+          <span class="sc-label">Board members</span><button class="qhelp" type="button" aria-label="About the board members" data-tip="These AI board members will debate your question. Tap a card to swap in a different member. Tap Intensity to make them gentler or tougher.">?</button>
+          <div class="stepper">
+            <button type="button" id="seat-minus" aria-label="One fewer seat">−</button>
+            <b id="seat-n" aria-live="polite">{{ default_seats }}</b>
+            <button type="button" id="seat-plus" aria-label="One more seat">+</button>
+          </div>
+        </div>
+        <div class="table-grid" id="table-grid"></div>
+        <div class="deck" id="deck" hidden>
+          <div class="deck-head"><b id="deck-title">Pick a persona</b><button class="deck-close" id="deck-close" type="button">Done</button></div>
+          {% for g in persona_groups %}
+          {% set group_items = personas.items()|selectattr('1.group', 'equalto', g.id)|list %}
+          <div class="deck-group">{{ g.name }} · {{ group_items|length }}</div>
+          <div class="rail">
+            <button class="arrow prev" type="button" aria-label="Show earlier personas" hidden>‹</button>
+            <div class="deck-row">
+              {% for pid, p in group_items %}
+              <button class="persona-card" type="button" data-persona="{{ pid }}" style="--c: {{ p.color }}"><span class="p-icon" aria-hidden="true">{{ p.icon }}</span><b>{{ p.name }}</b><span class="p-tagline">{{ p.tagline }}</span><span class="taken-note">Already on your board</span></button>
+              {% endfor %}
+            </div>
+            <button class="arrow next" type="button" aria-label="Show more personas">›</button>
+            <div class="rail-foot"><div class="rail-dots" aria-hidden="true"></div><span class="rail-hint">Swipe or tap › for more</span></div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="boards" id="boards" role="group" aria-label="Ready-made boards">
+          <button class="link-btn ready-link" id="ready-toggle" type="button" aria-expanded="false" aria-controls="board-more">Or choose a ready-made board</button>
+          <div class="board-more" id="board-more" hidden>
+            {% for b in boards %}
+            <button class="chip" type="button" data-board="{{ b.id }}">{{ b.icon }} {{ b.name }}</button>
+            {% endfor %}
+            <button class="chip surprise" type="button" data-board="surprise">🎲 Surprise me</button>
+          </div>
+        </div>
+        <p class="board-sub" id="board-sub"></p>
+        <p class="fiction-note">Personas are fictional characters played by AI, not real people.</p>
+        <button class="next-btn" id="next-2" type="button">Next: start the meeting</button>
+      </div>
+    </div>
     {% endif %}
 
-    <div class="step-title start-step"><span class="step-n">3</span>Start the meeting</div>
-
-    <p class="board-line" id="board-line"></p>
-    <button class="swap-hint" id="swap-hint" type="button" aria-controls="table-grid"><span aria-hidden="true">↑</span> Tap any advisor above to swap</button>
-    <button id="start-btn" class="start-btn" type="button"{% if seats|length < 1 %} disabled{% endif %}>Start the meeting</button>
-    <p class="start-note">{{ max_rounds }} rounds. Each advisor speaks once per round.<span id="q-left"></span></p>
-    <div id="start-error" class="error" role="alert">{% if seats|length < 1 %}The boardroom isn't set up yet. Please check back soon.{% endif %}</div>
+    <div class="step locked" id="step-3" data-step="3">
+      <button class="step-head" type="button" aria-expanded="false" aria-controls="step-3-body">
+        <span class="step-n" aria-hidden="true"><span class="sn">3</span><span class="sc">✓</span></span>
+        <span class="step-words"><span class="step-kicker">Step 3</span><b class="step-name">Start the meeting</b><span class="step-line">Your board is ready when you are.</span><span class="step-sum"></span></span>
+      </button>
+      <div class="step-body" id="step-3-body">
+        <p class="board-line" id="board-line"></p>
+        <button id="start-btn" class="start-btn" type="button"{% if seats|length < 1 %} disabled{% endif %}>Start the meeting</button>
+        <p class="start-note">{{ max_rounds }} rounds. Each board member speaks once per round.<span id="q-left"></span></p>
+        <div id="start-error" class="error" role="alert">{% if seats|length < 1 %}The boardroom isn't set up yet. Please check back soon.{% endif %}</div>
+        {% if seats|length >= 1 %}<button class="swap-hint" id="swap-hint" type="button" aria-controls="step-2">Change board members</button>{% endif %}
+      </div>
+    </div>
   </section>
   <div class="sheet" id="paid-sheet" hidden>
       <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="paid-title">
@@ -803,6 +894,7 @@ footer form { display: inline; }
     <div id="score-slot"></div>
     <div id="reco-slot"></div>
     <div class="after" id="after">
+      <div class="rematch-row"><button class="btn-ghost rematch-btn" id="rematch-btn" type="button">Get a different recommendation with different board members</button></div>
       <div class="share-row"><button class="btn-ghost" id="share-btn" type="button">📤 Share</button></div>
       <div class="rate" id="rate">
         <b id="rate-q">How useful was this recommendation?</b>
@@ -1004,8 +1096,9 @@ function applyBoard(id, animate) {
     for (let k = ids.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [ids[k], ids[r]] = [ids[r], ids[k]]; }
     BOARD = SEATS.map((_, i) => ({ persona: ids[i % ids.length], strength: 1 + Math.floor(Math.random() * 3) }));
     renderTable(all);
-    document.querySelector('#boards .custom').classList.remove('active');
-    document.querySelector('#boards .surprise').classList.add('active');
+    const sp = document.querySelector('#boards .surprise');
+    if (sp) sp.classList.add('active');
+    paintSteps();
     return;
   }
   const b = boardFor(id);
@@ -1046,7 +1139,6 @@ function renderTable(flip, pop) {
   // On phones the ready-made boards are one swipe row; bring the picked one into view.
   const picked = document.querySelector('#board-more .chip.active');
   if (picked && picked.parentElement.scrollWidth > picked.parentElement.clientWidth) picked.parentElement.scrollLeft = Math.max(0, picked.offsetLeft - picked.parentElement.offsetLeft - 8);
-  if (!active) document.querySelector('#boards .custom').classList.add('active');
   const sub = $('board-sub');
   if (sub) sub.textContent = active && active.subtitle ? active.subtitle + '.' : '';
   const line = $('board-line');
@@ -1054,6 +1146,7 @@ function renderTable(flip, pop) {
     const nm = SEATS.map((_, i) => (PERSONAS[BOARD[i].persona] || {}).name).filter(Boolean);
     line.textContent = nm.length ? (nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0]) + ' will debate your question.' : '';
   }
+  paintSteps();
 }
 
 let customWalk = false;
@@ -1506,8 +1599,10 @@ function showReco(data, agent) {
 // A card taller than the screen lines up at its top instead, so its heading stays in view.
 function showFinal(el) {
   if (!el || !el.scrollIntoView) return;
-  const tall = el.getBoundingClientRect().height > (window.innerHeight || 800) * 0.8;
-  el.scrollIntoView({ block: tall ? 'start' : 'center', behavior: stillMotion() ? 'auto' : 'smooth' });
+  // Land on the "Recommendation" heading, then pulse the card for a few seconds and keep a steady border.
+  const head = (el.querySelector && el.querySelector('.eyebrow')) || el;
+  head.scrollIntoView({ block: 'start', behavior: stillMotion() ? 'auto' : 'smooth' });
+  if (el.classList && el.classList.contains('reco')) { el.classList.remove('spot'); void el.offsetWidth; el.classList.add('spot'); }
 }
 
 function voteSeat(name) {
@@ -1597,7 +1692,7 @@ async function askBrief(topic) {
     if (res.ok && d.summarized && d.brief) brief = String(d.brief);
   } catch { /* no brief: the advisors get the question as typed */ }
   btn.disabled = false;
-  btn.textContent = 'Start the meeting';
+  btn.textContent = startLabel();
   if (!brief) { approvedBrief = { forTopic: topic, text: '' }; start(); return; }
   briefFor = topic;
   $('brief-text').textContent = brief;
@@ -1640,7 +1735,7 @@ async function start(topicOverride, shownAs) {
   errEl.textContent = '';
   if (!topic) {
     if (fromFollow) return;
-    errEl.textContent = 'Please type or say a question first, or pick one below.';
+    errEl.textContent = 'Please type or say a question first.';
     $('topic-input').focus();
     return;
   }
@@ -1709,7 +1804,7 @@ async function start(topicOverride, shownAs) {
     if (fromFollow) toast(e.message); else errEl.textContent = e.message;
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Start the meeting';
+    btn.textContent = startLabel();
     followBtn.disabled = false;
     followBtn.textContent = 'Ask the board';
   }
@@ -1752,7 +1847,9 @@ async function stopMeeting() {
 }
 
 // "Ask another question": back to an empty question box, same board ready.
+let sameBoardReady = false;  // after a first meeting, the next question can start with the same board
 function askAnother() {
+  sameBoardReady = !!$('step-2');
   reset(true);
   const box = $('topic-input');
   box.value = '';
@@ -1769,10 +1866,61 @@ function reset(toQuestion) {
   $('meeting').style.display = 'none';
   $('setup').style.display = '';
   $('hero').style.display = '';
-  if (toQuestion) return;
-  const boards = $('boards');
-  if (boards) boards.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  else window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (toQuestion) { openStep(1, false); return; }
+  openStep($('step-2') ? 2 : 3, true);
+}
+
+// "Get a different recommendation with different board members": same question, back to step 2.
+function differentBoard() {
+  reset(false);
+  const s1 = $('step-1');
+  if (s1) s1.classList.add('done');
+  paintSteps();
+  toast('Same question. Pick different board members, then start.');
+}
+
+// ---------- Three steps that fold open one at a time ----------
+function startLabel() {
+  const n = SEATS.length;
+  return n > 0 ? 'Start the meeting with these ' + n : 'Start the meeting';
+}
+function boardNames() {
+  return SEATS.map((_, i) => BOARD[i] && (PERSONAS[BOARD[i].persona] || {}).name).filter(Boolean);
+}
+function paintSteps() {
+  const q = ($('topic-input') && $('topic-input').value || '').trim();
+  if ($('step-1-sum')) $('step-1-sum').textContent = q ? 'Your question: ' + q : '';
+  const nm = boardNames();
+  if ($('step-2-sum')) $('step-2-sum').textContent = nm.length ? 'Your board members: ' + (nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0]) : '';
+  const btn = $('start-btn');
+  if (btn && !btn.disabled) btn.textContent = startLabel();
+  const same = $('start-same'), s1 = $('step-1');
+  if (same && s1) {
+    same.hidden = !sameBoardReady;
+    same.textContent = 'Start with the same ' + (SEATS.length || '') + ' board members';
+    s1.classList.toggle('same', sameBoardReady);
+    $('next-1').textContent = sameBoardReady ? 'Or choose different board members' : 'Next: choose your board members';
+  }
+}
+function openStep(n, scroll) {
+  document.querySelectorAll('#setup .step').forEach(st => {
+    const on = Number(st.dataset.step) === n;
+    st.classList.toggle('open', on);
+    if (on) st.classList.remove('locked');
+    const head = st.querySelector('.step-head');
+    if (head) head.setAttribute('aria-expanded', on ? 'true' : 'false');
+  });
+  paintSteps();
+  const el = $('step-' + n);
+  if (scroll && el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: stillMotion() ? 'auto' : 'smooth' });
+}
+function finishStep(n) {
+  const st = $('step-' + n);
+  if (!st) return;
+  st.classList.add('done');
+  const next = Array.from(document.querySelectorAll('#setup .step')).find(x => Number(x.dataset.step) > n);
+  playSound('tick');
+  if (next) openStep(Number(next.dataset.step), true);
 }
 
 function resultText() {
@@ -1882,7 +2030,7 @@ function syncStartForMic() {
   } else if (btn.dataset.mic) {
     btn.disabled = btn.dataset.mic === 'was-off';
     delete btn.dataset.mic;
-    btn.textContent = 'Start the meeting';
+    btn.textContent = startLabel();
   }
 }
 // Use what the mic heard as the question (keeps the mic text if Start is tapped while paused).
@@ -2162,56 +2310,34 @@ function setupMic(input) {
     if (!text) return;
     input.value = text;
     $('start-error').textContent = '';
-    toast('Question added. Pick your board and tap Start.');
+    toast('Question added. Tap Next to choose your board members.');
   });
   panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { input.value = dict.before; close(); } });
 }
 
 (function init() {
   const input = $('topic-input');
-  // Example questions slowly scroll sideways; a touch, hover or focus pauses them.
-  (function setupStrips() {
-    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    document.querySelectorAll('.qstrip').forEach(strip => {
-      const track = strip.querySelector('.qtrack');
-      if (!track || !track.children.length) return;
-      Array.from(track.children).forEach(c => {
-        const copy = c.cloneNode(true);
-        copy.setAttribute('aria-hidden', 'true'); copy.tabIndex = -1;
-        track.appendChild(copy);
-      });
-      if (still) return;
-      let pausedUntil = 0, hover = false, pos = strip.scrollLeft, last = 0;
-      const hold = (ms) => { pausedUntil = Date.now() + ms; };
-      strip.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hover = true; });
-      strip.addEventListener('pointerleave', () => { hover = false; });
-      ['pointerdown', 'touchstart', 'wheel', 'focusin'].forEach(ev => strip.addEventListener(ev, () => hold(5000), { passive: true }));
-      ['pointerup', 'touchend', 'click'].forEach(ev => strip.addEventListener(ev, () => hold(4000), { passive: true }));
-      function step(t) {
-        const dt = last ? Math.min(t - last, 100) : 0; last = t;
-        const half = track.scrollWidth / 2;
-        if (strip.offsetParent !== null && !hover && Date.now() > pausedUntil && half > strip.clientWidth / 2) {
-          if (Math.abs(strip.scrollLeft - pos) > 2) pos = strip.scrollLeft;
-          pos += dt * 0.03;
-          if (pos >= half) pos -= half;
-          strip.scrollLeft = pos;
-        } else { pos = strip.scrollLeft; }
-        requestAnimationFrame(step);
-      }
-      requestAnimationFrame(step);
-    });
-  })();
-  document.querySelectorAll('.chip[data-topic]').forEach(chip => {
+  // "Not sure what to ask? See examples" opens a short list; a tap fills the box and folds the list.
+  function showExamples(open) {
+    const list = $('ex-list'), tog = $('ex-toggle');
+    if (!list || !tog) return;
+    list.hidden = !open;
+    tog.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  if ($('ex-toggle')) $('ex-toggle').addEventListener('click', () => showExamples($('ex-list').hidden));
+  document.querySelectorAll('[data-topic]').forEach(chip => {
     chip.addEventListener('click', () => {
-      document.querySelectorAll('.chip[data-topic].active').forEach(c => c.classList.remove('active'));
+      document.querySelectorAll('[data-topic].active').forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
       input.value = chip.dataset.topic;
       $('start-error').textContent = '';
+      if ($('step-1-error')) $('step-1-error').textContent = '';
+      showExamples(false);
       input.classList.remove('flash'); void input.offsetWidth; input.classList.add('flash');
       if (input.scrollIntoView) input.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
   });
-  input.addEventListener('input', () => document.querySelectorAll('.chip[data-topic].active').forEach(c => c.classList.remove('active')));
+  input.addEventListener('input', () => { document.querySelectorAll('[data-topic].active').forEach(c => c.classList.remove('active')); if ($('step-1-error')) $('step-1-error').textContent = ''; });
   input.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); start(); }
   });
@@ -2227,6 +2353,38 @@ function setupMic(input) {
   });
   $('stop-btn').addEventListener('click', stopMeeting);
   $('again-btn').addEventListener('click', askAnother);
+  $('rematch-btn').addEventListener('click', differentBoard);
+  document.querySelectorAll('#setup .step-head').forEach(h => h.addEventListener('click', () => {
+    const st = h.closest('.step');
+    if (!st || st.classList.contains('locked') || st.classList.contains('open')) return;
+    openStep(Number(st.dataset.step), true);
+  }));
+  $('start-same').addEventListener('click', () => {
+    if (!input.value.trim()) {
+      $('step-1-error').textContent = 'Type or speak your question first.';
+      try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+      return;
+    }
+    $('step-1').classList.add('done');
+    if ($('step-2')) $('step-2').classList.add('done');
+    openStep(3, false);
+    start();
+  });
+  $('next-1').addEventListener('click', () => {
+    if (!input.value.trim()) {
+      $('step-1-error').textContent = 'Type or speak your question first.';
+      try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+      return;
+    }
+    $('step-1-error').textContent = '';
+    finishStep(1);
+  });
+  if ($('next-2')) $('next-2').addEventListener('click', () => { closeDeck(); finishStep(2); });
+  if ($('ready-toggle')) $('ready-toggle').addEventListener('click', () => {
+    const more = $('board-more'), open = more.hidden;
+    more.hidden = !open;
+    $('ready-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
   document.querySelectorAll('#free-call, #power-link').forEach(a => a.addEventListener('click', () => toast("Opening Raj's calendar...")));
   $('debate-link').addEventListener('click', () => toggleDebate($('rounds-slot').hidden));
   $('follow-open').addEventListener('click', () => {
@@ -2252,7 +2410,7 @@ function setupMic(input) {
     TRACK = id;
     document.querySelectorAll('#track .track-btn').forEach(b => b.setAttribute('aria-checked', b.dataset.track === id ? 'true' : 'false'));
     document.querySelectorAll('[data-starters]').forEach(g => { g.hidden = g.dataset.starters !== id; });
-    const oldTopic = document.querySelector('.chip[data-topic].active');
+    const oldTopic = document.querySelector('[data-topic].active');
     if (oldTopic) { oldTopic.classList.remove('active'); if (input.value === oldTopic.dataset.topic) input.value = ''; }
     if ($('table-grid') && SEATS.length) { applyBoard('track', true); closeDeck(); }
   }
@@ -2307,18 +2465,11 @@ function setupMic(input) {
       if (again) again.focus();
     });
     $('deck-close').addEventListener('click', closeDeck);
-    // "Tap any advisor above to swap" takes people back up to the advisor cards and lights them up.
-    if ($('swap-hint')) $('swap-hint').addEventListener('click', () => {
-      const grid = $('table-grid');
-      if (!grid) return;
-      const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      grid.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
-      grid.classList.remove('spot'); void grid.offsetWidth; grid.classList.add('spot');
-      setTimeout(() => grid.classList.remove('spot'), 1800);
-      playSound('tick');
-    });
+    // "Change board members" in step 3 opens step 2 again.
+    if ($('swap-hint')) $('swap-hint').addEventListener('click', () => { openStep(2, true); playSound('tick'); });
     setupRails();
   }
+  paintSteps();
 })();
 </script>
 </body>
