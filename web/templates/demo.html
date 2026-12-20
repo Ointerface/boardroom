@@ -668,6 +668,13 @@ footer form { display: inline; }
 .next-btn:active { transform: scale(.98); }
 .step-error { color: #fca5a5; font-weight: 600; min-height: 0; margin-top: .6rem; }
 .step-error:empty { display: none; }
+#step-1-error { display: flex; align-items: center; gap: .6rem; margin: 0 0 .8rem; padding: .95rem 1.1rem; border-radius: 16px; background: #dc2626; color: #fff; font-size: 1.2rem; font-weight: 800; line-height: 1.3; box-shadow: 0 10px 28px -10px rgba(220,38,38,.85); animation: shake .45s ease; }
+#step-1-error::before { content: "\270B"; font-size: 1.5rem; }
+#step-1-error:empty { display: none; }
+textarea#topic-input.need, textarea#topic-input.need:focus { border-color: #ef4444; box-shadow: 0 0 0 5px rgba(239,68,68,.35), 0 0 28px rgba(239,68,68,.6); animation: shake .45s ease; }
+@keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+@media (prefers-reduced-motion: reduce) { #step-1-error, textarea#topic-input.need { animation: none; } }
+#step-1:not(.same):has(#topic-input:placeholder-shown) #next-1, #step-1:has(#topic-input:placeholder-shown) #start-same { background: #475569; color: #cbd5e1; box-shadow: none; }
 .track-row { margin: 0 0 1rem; }
 .track-label { display: block; margin-bottom: .55rem; }
 #track { display: flex; width: 100%; }
@@ -779,6 +786,7 @@ body.lifted { overflow: hidden; }
             {% endif %}{% endfor %}
           </div>
         </div>
+        <div class="step-error" id="step-1-error" role="alert"></div>
         <div class="ask-row">
           <textarea id="topic-input" placeholder="Type your business question here" aria-label="Your business question"></textarea>
           <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
@@ -813,7 +821,6 @@ body.lifted { overflow: hidden; }
           {% endfor %}
         </div>
         {% endif %}
-        <div class="step-error" id="step-1-error" role="alert"></div>
         <button class="next-btn" id="start-same" type="button" hidden>Start with the same board members</button>
         <button class="next-btn" id="next-1" type="button">Next: choose your board members</button>
       </div>
@@ -2480,12 +2487,13 @@ function setupMic(input) {
       input.value = chip.dataset.topic;
       $('start-error').textContent = '';
       if ($('step-1-error')) $('step-1-error').textContent = '';
+      input.classList.remove('need');
       showExamples(false);
       input.classList.remove('flash'); void input.offsetWidth; input.classList.add('flash');
       if (input.scrollIntoView) input.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
   });
-  input.addEventListener('input', () => { document.querySelectorAll('[data-topic].active').forEach(c => c.classList.remove('active')); if ($('step-1-error')) $('step-1-error').textContent = ''; });
+  input.addEventListener('input', () => { document.querySelectorAll('[data-topic].active').forEach(c => c.classList.remove('active')); if ($('step-1-error')) $('step-1-error').textContent = ''; input.classList.remove('need'); });
   input.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); start(); }
   });
@@ -2507,23 +2515,28 @@ function setupMic(input) {
     if (!st || st.classList.contains('locked') || st.classList.contains('open')) return;
     openStep(Number(st.dataset.step), true);
   }));
+  function needQuestion() {
+    if (input.value.trim()) return false;
+    const err = $('step-1-error');
+    err.textContent = '';
+    input.classList.remove('need');
+    void input.offsetWidth;
+    err.textContent = 'First, type or speak your question in the box below.';
+    input.classList.add('need');
+    try { err.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { err.scrollIntoView(); }
+    try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+    if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) {} }
+    return true;
+  }
   $('start-same').addEventListener('click', () => {
-    if (!input.value.trim()) {
-      $('step-1-error').textContent = 'Type or speak your question first.';
-      try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
-      return;
-    }
+    if (needQuestion()) return;
     $('step-1').classList.add('done');
     if ($('step-2')) $('step-2').classList.add('done');
     openStep(3, false);
     start();
   });
   $('next-1').addEventListener('click', () => {
-    if (!input.value.trim()) {
-      $('step-1-error').textContent = 'Type or speak your question first.';
-      try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
-      return;
-    }
+    if (needQuestion()) return;
     $('step-1-error').textContent = '';
     finishStep(1);
   });
