@@ -196,7 +196,13 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .step-title { display: flex; align-items: center; gap: .6rem; margin: 1.8rem 0 .85rem; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.01em; }
 .step-n { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 1rem; font-weight: 800; background: linear-gradient(135deg, #fb923c, var(--accent-2)); color: #1a0f00; }
 .boards .chip { font-weight: 700; }
-.board-sub { margin-top: .7rem; color: var(--muted); font-size: 1rem; min-height: 1.5rem; }
+.your-board { margin: 1.1rem 0 .2rem; padding: .9rem; border-radius: 16px; background: rgba(255,255,255,0.05); border: 1px solid var(--line); }
+.your-board:empty { display: none; }
+.yb-title { font-size: 1.1rem; font-weight: 800; color: #fff; margin-bottom: .6rem; }
+.yb-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.yb-chip { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .85rem; border-radius: 999px; font-size: 1.05rem; font-weight: 700; color: #fff; border: 2px solid var(--c, var(--accent)); background: color-mix(in srgb, var(--c, var(--accent)) 20%, transparent); }
+.yb-chip .yb-i { font-size: 1.25rem; }
+.yb-chip small { font-weight: 600; opacity: .8; font-size: .85rem; }
 .table-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .8rem; margin-top: 1rem; }
 .seat-card {
   position: relative; display: flex; flex-direction: column; border-radius: 20px; overflow: hidden;
@@ -868,9 +874,9 @@ body.lifted { overflow: hidden; }
             <button class="chip surprise" type="button" data-board="surprise">🎲 Surprise me</button>
           </div>
         </div>
-        <p class="board-sub" id="board-sub"></p>
+        <div class="your-board" id="board-sub" aria-live="polite"></div>
         <p class="fiction-note">Personas are fictional characters played by AI, not real people.</p>
-        <button class="next-btn" id="next-2" type="button">Next: start the meeting</button>
+        <button class="next-btn" id="next-2" type="button">Next: let your board debate your question</button>
       </div>
     </div>
     {% endif %}
@@ -878,10 +884,10 @@ body.lifted { overflow: hidden; }
     <div class="step locked" id="step-3" data-step="3">
       <button class="step-head" type="button" aria-expanded="false" aria-controls="step-3-body">
         <span class="step-n" aria-hidden="true"><span class="sn">3</span><span class="sc">✓</span></span>
-        <span class="step-words"><span class="step-kicker">Step 3</span><b class="step-name">Start the meeting</b><span class="step-line">Your board is ready when you are.</span><span class="step-sum"></span></span>
+        <span class="step-words"><span class="step-kicker">Step 3</span><b class="step-name">Start the meeting</b><span class="step-line">Your board will debate your question and give you one clear recommendation.</span><span class="step-sum"></span></span>
       </button>
       <div class="step-body" id="step-3-body">
-        <p class="board-line" id="board-line"></p>
+        <div class="your-board" id="board-line"></div>
         <button id="start-btn" class="start-btn" type="button"{% if seats|length < 1 %} disabled{% endif %}>Start the meeting</button>
         <p class="start-note">{{ max_rounds }} rounds. Each board member speaks once per round.<span id="q-left"></span></p>
         <div id="start-error" class="error" role="alert">{% if seats|length < 1 %}The boardroom isn't set up yet. Please check back soon.{% endif %}</div>
@@ -1029,7 +1035,7 @@ function trackBoard(n) {
   const ids = [];
   for (let i = 0; i < n - 1; i++) ids.push(t.core[i % t.core.length]);
   ids.push('devils_advocate');
-  return { id: 'track', personas: ids, subtitle: 'Picked for ' + t.name + ', with a Devil\'s Advocate to keep it honest' };
+  return { id: 'track', personas: ids };
 }
 let BOARD = [];          // the user's pick: one { persona, strength } per seat
 let meetingBoard = [];   // locked in when a meeting starts
@@ -1190,14 +1196,29 @@ function renderTable(flip, pop) {
   // On phones the ready-made boards are one swipe row; bring the picked one into view.
   const picked = document.querySelector('#board-more .chip.active');
   if (picked && picked.parentElement.scrollWidth > picked.parentElement.clientWidth) picked.parentElement.scrollLeft = Math.max(0, picked.offsetLeft - picked.parentElement.offsetLeft - 8);
-  const sub = $('board-sub');
-  if (sub) sub.textContent = active && active.subtitle ? active.subtitle + '.' : '';
-  const line = $('board-line');
-  if (line) {
-    const nm = SEATS.map((_, i) => (PERSONAS[BOARD[i].persona] || {}).name).filter(Boolean);
-    line.textContent = nm.length ? (nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0]) + ' will debate your question.' : '';
-  }
+  paintYourBoard($('board-sub'), 'Your board:');
+  paintYourBoard($('board-line'), 'Your board will debate your question:');
   paintSteps();
+}
+
+// "Your board" row: one colored chip per chosen member (icon, name, intensity).
+function paintYourBoard(el, title) {
+  if (!el) return;
+  el.textContent = '';
+  const seats = SEATS.map((_, i) => BOARD[i] && PERSONAS[BOARD[i].persona] ? { p: PERSONAS[BOARD[i].persona], s: BOARD[i].strength } : null).filter(Boolean);
+  if (!seats.length) return;
+  const h = document.createElement('div'); h.className = 'yb-title'; h.textContent = title; el.appendChild(h);
+  const row = document.createElement('div'); row.className = 'yb-row'; el.appendChild(row);
+  seats.forEach(({ p, s }) => {
+    const c = document.createElement('span'); c.className = 'yb-chip';
+    if (p.color) c.style.setProperty('--c', p.color);
+    const ic = document.createElement('span'); ic.className = 'yb-i'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = p.icon || '';
+    const nm = document.createElement('span'); nm.textContent = p.name;
+    c.append(ic, nm);
+    const lvl = (typeof STRENGTHS !== 'undefined' && STRENGTHS[s]) || '';
+    if (lvl) { const sm = document.createElement('small'); sm.textContent = lvl; c.appendChild(sm); }
+    row.appendChild(c);
+  });
 }
 
 let customWalk = false;
