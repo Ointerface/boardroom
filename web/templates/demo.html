@@ -838,6 +838,12 @@ body.lifted { overflow: hidden; }
 #q-box.has-q .q-bar .mic-btn { flex: none; width: 56px; padding: 0; }
 #q-box.has-q .q-bar .mic-btn .mic-caption { display: none; }
 @media (prefers-reduced-motion: reduce) { .q-box #done-q { animation: none; } }
+
+/* Share the AI recommendation: big and green, like the recommendation it shares. */
+.share-row .share-big { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; width: 100%; max-width: 460px; min-height: 60px; padding: .8rem 1.2rem; border-radius: 16px; font: inherit; font-size: 1.2rem; font-weight: 800; cursor: pointer; color: #ecfdf5; background: rgba(34,197,94,.16); border: 2.5px solid #22c55e; box-shadow: 0 0 0 4px rgba(34,197,94,.14), 0 14px 30px -14px rgba(34,197,94,.7); }
+.share-row .share-big:hover { background: rgba(34,197,94,.24); }
+.share-row .share-big:active { transform: scale(.98); }
+.share-row .share-big:focus-visible { outline: 3px solid #4ade80; outline-offset: 3px; }
 </style>
 </head>
 <body>
@@ -1038,7 +1044,7 @@ body.lifted { overflow: hidden; }
     <div id="reco-slot"></div>
     <div class="after" id="after">
       <div class="rematch-row"><button class="btn-ghost rematch-btn" id="rematch-btn" type="button">Get a different recommendation with different board members</button></div>
-      <div class="share-row"><button class="btn-ghost" id="share-btn" type="button">📤 Share</button></div>
+      <div class="share-row"><button class="share-big" id="share-btn" type="button"><span aria-hidden="true">📤</span> Share the AI recommendation</button></div>
       <div class="rate" id="rate">
         <b id="rate-q">How useful was this recommendation?</b>
         <div class="stars" id="stars" role="group" aria-label="Rate this meeting">
