@@ -315,6 +315,14 @@ class TestBoard:
         page = client.get("/").get_data(as_text=True)
         assert "Legal Risk" in page and "Legal risks and a safer path" in page
 
+    def test_ip_protector_can_take_a_seat(self, client, monkeypatch):
+        seats = self._seats(self._start(client, monkeypatch, board=[{"persona": "ip_protector"}, {"persona": "skeptical_cfo"}, {"persona": "growth_strategist"}]))
+        assert seats[0]["role"] == "IP Protector"
+        for word in ("trademark", "copyright", "patent", "not legal advice", "qualified IP lawyer"):
+            assert word in seats[0]["brief"], word
+        page = client.get("/").get_data(as_text=True)
+        assert "IP Protector" in page and "Trademarks, copyright and patents" in page
+
     def test_same_persona_twice_is_rejected(self, client, monkeypatch):
         r = self._start(client, monkeypatch, board=[{"persona": "brand_builder"}, {"persona": "brand_builder"}, {"persona": "devils_advocate"}])
         assert r.status_code == 400
@@ -1295,7 +1303,7 @@ class TestThreeSteps:
         for text in ("Step 1", "Step 2", "Start the debate", "What should the boardroom decide?",
                      "What's your question about?", "Growing my business", "Sales and marketing",
                      "Type your business question here", "Tap to speak your question", "Not sure what to ask?",
-                     "Board members", "Or choose a ready-made board", "Next: choose your board members", "Your board", "Your board is ready", "swap in different personalities from 12 board members",
+                     "Board members", "Or choose a ready-made board", "Next: choose your board members", "Your board", "Your board is ready", "swap in different personalities from 13 board members",
                      "Get a different recommendation with different board members"):
             assert text in page, text
         assert 'class="step open" id="step-1"' in page and 'class="step locked" id="step-2"' in page
