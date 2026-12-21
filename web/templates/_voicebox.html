@@ -133,6 +133,10 @@
     wrap.className = 'vb-wrap' + (field.tagName === 'TEXTAREA' ? ' vb-area' : '');
     field.parentNode.insertBefore(wrap, field);
     wrap.appendChild(field);
+    // The box's own spacing moves to the wrapper, so the mic sits centered in the box.
+    const cs = getComputedStyle(field);
+    ['Top', 'Right', 'Bottom', 'Left'].forEach(k => { wrap.style['margin' + k] = cs['margin' + k]; });
+    field.style.margin = '0';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'vb-mic';
