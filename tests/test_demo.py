@@ -214,6 +214,67 @@ class TestMeeting:
         assert "Voice of the Customer (played by Gemini) said:" in messages[-1]["content"]
 
 
+class TestStayingConnected:
+    def test_slow_summary_writer_hands_over_to_the_next_ai(self, monkeypatch):
+        import asyncio
+
+        from web import demo
+
+        monkeypatch.setattr(demo, "SUMMARY_WAIT_SECONDS", 0.2)
+
+        class Slow:
+            agent_name = "Claude"
+
+            async def summarize(self, transcript):
+                await asyncio.sleep(5)
+                return "{}", 0
+
+        class Quick:
+            agent_name = "Gemini"
+
+            async def summarize(self, transcript):
+                return '{"recommendation": "Test it for a month.", "agreed": [], "watch_out": "", "next_steps": []}', 5
+
+        log = demo.EventLog()
+        asyncio.run(demo._write_summary(Slow(), "t", log, backups=[Quick()]))
+        events = log.wait_after(0, 0)
+        assert [e["type"] for e in events] == ["summary_thinking", "summary_retry", "summary"]
+        assert events[-1]["agent"] == "Gemini" and events[-1]["data"]["recommendation"] == "Test it for a month."
+
+    def test_every_writer_failing_says_so_plainly(self, monkeypatch):
+        import asyncio
+
+        from web import demo
+
+        class Broken:
+            agent_name = "Claude"
+
+            async def summarize(self, transcript):
+                raise RuntimeError("overloaded")
+
+        log = demo.EventLog()
+        asyncio.run(demo._write_summary(Broken(), "t", log))
+        last = log.wait_after(0, 0)[-1]
+        assert last["type"] == "summary_error" and "full discussion is below" in last["message"]
+
+    def test_dropped_phone_gets_only_what_it_missed(self, client):
+        from web import demo
+
+        log = demo.EventLog()
+        for ev in ({"type": "thinking"}, {"type": "summary_thinking"}, {"type": "summary", "data": {"recommendation": "Go"}}, {"type": "done"}):
+            log.put(ev)
+        demo._sessions["resume1"] = {"event_queue": log, "started_at": time.time(), "stop_requested": False}
+        try:
+            body = client.get("/api/stream/resume1", headers={"Last-Event-ID": "1"}).get_data(as_text=True)
+            assert "id: 2\n" in body and "id: 3\n" in body and "id: 1\n" not in body
+            assert '"recommendation": "Go"' in body
+            again = client.get("/api/stream/resume1?after=2").get_data(as_text=True)
+            assert "id: 3\n" in again and "id: 2\n" not in again
+            assert "finished_at" in demo._sessions["resume1"]
+        finally:
+            demo._sessions.pop("resume1", None)
+
+
 class TestBoard:
     def _start(self, client, monkeypatch, **extra):
         from web import demo

@@ -497,7 +497,10 @@ def _check_rate_limit(ip: str) -> bool:
 def _cleanup_stale_sessions():
     """Remove sessions older than SESSION_TTL and prune idle rate-limit entries."""
     now = time.time()
-    stale = [sid for sid, s in _sessions.items() if now - s.get("started_at", now) > SESSION_TTL]
+    stale = [
+        sid for sid, s in _sessions.items()
+        if now - s.get("finished_at", s.get("started_at", now)) > SESSION_TTL
+    ]
     for sid in stale:
         session = _sessions.pop(sid, None)
         if session:
@@ -513,6 +516,37 @@ def _cleanup_stale_sessions():
 # ---------------------------------------------------------------------------
 # Streaming Queue Wrapper
 # ---------------------------------------------------------------------------
+class EventLog:
+    """Every event of one meeting, kept in order with a number.
+
+    A phone can lose the stream (screen locked, a weak signal) and connect
+    again; it then asks for the events after the last number it saw, so a
+    finished recommendation is never lost. Several readers can follow it.
+    """
+
+    def __init__(self, limit: int = 2000):
+        self._events: list = []
+        self._cond = threading.Condition()
+        self._limit = limit
+
+    def put(self, item: Dict[str, Any], *args, **kwargs) -> None:
+        with self._cond:
+            if len(self._events) < self._limit or item.get("type") in ("summary", "summary_error", "error", "done"):
+                self._events.append(item)
+            self._cond.notify_all()
+
+    def wait_after(self, index: int, timeout: float) -> list:
+        """Events from position index on, waiting up to timeout for one to arrive."""
+        with self._cond:
+            if len(self._events) <= index:
+                self._cond.wait(timeout)
+            return list(self._events[index:])
+
+    def __len__(self) -> int:
+        with self._cond:
+            return len(self._events)
+
+
 class StreamingQueue:
     """
     Wraps SQLiteQueue and mirrors every add_message call into a
@@ -574,6 +608,7 @@ def _run_conversation(session_id: str, session: Dict[str, Any]):
         session["event_queue"].put({"type": "error", "message": str(exc)})
     finally:
         session["event_queue"].put({"type": "done"})
+        session.setdefault("finished_at", time.time())
         loop.close()
 
 
@@ -624,15 +659,35 @@ def _parse_summary(text: str) -> Optional[Dict[str, Any]]:
     return out if out["recommendation"] else None
 
 
-async def _write_summary(chair, transcript: str, event_queue: Queue) -> None:
+SUMMARY_WAIT_SECONDS = int(os.getenv("SUMMARY_WAIT_SECONDS", "60"))
+
+
+async def _write_summary(chair, transcript: str, event_queue: Queue, backups=()) -> None:
+    """The first board member writes the recommendation. If that AI is slow or
+    fails, the next AI on the board writes it instead, so the meeting never hangs."""
+    writers = [chair] + [a for a in backups if a is not chair]
+    seen = set()
+    writers = [a for a in writers if not (a.agent_name in seen or seen.add(a.agent_name))][:3]
     event_queue.put({"type": "summary_thinking", "agent": chair.agent_name})
-    try:
-        content, _tokens = await chair.summarize(transcript)
-    except Exception as exc:  # the debate itself already finished, so keep it
+    content, writer, last_exc = None, chair, None
+    for i, agent in enumerate(writers):
+        if i:
+            event_queue.put({"type": "summary_retry", "agent": agent.agent_name})
+        try:
+            content, _tokens = await asyncio.wait_for(agent.summarize(transcript), timeout=SUMMARY_WAIT_SECONDS)
+            writer = agent
+            if content and content.strip():
+                break
+        except Exception as exc:  # slow, overloaded or failed: try the next AI
+            last_exc = exc
+            content = None
+    if not content or not content.strip():
+        why = "it took too long" if isinstance(last_exc, asyncio.TimeoutError) else "the AI didn't answer"
         event_queue.put(
-            {"type": "summary_error", "message": f"The final summary could not be written ({type(exc).__name__})."}
+            {"type": "summary_error", "message": f"The final recommendation couldn't be written because {why}. The full discussion is below."}
         )
         return
+    chair = writer
     data = _parse_summary(content)
     if data is None:
         data = {"recommendation": _strip_markers(content)[:1200], "agreed": [], "watch_out": "", "next_steps": []}
@@ -744,7 +799,7 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
 
     if not stopped:
         await queue.mark_terminated("all_rounds_complete")
-        await _write_summary(agents[0], "\n\n".join(transcript), event_queue)
+        await _write_summary(agents[0], "\n\n".join(transcript), event_queue, backups=agents[1:])
 
     try:
         db_path.unlink(missing_ok=True)
@@ -931,7 +986,7 @@ def start_conversation():
 
     # Enforce max concurrent sessions (clean stale first)
     _cleanup_stale_sessions()
-    if len(_sessions) >= MAX_SESSIONS:
+    if sum(1 for s in _sessions.values() if not s.get("finished_at")) >= MAX_SESSIONS:
         return jsonify({"error": "Server is at capacity. Please try again later."}), 503
 
     data = request.get_json(force=True, silent=True)
@@ -966,7 +1021,7 @@ def start_conversation():
             return jsonify({"error": "You've used your free questions. More questions are a paid option coming soon.", "limit": True}), 403
 
     session_id = uuid.uuid4().hex[:12]
-    event_queue: Queue = Queue(maxsize=300)
+    event_queue = EventLog()
 
     track_id = data.get("track") if data.get("track") in persona_lib.TRACK_IDS else current.get("default_track", persona_lib.DEFAULT_TRACK)
     session = {
@@ -1077,26 +1132,29 @@ def stream(session_id: str):
     if not session:
         return jsonify({"error": "Session not found"}), 404
 
+    eq = session["event_queue"]
+    # A phone that lost the stream connects again and asks for what came after
+    # the last event it saw, so nothing (above all the recommendation) is lost.
+    try:
+        index = int(request.headers.get("Last-Event-ID") or request.args.get("after") or -1) + 1
+    except ValueError:
+        index = 0
+    index = max(0, index)
+
     def generate():
-        eq: Queue = session["event_queue"]
+        nonlocal index
         while True:
-            try:
-                event = eq.get(timeout=60)
-            except Empty:
-                # Send keepalive
+            events = eq.wait_after(index, timeout=20)
+            if not events:
                 yield 'data: {"type": "keepalive"}\n\n'
                 continue
-
-            yield f"data: {json.dumps(event)}\n\n"
-
-            if event.get("type") in ("done", "error"):
-                # Clean up session after a short delay
-                def cleanup():
-                    time.sleep(5)
-                    _sessions.pop(session_id, None)
-
-                threading.Thread(target=cleanup, daemon=True).start()
-                break
+            for event in events:
+                yield f"id: {index}\ndata: {json.dumps(event)}\n\n"
+                index += 1
+                if event.get("type") in ("done", "error"):
+                    # Keep the finished meeting for a while so a dropped phone can still get it.
+                    session.setdefault("finished_at", time.time())
+                    return
 
     return Response(
         generate(),

@@ -2140,10 +2140,37 @@ async function start(topicOverride, shownAs) {
   }
 }
 
+// The live stream of the meeting. Phones drop it when the screen locks or the
+// signal is weak, so we reconnect and ask only for what we missed: every event
+// has a number, and the server keeps the whole meeting for a while.
+let lastEventId = -1, streamTries = 0, streamSid = null, lastHeardAt = 0, streamWatch = 0, recoWatch = [];
 function listen(sid) {
   closedByApp = false;
-  source = new EventSource('/api/stream/' + sid);
-  source.onmessage = (e) => {
+  streamSid = sid;
+  lastEventId = -1;
+  streamTries = 0;
+  openStream();
+  clearInterval(streamWatch);
+  // No word from the server for 50 seconds (it says hello every 20): the line is dead, so reconnect.
+  streamWatch = setInterval(() => {
+    if (closedByApp) { clearInterval(streamWatch); return; }
+    if (Date.now() - lastHeardAt > 50000) reconnectStream();
+  }, 5000);
+}
+function openStream() {
+  if (source) { try { source.close(); } catch (e) {} }
+  lastHeardAt = Date.now();
+  const s = new EventSource('/api/stream/' + streamSid + (lastEventId >= 0 ? '?after=' + lastEventId : ''));
+  source = s;
+  s.onmessage = (e) => {
+    if (s !== source) return;
+    lastHeardAt = Date.now();
+    streamTries = 0;
+    if (e.lastEventId !== '' && e.lastEventId != null) {
+      const id = Number(e.lastEventId);
+      if (id <= lastEventId) return;  // already have it
+      lastEventId = id;
+    }
     let ev;
     try { ev = JSON.parse(e.data); } catch { return; }
     switch (ev.type) {
@@ -2152,22 +2179,59 @@ function listen(sid) {
       case 'terminated':
         if (ev.reason === 'stopped_by_user') later(() => note('You stopped the meeting.', false));
         break;
-      case 'summary_thinking': later(() => recoLoading(ev.agent)); break;
-      case 'summary': later(() => showReco(ev.data || {}, ev.agent)); break;
-      case 'summary_error': later(() => note(ev.message || 'The final summary could not be written.', true)); break;
+      case 'summary_thinking': later(() => { recoLoading(ev.agent); watchReco(); }); break;
+      case 'summary_retry': later(() => recoRetry(ev.agent)); break;
+      case 'summary': later(() => { stopRecoWatch(); showReco(ev.data || {}, ev.agent); }); break;
+      case 'summary_error': later(() => { stopRecoWatch(); note(ev.message || 'The final recommendation could not be written.', true); }); break;
       case 'error': later(() => note(ev.message || 'Something went wrong. Please try again.', true)); break;
       case 'done':
         closedByApp = true;
-        source.close();
-        later(finish);
+        clearInterval(streamWatch);
+        s.close();
+        later(() => { stopRecoWatch(); finish(); });
         break;
     }
   };
-  source.onerror = () => {
-    if (closedByApp || source.readyState === EventSource.CONNECTING) return;
-    closedByApp = true;
-    later(() => { note('The connection dropped. Please try again.', true); finish(); });
+  s.onerror = () => {
+    if (s !== source || closedByApp) return;
+    if (s.readyState === EventSource.CONNECTING) return;  // the browser is already reconnecting
+    reconnectStream();
   };
+}
+function reconnectStream() {
+  if (closedByApp || !streamSid) return;
+  streamTries++;
+  if (streamTries > 6) {
+    closedByApp = true;
+    clearInterval(streamWatch);
+    if (source) source.close();
+    later(() => { stopRecoWatch(); note('The connection dropped. Please ask your question again.', true); finish(); });
+    return;
+  }
+  if (source) { try { source.close(); } catch (e) {} }
+  lastHeardAt = Date.now();
+  setTimeout(() => { if (!closedByApp) openStream(); }, Math.min(8000, 1000 * Math.pow(2, streamTries - 1)));
+}
+// Back from a locked screen or another app: reconnect right away and catch up.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && streamSid && !closedByApp) { streamTries = 0; openStream(); }
+});
+// While the recommendation is being written, keep the person posted if it runs long.
+function stopRecoWatch() { recoWatch.forEach(clearTimeout); recoWatch = []; }
+function watchReco() {
+  stopRecoWatch();
+  recoWatch.push(setTimeout(() => {
+    const h = document.querySelector('.reco.loading h3');
+    if (h) h.textContent = 'This is taking a little longer than usual. Still writing your recommendation.';
+    discuss('All rounds are done', 'Taking a little longer than usual');
+  }, 25000));
+  recoWatch.push(setTimeout(() => { streamTries = 0; openStream(); }, 70000));
+}
+function recoRetry(agent) {
+  const seat = seatFor(agent);
+  const h = document.querySelector('.reco.loading h3');
+  if (h) h.textContent = 'The first AI was slow, so ' + seat.name + ' is writing your recommendation instead';
+  discuss('All rounds are done', 'Almost there');
 }
 
 async function stopMeeting() {
@@ -2190,6 +2254,7 @@ function askAnother() {
 }
 function reset(toQuestion) {
   if (source) { closedByApp = true; source.close(); }
+  streamSid = null; clearInterval(streamWatch); stopRecoWatch();
   $('ask-again').classList.remove('show');
   discuss(false);
   sessionId = null;
