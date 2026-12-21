@@ -915,10 +915,10 @@ body.lifted { overflow: hidden; }
         <div class="q-guide" id="q-guide">
           <b class="q-guide-title">A strong question has four parts</b>
           <ol class="q-guide-list">
-            <li><b>Your goal:</b> the decision you need to make</li>
-            <li><b>Your numbers:</b> sales, costs, team size</li>
-            <li><b>Your limits:</b> budget, time, what you won't do</li>
-            <li><b>Your deadline:</b> when you need to decide</li>
+            <li><b>Your goal:</b> <span id="qg-goal">the decision you need to make</span></li>
+            <li><b>Your numbers:</b> <span id="qg-numbers">sales, costs, team size</span></li>
+            <li><b>Your limits:</b> <span id="qg-limits">budget, time, what you won't do</span></li>
+            <li><b>Your deadline:</b> <span id="qg-deadline">when you need to decide</span></li>
           </ol>
         </div>
         <div class="step-error" id="step-1-error" role="alert"></div>
@@ -3051,10 +3051,34 @@ function setupMic(input) {
   $('paid-sheet').addEventListener('click', (e) => { if (e.target === $('paid-sheet')) closePaid(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePaid(); });
   showQuestionsLeft();
-  // The switch at the top: changes the starter questions and the recommended board.
+  // The question guide and the example in the box follow the topic picked.
+  const GUIDES = {
+    sales: {
+      goal: 'the sales or marketing decision you need to make',
+      numbers: 'monthly sales, ad spend, what a new customer costs',
+      limits: 'budget, time, channels you won\'t use',
+      deadline: 'when you need to decide or launch',
+      example: 'Example: My salon brings in $25,000 a month, mostly from repeat clients. Should I spend $2,000 on Instagram ads or on a referral program to win 40 new clients by June?'
+    },
+    startup: {
+      goal: 'the growth decision you need to make, like hiring, expanding or raising money',
+      numbers: 'revenue, costs, cash on hand, team size',
+      limits: 'budget, how much risk you can take, time',
+      deadline: 'when you need to decide',
+      example: 'Example: I run a bakery with 4 staff and $40,000 in monthly sales. Should I open a second location this year? I have $60,000 saved and need to decide by March 1.'
+    }
+  };
+  function paintGuide(id) {
+    const g = GUIDES[id] || GUIDES.sales;
+    ['goal', 'numbers', 'limits', 'deadline'].forEach(k => { const el = $('qg-' + k); if (el) el.textContent = g[k]; });
+    input.placeholder = g.example;
+  }
+  paintGuide(TRACK);
+  // The switch at the top: changes the guide, the starter questions and the recommended board.
   function setTrack(id) {
     if (!TRACKS.find(t => t.id === id)) return;
     TRACK = id;
+    paintGuide(id);
     document.querySelectorAll('#track .track-btn').forEach(b => b.setAttribute('aria-checked', b.dataset.track === id ? 'true' : 'false'));
     document.querySelectorAll('[data-starters]').forEach(g => { g.hidden = g.dataset.starters !== id; });
     const oldTopic = document.querySelector('[data-topic].active');
