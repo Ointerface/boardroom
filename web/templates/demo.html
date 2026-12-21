@@ -146,8 +146,9 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .dictate.paused .dictate-hint .dot { background: var(--dim); animation: none; }
 @keyframes blink { 50% { opacity: .25; } }
 .dictate-text {
-  flex: 1; overflow-y: auto; font-size: 1.3rem; line-height: 1.45; font-weight: 600;
-  color: var(--text); word-wrap: break-word;
+  flex: 1; min-height: 0; overflow-y: auto; font-size: 1.3rem; line-height: 1.45; font-weight: 600;
+  color: var(--text); word-wrap: break-word; padding-top: .4rem;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 1.1rem); mask-image: linear-gradient(to bottom, transparent 0, #000 1.1rem);
 }
 .dictate-text .interim { color: inherit; }
 .dictate-text .interim .fresh { opacity: .8; }
@@ -1076,7 +1077,7 @@ body.lifted { overflow: hidden; }
           <button class="btn-ghost" id="rate-send" type="button">Send</button>
         </div>
         <p class="rate-thanks" id="rate-thanks" hidden>Thanks, that helps us make it better.</p>
-        <p class="agents-line" id="power-line" hidden>Ready to deploy your own agents? <a id="power-link" href="{{ power_hour_url }}" target="_blank" rel="noopener">Book a Power Hour with Raj</a></p>
+        <p class="agents-line" id="power-line" hidden>Ready to deploy your own agents? <a id="power-link" href="{{ power_hour_url }}" target="_blank" rel="noopener">Book a Power Hour with one of our consultants</a></p>
       </div>
       <div class="row">
         <a class="btn-primary" id="free-call" href="{{ free_call_url }}" target="_blank" rel="noopener"><span aria-hidden="true">📅</span> <span>Ask one of our Silicon Valley business consultants</span></a>
@@ -2592,7 +2593,7 @@ function setupMic(input) {
       dict.level = Math.min(1, dict.level + 0.8);
       dict.lastHeard = Date.now();
       document.querySelectorAll('.chip[data-topic].active').forEach(c => c.classList.remove('active'));
-      if (fullText().length >= MAX_TOPIC) pause('That is as long as a question can be. Tap the arrow to use it.');
+      if (fullText().length >= MAX_TOPIC) finish('That is as long as a question can be. It is in the box for you to edit.');
       render();
     };
     r.onerror = (e) => {
@@ -2621,8 +2622,8 @@ function setupMic(input) {
       }
       dict.quickEnds = (Date.now() - dict.sessionStart < 1200) ? dict.quickEnds + 1 : 0;
       if (dict.wanted) {
-        if (Date.now() - dict.startedAt >= DICT_MAX_MS) { pause('Stopped after 5 minutes. Tap the arrow to use it, or the mic to keep going.'); }
-        else if (dict.quickEnds >= 5) { pause('The mic stopped. Tap the mic to keep going.'); }
+        if (Date.now() - dict.startedAt >= DICT_MAX_MS) { finish('Stopped after 5 minutes. Your words are in the box for you to edit.'); }
+        else if (dict.quickEnds >= 5) { finish('The mic stopped. Your words are in the box. Tap the mic to add more.'); }
         else { setTimeout(() => { if (dict.wanted && recognition === r) startSession(); }, dict.quickEnds ? 250 : 0); }
       }
       render();
@@ -2665,6 +2666,28 @@ function setupMic(input) {
     syncStartForMic();
   }
 
+  // Stopping ends the recording: the words land in the normal question box, ready to edit.
+  function finish(msg) {
+    if (!dict.open) return;
+    pause(msg);
+    const started = Date.now();
+    const done = () => {
+      if (!dict.open) return;
+      if (dict.finishing && Date.now() - started < 1500) { setTimeout(done, 100); return; }
+      const text = fullText();
+      const before = dict.before;
+      close();
+      input.value = text || before;
+      input.dispatchEvent(new Event('input'));
+      if (!text) return;
+      input.classList.remove('flash'); void input.offsetWidth; input.classList.add('flash');
+      try { input.focus({ preventScroll: true }); input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
+      statusEl.style.color = '';
+      statusEl.textContent = msg || 'Got it. Tap the box to fix any words, then tap "I\'m done with my question".';
+    };
+    done();
+  }
+
   function close() {
     dict.open = false;
     dict.wanted = false;
@@ -2699,8 +2722,8 @@ function setupMic(input) {
     stopBtn.focus({ preventScroll: true });
   }
 
-  btn.addEventListener('click', () => { if (dict.open) pause(); else open(); });
-  stopBtn.addEventListener('click', () => { if (dict.wanted) pause(); else listen(); });
+  btn.addEventListener('click', () => { if (dict.open) finish(); else open(); });
+  stopBtn.addEventListener('click', () => { if (dict.wanted || dict.finishing) finish(); else listen(); });
   $('d-cancel').addEventListener('click', () => { input.value = dict.before; close(); });
   sendBtn.addEventListener('click', () => {
     const text = fullText();
@@ -2813,7 +2836,7 @@ function setupMic(input) {
     more.hidden = !open;
     $('ready-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
   });
-  document.querySelectorAll('#free-call, #power-link').forEach(a => a.addEventListener('click', () => toast("Opening Raj's calendar...")));
+  document.querySelectorAll('#free-call, #power-link').forEach(a => a.addEventListener('click', () => toast("Opening the booking calendar...")));
   $('debate-link').addEventListener('click', () => toggleDebate($('rounds-slot').hidden));
   $('follow-open').addEventListener('click', () => {
     $('follow-open').parentNode.hidden = true;

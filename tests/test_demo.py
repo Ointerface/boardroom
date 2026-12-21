@@ -397,6 +397,7 @@ class TestBoard:
         page = client.get("/").get_data(as_text=True)
         assert 'href="https://cal.com/ointerface/15min"' in page
         assert "Ask one of our Silicon Valley business consultants" in page and "Talk it through with Raj" not in page
+        assert "Book a Power Hour with one of our consultants" in page and "Opening the booking calendar" in page and "Raj" not in page
         assert "Ready to deploy your own agents?" in page
         assert 'href="https://cal.com/ointerface/ai-power-hour-video"' in page
 
