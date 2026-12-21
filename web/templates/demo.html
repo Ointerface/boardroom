@@ -46,8 +46,8 @@ button { font: inherit; cursor: pointer; }
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
 }
-.wordmark { font-weight: 800; font-size: 1.2rem; letter-spacing: -0.01em; text-decoration: none; }
-.wordmark span { color: var(--accent); }
+.wordmark { display: inline-flex; align-items: center; gap: .6rem; font-weight: 800; font-size: 1.05rem; letter-spacing: .04em; text-decoration: none; color: #fff; white-space: nowrap; }
+.wordmark img { width: 40px; height: auto; flex: none; filter: brightness(1.38) saturate(1.12) drop-shadow(0 0 7px rgba(71,157,255,.3)); }
 .pill {
   display: inline-flex; align-items: center; gap: .45rem;
   padding: .7rem 1.2rem; min-height: 48px; border-radius: 999px;
@@ -611,6 +611,12 @@ footer form { display: inline; }
 .toast.show { opacity: 1; transform: translateX(-50%); }
 
 /* ---------- Phones ---------- */
+@media (max-width: 420px) {
+  .topbar { gap: .5rem; }
+  .wordmark { font-size: .9rem; gap: .45rem; letter-spacing: .03em; }
+  .wordmark img { width: 32px; }
+  .pill { padding: .6rem .9rem; }
+}
 @media (max-width: 640px) {
   html { font-size: 17px; }
   .pill .long { display: none; }
@@ -883,7 +889,7 @@ body.lifted { overflow: hidden; }
 <body>
 
 <header class="topbar">
-  <a class="wordmark" href="https://www.ointerface.com" target="_blank" rel="noopener">O'<span>Interface</span></a>
+  <a class="wordmark" href="https://www.ointerface.com" target="_blank" rel="noopener" aria-label="O'Interface home"><img src="{{ url_for('static', filename='ointerface-logo.png') }}" alt="" width="40" height="33">O'INTERFACE</a>
   <div class="top-right">
     <button id="sound-btn" class="sound-btn" type="button" aria-pressed="true" aria-label="Sound on" title="Sound on">🔊</button>
     <a class="pill" href="{{ power_hour_url }}" target="_blank" rel="noopener">⚡ <span class="long">Book an AI&nbsp;</span>Power Hour</a>
