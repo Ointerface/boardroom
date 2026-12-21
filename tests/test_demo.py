@@ -396,7 +396,7 @@ class TestBoard:
         monkeypatch.setenv("OPENAI_API_KEY", "y")
         page = client.get("/").get_data(as_text=True)
         assert 'href="https://cal.com/ointerface/15min"' in page
-        assert "Talk it through with Raj" in page
+        assert "Ask one of our Silicon Valley business consultants" in page and "Talk it through with Raj" not in page
         assert "Ready to deploy your own agents?" in page
         assert 'href="https://cal.com/ointerface/ai-power-hour-video"' in page
 
