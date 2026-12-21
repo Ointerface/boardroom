@@ -44,11 +44,13 @@ from web import settings as board_settings
 from web import ratings as rating_store
 from web import codes as code_store
 from web import notify
+from web import knowledge as kb_lib
 
 # ---------------------------------------------------------------------------
 # App setup
 # ---------------------------------------------------------------------------
 app = Flask(__name__, template_folder="templates", static_folder="static")
+app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024  # data files are up to 10 MB
 # Render (and most hosts) sit behind one proxy; trust its X-Forwarded-For/Proto
 # so rate limits see the real client IP and secure cookies work.
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
@@ -734,6 +736,8 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
             ag.role, ag.role_brief = seat["role"], seat["brief"]
             ag.contrarian = seat.get("contrarian", "")
             ag.audience = session.get("audience") or ""
+            ag.knowledge = session.get("knowledge") or ""
+            ag.knowledge_name = session.get("knowledge_name") or ""
             agents.append(ag)
     except Exception as exc:
         event_queue.put({"type": "error", "message": str(exc)})
@@ -1023,6 +1027,7 @@ def start_conversation():
     session_id = uuid.uuid4().hex[:12]
     event_queue = EventLog()
 
+    kb_item = kb_lib.get(str(data.get("kb") or "")) if data.get("kb") else None
     track_id = data.get("track") if data.get("track") in persona_lib.TRACK_IDS else current.get("default_track", persona_lib.DEFAULT_TRACK)
     session = {
         "seats": board_seats,
@@ -1034,7 +1039,11 @@ def start_conversation():
         "delay": current["delay"],
         "stop_requested": False,
         "started_at": time.time(),
+        "knowledge": kb_item["text"] if kb_item else "",
+        "knowledge_name": kb_item["name"] if kb_item else "",
     }
+    if data.get("kb") and not kb_item:
+        event_queue.put({"type": "notice", "message": "Your data file was no longer on the server, so the board answered without it. Add it again for your next question."})
     _sessions[session_id] = session
 
     thread = threading.Thread(
@@ -1049,6 +1058,43 @@ def start_conversation():
 
 
 _rate_hits: Dict[str, list] = defaultdict(list)
+_kb_hits: Dict[str, list] = defaultdict(list)
+
+
+@app.route("/api/kb", methods=["POST"])
+def add_knowledge():
+    """Read a file or a public Google link the person adds for the board to use."""
+    ip = request.remote_addr or "unknown"
+    now = time.time()
+    _kb_hits[ip] = [t for t in _kb_hits[ip] if now - t < 600]
+    if len(_kb_hits[ip]) >= 20:
+        return jsonify({"error": "That's a lot of files in a short time. Please wait a few minutes."}), 429
+    _kb_hits[ip].append(now)
+    try:
+        upload = request.files.get("file")
+        if upload is not None and upload.filename:
+            data = upload.read(kb_lib.MAX_BYTES + 1)
+            name = upload.filename
+        else:
+            body = request.get_json(silent=True) or {}
+            url = str(body.get("url") or request.form.get("url") or "").strip()
+            if not url:
+                return jsonify({"error": "Please add a file or paste a Google link."}), 400
+            name, data = kb_lib.fetch_google(url)
+        text, clipped = kb_lib.extract(name, data)
+    except kb_lib.KnowledgeError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        return jsonify({"error": "Something went wrong reading that file. Please try another one."}), 400
+    name = kb_lib.safe_name(name)
+    kid = kb_lib.keep(name, text, clipped)
+    return jsonify({"kb": kid, "name": name, "chars": len(text), "clipped": clipped})
+
+
+@app.route("/api/kb/<kid>", methods=["DELETE"])
+def remove_knowledge(kid: str):
+    kb_lib.forget(kid)
+    return jsonify({"ok": True})
 _brief_hits: Dict[str, list] = defaultdict(list)
 
 

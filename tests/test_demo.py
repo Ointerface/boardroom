@@ -1418,9 +1418,9 @@ class TestThreeSteps:
         monkeypatch.setenv("OPENAI_API_KEY", "y")
         monkeypatch.setenv("GEMINI_API_KEY", "z")
         page = client.get("/").get_data(as_text=True)
-        for text in ("Step 1", "Step 2", "Start the debate", "What should the boardroom decide?",
+        for text in ("Step 1", "Step 2", "Start the debate", "Design the question you want answered",
                      "What's your question about?", "Growing my business", "Sales and marketing",
-                     "Type your business question here", "Tap to speak your question", "Not sure what to ask?",
+                     "A strong question has four parts", "Advanced: <u id=\"kb-toggle-text\">add your own data</u>", "Tap to speak your question", "Not sure what to ask?",
                      "Board members", "Or choose a ready-made board", "Next: choose your board members", "Your board", "Your board is ready", "swap in different personalities from 13 board members",
                      "Get a different recommendation with different board members"):
             assert text in page, text

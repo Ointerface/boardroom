@@ -789,6 +789,35 @@ body.lifted { overflow: hidden; }
 .lift-face.taken { opacity: .55; filter: grayscale(.5); }
 #lift-pick:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
 
+/* ---------- Step 1 guide and the optional data step ---------- */
+.q-guide { margin: .2rem 0 1rem; padding: .9rem 1rem; border-radius: 16px; background: rgba(56,189,248,.08); border: 1.5px solid rgba(56,189,248,.35); }
+.q-guide-title { display: block; font-size: 1.08rem; color: #f1f5f9; margin-bottom: .45rem; }
+.q-guide-list { margin: 0; padding-left: 1.4rem; display: grid; gap: .3rem; font-size: 1.04rem; line-height: 1.4; color: #e2e8f0; }
+.q-guide-list b { color: #7dd3fc; }
+.kb-toggle { display: block; width: 100%; margin: .2rem 0 0; min-height: 48px; padding: .5rem 0; background: none; border: none; color: #cbd5e1; font: inherit; font-weight: 600; font-size: 1.02rem; text-align: left; cursor: pointer; }
+.kb-toggle u { color: #7dd3fc; text-underline-offset: 4px; }
+.kb[hidden] { display: none; }
+.kb { margin-top: .4rem; display: grid; gap: .6rem; padding: 1.05rem 1.1rem; border-radius: 18px; border: 2px dashed rgba(56,189,248,.55); background: rgba(56,189,248,.06); }
+.kb-title { font-size: 1.15rem; color: #f8fafc; }
+.kb-line { font-size: 1.04rem; color: #e2e8f0; line-height: 1.4; }
+.kb-pick { display: grid; gap: .6rem; }
+.kb-pick[hidden], .kb-busy[hidden], .kb-done[hidden] { display: none; }
+.kb-file { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 54px; border-radius: 14px; background: linear-gradient(135deg, #38bdf8, #3b82f6); color: #04121f; font-weight: 800; font-size: 1.1rem; cursor: pointer; }
+.kb-link { display: flex; gap: .5rem; }
+.kb-link input { flex: 1; min-width: 0; min-height: 52px; padding: .6rem .8rem; border-radius: 12px; border: 1.5px solid var(--line); background: rgba(0,0,0,.25); color: var(--text); font: inherit; font-size: max(16px, 1rem); }
+.kb-add { min-width: 74px; min-height: 52px; border-radius: 12px; border: 1.5px solid #38bdf8; background: none; color: #e0f2fe; font: inherit; font-weight: 800; font-size: 1.05rem; cursor: pointer; }
+.kb-note { font-size: .98rem; color: #cbd5e1; line-height: 1.4; }
+.kb-busy { font-size: 1.05rem; font-weight: 700; color: #7dd3fc; }
+.kb-done { display: flex; align-items: center; gap: .7rem; padding: .7rem .8rem; border-radius: 14px; background: rgba(34,197,94,.12); border: 1.5px solid rgba(34,197,94,.55); font-size: 1.05rem; color: #f0fdf4; }
+.kb-done > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.kb-check { font-size: 1.3rem; color: #4ade80; font-weight: 900; }
+.kb-size { display: block; font-size: .98rem; color: #bbf7d0; }
+.kb-remove { min-height: 44px; padding: 0 .9rem; border-radius: 10px; border: 1.5px solid rgba(255,255,255,.35); background: none; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.kb-err { font-size: 1.02rem; font-weight: 700; color: #fca5a5; line-height: 1.4; }
+.kb-err:empty { display: none; }
+.q-data { margin-top: .4rem; font-size: 1rem; font-weight: 700; color: #7dd3fc; }
+.q-data[hidden] { display: none; }
+
 /* ---------- A color for each stage: blue question, purple board, amber debate, green recommendation ---------- */
 #step-1 { --stage: #38bdf8; --stage-2: #3b82f6; --stage-ink: #04121f; }
 #step-2 { --stage: #a78bfa; --stage-2: #8b5cf6; --stage-ink: #12082a; }
@@ -872,7 +901,7 @@ body.lifted { overflow: hidden; }
     <div class="step open" id="step-1" data-step="1">
       <button class="step-head" type="button" aria-expanded="true" aria-controls="step-1-body">
         <span class="step-n" aria-hidden="true"><span class="sn">1</span><span class="sc">✓</span></span>
-        <span class="step-words"><span class="step-kicker">Step 1</span><b class="step-name">What should the boardroom decide?</b><span class="step-line">Type or speak your business question.</span><span class="step-sum" id="step-1-sum"></span></span>
+        <span class="step-words"><span class="step-kicker">Step 1</span><b class="step-name">Design the question you want answered</b><span class="step-line">The more the board knows, the sharper its answer.</span><span class="step-sum" id="step-1-sum"></span></span>
       </button>
       <div class="step-body" id="step-1-body">
         <div class="track-row">
@@ -883,10 +912,19 @@ body.lifted { overflow: hidden; }
             {% endif %}{% endfor %}
           </div>
         </div>
+        <div class="q-guide" id="q-guide">
+          <b class="q-guide-title">A strong question has four parts</b>
+          <ol class="q-guide-list">
+            <li><b>Your goal:</b> the decision you need to make</li>
+            <li><b>Your numbers:</b> sales, costs, team size</li>
+            <li><b>Your limits:</b> budget, time, what you won't do</li>
+            <li><b>Your deadline:</b> when you need to decide</li>
+          </ol>
+        </div>
         <div class="step-error" id="step-1-error" role="alert"></div>
         <div class="ask-row">
           <div class="q-box" id="q-box">
-            <textarea id="topic-input" placeholder="Type your business question here" aria-label="Your business question"></textarea>
+            <textarea id="topic-input" placeholder="Example: I run a bakery with 4 staff and $40,000 in monthly sales. Should I add weekday lunch delivery this spring? I can spend up to $5,000 and need to decide by March 1." aria-label="Your business question"></textarea>
             <div class="q-bar" id="q-bar">
               <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
@@ -923,6 +961,22 @@ body.lifted { overflow: hidden; }
           {% endfor %}
         </div>
         {% endif %}
+        <button class="kb-toggle" id="kb-toggle" type="button" aria-expanded="false" aria-controls="kb">Advanced: <u id="kb-toggle-text">add your own data</u></button>
+        <div class="kb" id="kb" hidden>
+          <span class="kb-line">Add a spreadsheet, Word doc or PDF, or paste a Google link. The board will use your real numbers.</span>
+          <div class="kb-pick" id="kb-pick">
+            <label class="kb-file" for="kb-file"><span aria-hidden="true">📎</span> Add a file</label>
+            <input type="file" id="kb-file" accept=".xlsx,.xlsm,.csv,.tsv,.txt,.md,.docx,.pdf" hidden>
+            <div class="kb-link">
+              <input id="kb-url" type="url" inputmode="url" autocomplete="off" placeholder="Or paste a Google Sheet, Doc or Drive link" aria-label="Google Sheet, Doc or Drive link">
+              <button class="kb-add" id="kb-add" type="button">Add</button>
+            </div>
+            <span class="kb-note">Google links need sharing set to "Anyone with the link". Up to 10 MB. Your file is used only for your meetings today and isn't saved.</span>
+          </div>
+          <div class="kb-busy" id="kb-busy" hidden>Reading your data...</div>
+          <div class="kb-done" id="kb-done" hidden><span class="kb-check" aria-hidden="true">✓</span><span><b id="kb-name"></b><span class="kb-size" id="kb-size"></span></span><button class="kb-remove" id="kb-remove" type="button">Remove</button></div>
+          <div class="kb-err" id="kb-err" role="alert"></div>
+        </div>
         <button class="next-btn" id="start-same" type="button" hidden>Start with the same board members</button>
         <div class="choice" id="choice" hidden>
           <button class="choice-btn go" id="go-start" type="button">
@@ -1031,6 +1085,7 @@ body.lifted { overflow: hidden; }
     <div class="question-banner">
       <div class="eyebrow">Your question</div>
       <h2 id="q-text"></h2>
+      <div class="q-data" id="q-data" hidden></div>
       <button class="q-toggle" id="q-toggle" type="button" aria-controls="q-text" aria-expanded="false" hidden>Show all</button>
     </div>
     <div class="progress">
@@ -2090,7 +2145,7 @@ async function start(topicOverride, shownAs) {
     const res = await fetch('/api/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: sendTopic, board: BOARD, track: TRACK, follow: freeFollow })
+      body: JSON.stringify({ topic: sendTopic, board: BOARD, track: TRACK, follow: freeFollow, kb: KB ? KB.id : '' })
     });
     if (res.status === 401) { window.location.href = '/login'; return; }
     const data = await res.json().catch(() => ({}));
@@ -2106,6 +2161,8 @@ async function start(topicOverride, shownAs) {
     recoText = '';
     chain = Promise.resolve();
     $('q-text').textContent = shownAs || sendTopic;
+    $('q-data').hidden = !KB;
+    $('q-data').textContent = KB ? 'Using your data: ' + KB.name : '';
     lastQuestion = fromFollow ? lastQuestion : sendTopic;
     lastRecommendation = '';
     resetRating();
@@ -2184,6 +2241,7 @@ function openStream() {
       case 'summary': later(() => { stopRecoWatch(); showReco(ev.data || {}, ev.agent); }); break;
       case 'summary_error': later(() => { stopRecoWatch(); note(ev.message || 'The final recommendation could not be written.', true); }); break;
       case 'error': later(() => note(ev.message || 'Something went wrong. Please try again.', true)); break;
+      case 'notice': later(() => note(ev.message || '', false)); break;
       case 'done':
         closedByApp = true;
         clearInterval(streamWatch);
@@ -2461,6 +2519,77 @@ function askFollowUp() {
   toast('Asking the board your follow up...');
   start(head + f, 'Follow up: ' + f);
 }
+
+// ---------- Optional data: a file or a public Google link the board uses ----------
+let KB = null;  // { id, name, chars, clipped }
+function kbShow(state, msg) {
+  $('kb-pick').hidden = state !== 'pick';
+  $('kb-busy').hidden = state !== 'busy';
+  $('kb-done').hidden = state !== 'done';
+  $('kb-err').textContent = msg || '';
+  if (state === 'done' && KB) {
+    $('kb-name').textContent = KB.name;
+    const words = Math.round(KB.chars / 6);
+    $('kb-size').textContent = KB.clipped
+      ? 'Long file: the board reads the first ' + words.toLocaleString() + ' words or so.'
+      : 'The board will use it in your meeting.';
+  }
+}
+async function kbSend(body, isFile) {
+  kbShow('busy');
+  try {
+    const res = await fetch('/api/kb', isFile ? { method: 'POST', body: body }
+      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (res.status === 401) { window.location.href = '/login'; return; }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.kb) throw new Error(data.error || 'That file could not be read. Please try another one.');
+    KB = { id: data.kb, name: data.name, chars: data.chars || 0, clipped: !!data.clipped };
+    kbShow('done');
+    kbLink();
+    toast('Your data is added');
+  } catch (e) {
+    KB = null;
+    kbShow('pick', e.message || 'That file could not be read. Please try another one.');
+  }
+}
+function kbLink() {
+  const t = $('kb-toggle-text');
+  if (t) t.textContent = KB ? 'using your data: ' + KB.name : 'add your own data';
+}
+function setupKb() {
+  const file = $('kb-file'), url = $('kb-url');
+  if (!file) return;
+  $('kb-toggle').addEventListener('click', () => {
+    const open = $('kb').hidden;
+    $('kb').hidden = !open;
+    $('kb-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  file.addEventListener('change', () => {
+    const f = file.files && file.files[0];
+    file.value = '';
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024) { kbShow('pick', 'That file is over 10 MB. Please try a smaller one.'); return; }
+    const fd = new FormData();
+    fd.append('file', f, f.name);
+    kbSend(fd, true);
+  });
+  const addLink = () => {
+    const v = url.value.trim();
+    if (!v) { kbShow('pick', 'Paste a Google Sheet, Doc or Drive link first.'); url.focus(); return; }
+    if (!/^https?:\/\/(docs|drive)\.google\.com\//i.test(v)) { kbShow('pick', 'Please paste a Google Sheets, Docs, Slides or Drive link, or add a file.'); return; }
+    kbSend({ url: v }, false);
+  };
+  $('kb-add').addEventListener('click', addLink);
+  url.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addLink(); } });
+  $('kb-remove').addEventListener('click', () => {
+    if (KB) fetch('/api/kb/' + encodeURIComponent(KB.id), { method: 'DELETE' }).catch(() => {});
+    KB = null;
+    url.value = '';
+    kbShow('pick');
+    kbLink();
+  });
+}
+setupKb();
 
 // ---------- Voice input: the browser's own speech recognition, no extra service ----------
 // Listens until the user taps stop (up to 5 minutes). Browsers end a recognition
