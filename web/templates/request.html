@@ -72,16 +72,17 @@
     <form method="post" action="/request-access" novalidate>
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label for="name">Your name</label>
-      <input id="name" name="name" autocomplete="name" maxlength="120" required value="{{ form.name }}">
+      <input id="name" name="name" data-voice autocomplete="name" maxlength="120" required value="{{ form.name }}">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" maxlength="200" required value="{{ form.email }}">
       <label for="company">Company <small>(optional)</small></label>
-      <input id="company" name="company" autocomplete="organization" maxlength="160" value="{{ form.company }}">
+      <input id="company" name="company" data-voice autocomplete="organization" maxlength="160" value="{{ form.company }}">
       <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
       <button type="submit">Get my free code</button>
     </form>
     <p class="foot">Already have a password? <a href="/login">Sign in</a></p>
     {% endif %}
   </main>
+{% include "_voicebox.html" %}
 </body>
 </html>

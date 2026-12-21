@@ -1,0 +1,168 @@
+<style>
+/* A mic inside every text box people type in. Tap to talk, tap again (or pause) to stop;
+   the words land in the box, ready to edit. */
+.vb-wrap { position: relative; display: block; width: 100%; }
+.vb-wrap > input, .vb-wrap > textarea { padding-right: 3.9rem !important; }
+.vb-mic { position: absolute; right: .4rem; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #fff; background: linear-gradient(180deg, #ef4444, #dc2626); box-shadow: 0 4px 14px rgba(239,68,68,0.35); -webkit-tap-highlight-color: transparent; }
+.vb-wrap.vb-area .vb-mic { top: auto; bottom: .5rem; transform: none; }
+.vb-wrap:not(.vb-area) .vb-mic { width: 40px; height: 40px; right: .3rem; }
+.vb-mic[hidden], .vb-wrap[hidden] { display: none; }
+.vb-mic svg { width: 24px; height: 24px; }
+.vb-mic:focus-visible { outline: 4px solid rgba(239,68,68,0.45); outline-offset: 3px; }
+.vb-mic.on { animation: vbPulse 1.3s ease-out infinite; }
+.vb-wrap.vb-on > input, .vb-wrap.vb-on > textarea { border-color: #ef4444 !important; box-shadow: 0 0 0 3px rgba(239,68,68,0.3); }
+.vb-note { display: block; margin: .35rem 0 0; font-size: 1rem; font-weight: 700; color: #fca5a5; }
+.vb-note[hidden] { display: none; }
+@keyframes vbPulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.6); } 100% { box-shadow: 0 0 0 16px rgba(239,68,68,0); } }
+@media (prefers-reduced-motion: reduce) { .vb-mic.on { animation: none; } }
+</style>
+<script>
+(function () {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const QUIET_MS = 2500;          // stop after this much quiet once words are in
+  const MAX_MS = 3 * 60 * 1000;   // and after 3 minutes in any case
+  const MIC = '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></g>';
+  const STOP = '<rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/>';
+  let cur = null;  // the box that is listening now
+
+  function join(a, b) { a = (a || '').trim(); b = (b || '').trim(); return !a ? b : !b ? a : a + ' ' + b; }
+  function norm(t) { return (t || '').toLowerCase().replace(/[^\p{L}\p{N}' ]/gu, ' ').replace(/\s+/g, ' ').trim(); }
+  function merge(acc, t) {
+    const A = norm(acc), T = norm(t);
+    if (!T) return acc;
+    if (A && T.startsWith(A)) return t.trim();
+    if (A && T.length > 12 && A.endsWith(T)) return acc;
+    return join(acc, t);
+  }
+
+  function heard(s) { return join(join(s.committed, s.fin), s.inter); }
+  function show(s) {
+    const max = s.field.maxLength > 0 ? s.field.maxLength : 100000;
+    s.field.value = join(s.base, heard(s)).slice(0, max);
+    if (s.field.tagName === 'TEXTAREA') s.field.scrollTop = s.field.scrollHeight;
+  }
+  function look(s, on) {
+    s.btn.classList.toggle('on', on);
+    s.btn.querySelector('svg').innerHTML = on ? STOP : MIC;
+    s.btn.setAttribute('aria-label', on ? 'Stop and put my words in the box' : 'Speak instead of typing');
+    s.btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    s.wrap.classList.toggle('vb-on', on);
+  }
+
+  // Stop listening and leave the words in the box, ready to edit.
+  function finish(msg) {
+    const s = cur;
+    if (!s) return;
+    cur = null;
+    s.wanted = false;
+    clearInterval(s.timer);
+    const r = s.rec; s.rec = null;
+    if (r) { try { r.abort(); } catch (e) {} }
+    show(s);
+    look(s, false);
+    if (msg) { s.note.textContent = msg; s.note.hidden = false; }
+    s.field.dispatchEvent(new Event('input', { bubbles: true }));
+    try {
+      s.field.focus();
+      const n = s.field.value.length;
+      s.field.setSelectionRange(n, n);
+    } catch (e) {}
+  }
+  window.vbStop = function () { if (cur) finish(); };
+
+  function session(s) {
+    const r = new SR();
+    r.lang = navigator.language || 'en-US';
+    r.interimResults = true;
+    r.continuous = true;
+    s.committed = join(s.committed, join(s.fin, s.inter));
+    s.fin = ''; s.inter = ''; s.len = 0; s.began = Date.now();
+    r.onresult = (e) => {
+      if (s.rec !== r) return;
+      if (e.results.length < s.len) { s.committed = join(s.committed, s.fin); s.fin = ''; }
+      s.len = e.results.length;
+      let fin = '', inter = '';
+      for (let i = 0; i < e.results.length; i++) {
+        const t = e.results[i][0] ? e.results[i][0].transcript : '';
+        if (e.results[i].isFinal) fin = merge(fin, t); else inter = join(inter, t);
+      }
+      s.fin = (!s.fin || norm(fin).startsWith(norm(s.fin))) ? fin : merge(s.fin, fin);
+      s.inter = inter;
+      s.last = Date.now();
+      show(s);
+    };
+    r.onerror = (e) => {
+      if (s.rec !== r) return;
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') s.fatal = true;
+    };
+    r.onend = () => {
+      if (s.rec !== r) return;
+      s.committed = join(s.committed, join(s.fin, s.inter));
+      s.fin = ''; s.inter = ''; s.len = 0;
+      if (s.fatal) { finish('Please allow the microphone in your browser to speak here.'); return; }
+      s.quick = (Date.now() - s.began < 1200) ? s.quick + 1 : 0;
+      if (!s.wanted) return;
+      if (s.quick >= 5) { finish(); return; }
+      setTimeout(() => { if (s.wanted && s.rec === r) session(s); }, s.quick ? 250 : 0);
+    };
+    s.rec = r;
+    try { r.start(); }
+    catch (e) { setTimeout(() => { if (s.wanted && s.rec === r) { try { r.start(); } catch (e2) { finish(); } } }, 300); }
+  }
+
+  function begin(s) {
+    if (cur) finish();
+    if (typeof window.micFinish === 'function') { try { window.micFinish(); } catch (e) {} }
+    cur = s;
+    s.base = s.field.value; s.committed = ''; s.fin = ''; s.inter = '';
+    s.last = 0; s.quick = 0; s.fatal = false; s.wanted = true; s.start = Date.now();
+    s.note.hidden = true;
+    look(s, true);
+    session(s);
+    s.timer = setInterval(() => {
+      if (cur !== s) return;
+      if (s.last && heard(s) && Date.now() - s.last > QUIET_MS) finish();
+      else if (Date.now() - s.start > MAX_MS) finish();
+    }, 300);
+  }
+
+  function attach(field) {
+    if (field.dataset.vbOn) return;
+    field.dataset.vbOn = '1';
+    const wrap = document.createElement('span');
+    wrap.className = 'vb-wrap' + (field.tagName === 'TEXTAREA' ? ' vb-area' : '');
+    field.parentNode.insertBefore(wrap, field);
+    wrap.appendChild(field);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vb-mic';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + MIC + '</svg>';
+    btn.setAttribute('aria-label', 'Speak instead of typing');
+    btn.setAttribute('aria-pressed', 'false');
+    wrap.appendChild(btn);
+    const note = document.createElement('span');
+    note.className = 'vb-note';
+    note.setAttribute('role', 'status');
+    note.hidden = true;
+    wrap.parentNode.insertBefore(note, wrap.nextSibling);
+    // Keep the mic hidden whenever its box is hidden.
+    const sync = () => { wrap.hidden = field.hidden; note.hidden = note.hidden || field.hidden; };
+    sync();
+    new MutationObserver(sync).observe(field, { attributes: true, attributeFilter: ['hidden'] });
+    const s = { field, wrap, btn, note, rec: null, timer: 0 };
+    btn.addEventListener('click', (e) => { e.preventDefault(); if (cur === s) finish(); else begin(s); });
+  }
+
+  function init() {
+    if (!SR) return;  // this browser can't listen: no mic buttons
+    document.querySelectorAll('input[data-voice], textarea[data-voice]').forEach(attach);
+    // Tapping anything else (a Send or Start button) first puts the words in the box.
+    document.addEventListener('pointerdown', (e) => {
+      if (!cur) return;
+      if (cur.wrap.contains(e.target)) return;
+      finish();
+    }, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>

@@ -1020,7 +1020,7 @@ body.lifted { overflow: hidden; }
       <b id="brief-title">Here's what I heard</b>
       <p class="brief-sub">Your board members will read this short version.</p>
       <div class="brief-text" id="brief-text"></div>
-      <textarea class="brief-edit" id="brief-edit" maxlength="2000" aria-label="Edit the short version" hidden></textarea>
+      <textarea class="brief-edit" id="brief-edit" data-voice maxlength="2000" aria-label="Edit the short version" hidden></textarea>
       <button class="btn-primary" id="brief-go" type="button">Looks right, start</button>
       <button class="btn-ghost" id="brief-edit-btn" type="button">Edit</button>
       <button class="sheet-close" id="brief-back" type="button">Back</button>
@@ -1057,7 +1057,7 @@ body.lifted { overflow: hidden; }
         </div>
         <div class="rate-more" id="rate-more" hidden>
           <label class="fb-q" for="fb-confusing">Was anything confusing?</label>
-          <input class="fb-in" id="fb-confusing" maxlength="500" placeholder="Optional">
+          <input class="fb-in" id="fb-confusing" data-voice maxlength="500" placeholder="Optional">
           <span class="fb-q" id="fb-use-q">Would you use this before a real business decision?</span>
           <div class="fb-use" id="fb-use" role="radiogroup" aria-labelledby="fb-use-q">
             <button type="button" role="radio" aria-checked="false" data-use="yes">Yes</button>
@@ -1065,9 +1065,9 @@ body.lifted { overflow: hidden; }
             <button type="button" role="radio" aria-checked="false" data-use="no">No</button>
           </div>
           <label class="fb-q" for="fb-send-to">Who would you send it to?</label>
-          <input class="fb-in" id="fb-send-to" maxlength="200" placeholder="Optional">
+          <input class="fb-in" id="fb-send-to" data-voice maxlength="200" placeholder="Optional">
           <label class="fb-q" for="fb-name">Your name and business</label>
-          <input class="fb-in" id="fb-name" maxlength="200" placeholder="Optional">
+          <input class="fb-in" id="fb-name" data-voice maxlength="200" placeholder="Optional">
           <span class="fb-q" id="fb-call-q">Would you like a free call to talk through your decisions?</span>
           <div class="fb-use fb-two" id="fb-call" role="radiogroup" aria-labelledby="fb-call-q">
             <button type="button" role="radio" aria-checked="false" data-call="yes">Yes</button>
@@ -1085,7 +1085,7 @@ body.lifted { overflow: hidden; }
       <div class="follow-row"><button class="link-btn" id="follow-open" type="button">Ask a follow-up</button></div>
       <div class="follow" id="follow" hidden>
         <b>Ask a follow-up</b>
-        <textarea id="follow-input" maxlength="600" placeholder="Ask the same board about their recommendation"></textarea>
+        <textarea id="follow-input" data-voice maxlength="600" placeholder="Ask the same board about their recommendation"></textarea>
         <button class="btn-ghost" id="follow-btn" type="button">Ask the board</button>
       </div>
     </div>
@@ -2638,6 +2638,7 @@ function setupMic(input) {
   }
 
   function listen() {
+    if (window.vbStop) window.vbStop();
     dict.wanted = true;
     dict.finishing = false;
     dict.lastHeard = 0;
@@ -2705,6 +2706,7 @@ function setupMic(input) {
     syncStartForMic();
   }
   dict.close = close;
+  window.micFinish = () => finish();  // another box's mic starting puts these words in the box
   dict.take = () => { const t = fullText(); close(); return t; };
 
   function open() {
@@ -2926,5 +2928,6 @@ function setupMic(input) {
   paintSteps();
 })();
 </script>
+{% include "_voicebox.html" %}
 </body>
 </html>
