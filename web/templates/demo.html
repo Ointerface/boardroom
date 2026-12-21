@@ -907,7 +907,7 @@ body.lifted { overflow: hidden; }
         <div class="track-row">
           <span class="track-label" id="track-label">What's your question about?</span>
           <div class="track" id="track" role="radiogroup" aria-labelledby="track-label">
-            {% for tid, tlabel in [('startup', 'Growing my business'), ('sales', 'Sales and marketing')] %}{% if tracks|selectattr('id', 'equalto', tid)|list %}
+            {% for tid, tlabel in [('sales', 'Sales and marketing'), ('startup', 'Growing my business')] %}{% if tracks|selectattr('id', 'equalto', tid)|list %}
             <button class="track-btn" type="button" role="radio" data-track="{{ tid }}" aria-checked="{{ 'true' if tid == default_track else 'false' }}">{{ tlabel }}</button>
             {% endif %}{% endfor %}
           </div>
