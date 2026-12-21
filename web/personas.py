@@ -7,6 +7,7 @@ or claims to be, a real person, show or company.
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List
 
 FICTIONAL_NOTE = (
@@ -38,9 +39,10 @@ DEFAULT_PERSONAS: Dict[str, Dict[str, str]] = {
             "You spot the legal risks in the idea: contracts, liability, intellectual property, compliance and "
             "regulation, privacy and data, and hiring and employment. Name the biggest risks, rate each one low, "
             "medium or high, and suggest a safer legal strategy that still gets the business what it wants. "
-            "You are a fictional board member, not a lawyer: end each turn with one short line saying this is not "
-            "legal advice and to check with a qualified lawyer before acting."
+            "You are a fictional board member, not a lawyer. A line saying this isn't legal advice is added after "
+            "each of your turns for you, so don't write one yourself."
         ),
+        "closing": "This isn't legal advice. Please check with a qualified lawyer before acting.",
     },
     "ip_protector": {
         "lean": "Conservative", "group": "lens", "icon": "™️", "color": "#c084fc",
@@ -53,9 +55,10 @@ DEFAULT_PERSONAS: Dict[str, Dict[str, str]] = {
             "worth a patent and what disclosing it early would cost; and whether the plan could step on someone "
             "else's trademark, copyright or patent. Weigh filing now against waiting, with rough cost and timing. "
             "Rate each risk low, medium or high. "
-            "You are a fictional board member, not a lawyer: end each turn with one short line saying this is not "
-            "legal advice and to check with a qualified IP lawyer before acting."
+            "You are a fictional board member, not a lawyer. A line saying this isn't legal advice is added after "
+            "each of your turns for you, so don't write one yourself."
         ),
+        "closing": "This isn't legal advice. Please check with a qualified IP lawyer before acting.",
     },
     "tech_visionary": {
         "lean": "Ambitious", "group": "lens", "icon": "🤖", "color": "#22d3ee",
@@ -166,6 +169,27 @@ def clamp_seats(value: Any, default: int = DEFAULT_SEATS) -> int:
 
 # The devil's advocate persona uses the pushback styles in agents/base.py.
 CONTRARIAN_BY_STRENGTH = {1: "gentle", 2: "firm", 3: "tough"}
+
+
+_OWN_CLOSING = re.compile(
+    r"(?:^|(?<=[.!?])\s+)([^.!?\n]*(?:\blegal advice\b|\b(?:consult|check with|talk (?:to|with)|speak (?:to|with)|seek)\b"
+    r"[^.!?\n]*\b(?:lawyer|attorney|legal counsel)s?\b)[^.!?\n]*[.!?]?)\s*$",
+    re.I,
+)
+
+
+def with_closing(text: str, closing: str) -> str:
+    """End a turn with the persona's fixed closing line (for example the not legal advice line),
+    replacing any closing sentence of the AI's own about lawyers or legal advice."""
+    if not closing:
+        return text
+    t = (text or "").rstrip()
+    for _ in range(3):
+        m = _OWN_CLOSING.search(t)
+        if not m:
+            break
+        t = t[: m.start(1)].rstrip()
+    return f"{t}\n\n{closing}" if t else closing
 
 
 def personas(overrides: Dict[str, Any] | None = None) -> Dict[str, Dict[str, str]]:

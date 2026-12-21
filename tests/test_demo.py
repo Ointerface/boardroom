@@ -310,18 +310,32 @@ class TestBoard:
     def test_legal_risk_advisor_can_take_a_seat(self, client, monkeypatch):
         seats = self._seats(self._start(client, monkeypatch, board=[{"persona": "legal_risk"}, {"persona": "skeptical_cfo"}, {"persona": "devils_advocate"}]))
         assert seats[0]["role"] == "Legal Risk"
-        assert "not legal advice" in seats[0]["brief"]
-        assert "qualified lawyer" in seats[0]["brief"]
+        assert "not a lawyer" in seats[0]["brief"]
         page = client.get("/").get_data(as_text=True)
         assert "Legal Risk" in page and "Legal risks and a safer path" in page
 
     def test_ip_protector_can_take_a_seat(self, client, monkeypatch):
         seats = self._seats(self._start(client, monkeypatch, board=[{"persona": "ip_protector"}, {"persona": "skeptical_cfo"}, {"persona": "growth_strategist"}]))
         assert seats[0]["role"] == "IP Protector"
-        for word in ("trademark", "copyright", "patent", "not legal advice", "qualified IP lawyer"):
+        for word in ("trademark", "copyright", "patent", "not a lawyer"):
             assert word in seats[0]["brief"], word
         page = client.get("/").get_data(as_text=True)
         assert "IP Protector" in page and "Trademarks, copyright and patents" in page
+
+    def test_legal_members_always_end_with_the_exact_legal_line(self):
+        from web import personas as p
+        ip = p.DEFAULT_PERSONAS["ip_protector"]["closing"]
+        legal = p.DEFAULT_PERSONAS["legal_risk"]["closing"]
+        assert ip == "This isn't legal advice. Please check with a qualified IP lawyer before acting."
+        assert legal == "This isn't legal advice. Please check with a qualified lawyer before acting."
+        # The AI's own disclaimer is swapped for the exact line, real advice is kept.
+        assert p.with_closing("File the mark. Always consult a qualified IP lawyer before deciding.", ip) == "File the mark.\n\n" + ip
+        assert p.with_closing("File the mark. This is not legal advice.", ip) == "File the mark.\n\n" + ip
+        assert p.with_closing("Ask a lawyer to draft the contract, then file.", ip) == "Ask a lawyer to draft the contract, then file.\n\n" + ip
+        assert p.with_closing("File the mark.\n\n" + ip, ip) == "File the mark.\n\n" + ip
+        assert p.with_closing("Raise prices.", "") == "Raise prices."
+        others = [pid for pid, x in p.DEFAULT_PERSONAS.items() if x.get("closing")]
+        assert sorted(others) == ["ip_protector", "legal_risk"]
 
     def test_same_persona_twice_is_rejected(self, client, monkeypatch):
         r = self._start(client, monkeypatch, board=[{"persona": "brand_builder"}, {"persona": "brand_builder"}, {"persona": "devils_advocate"}])
@@ -482,6 +496,49 @@ class TestBoard:
         assert "Take the opposite position" in prompts["ChatGPT"]
         assert "devil's advocate at this table" not in prompts["Claude"]
         assert "Skeptical CFO (played by ChatGPT) (the devil's advocate)" in prompts["Claude"]
+
+    def test_meeting_turns_end_with_the_legal_line(self, monkeypatch, tmp_path):
+        import asyncio
+        from queue import Queue
+
+        from web import demo
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        monkeypatch.setattr(demo.config, "DATA_DIR", str(tmp_path))
+
+        async def fake_call(self, messages):
+            if self._system_override:
+                return '{"recommendation": "r", "agreed": [], "watch_out": "", "next_steps": []}', 5
+            return "Register the name first. Always consult an IP attorney.", 5
+
+        from agents.base import BaseAgent
+        from agents.chatgpt import ChatGPTAgent
+        from agents.claude import ClaudeAgent
+
+        for cls in (ClaudeAgent, ChatGPTAgent):
+            monkeypatch.setattr(cls, "_call_api", fake_call)
+        monkeypatch.setattr(BaseAgent, "_check_similarity", lambda self, c: False)
+        line = "This isn't legal advice. Please check with a qualified IP lawyer before acting."
+        eq = Queue()
+        session = {
+            "seats": [
+                {"agent": "claude", "role": "IP Protector", "brief": "b", "contrarian": "", "closing": line},
+                {"agent": "chatgpt", "role": "Skeptical CFO", "brief": "b", "contrarian": ""},
+            ],
+            "topic": "Should I launch FreshBox?",
+            "rounds": 1,
+            "event_queue": eq,
+            "delay": 0,
+            "stop_requested": False,
+        }
+        asyncio.run(demo._async_conversation("t3", session))
+        events = []
+        while not eq.empty():
+            events.append(eq.get())
+        msgs = {e["sender"]: e for e in events if e["type"] == "message"}
+        assert msgs["Claude"]["content"] == "Register the name first.\n\n" + line
+        assert msgs["ChatGPT"]["content"] == "Register the name first. Always consult an IP attorney."
 
     def test_five_seat_meeting_names_each_seat(self, monkeypatch, tmp_path):
         import asyncio

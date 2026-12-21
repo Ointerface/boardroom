@@ -718,6 +718,7 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
             stopped = True
             break
         content = _strip_markers(content) or "(no reply)"
+        content = persona_lib.with_closing(content, seats[agents.index(current)].get("closing", ""))
         current.recent_responses.append(content)
         meta = TurnMetadata(
             model=current.model,
@@ -849,6 +850,7 @@ def _board_seats(ais: list, board: Any, settings: Dict[str, Any]) -> list:
                 "persona": pid,
                 "strength": strength,
                 "contrarian": persona_lib.CONTRARIAN_BY_STRENGTH[strength] if pid == "devils_advocate" else "",
+                "closing": p.get("closing", ""),
             }
         )
     return out
