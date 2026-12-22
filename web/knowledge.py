@@ -21,7 +21,8 @@ from xml.etree import ElementTree
 import httpx
 
 MAX_BYTES = 10 * 1024 * 1024  # largest file or download we take
-MAX_CHARS = 24000  # what the board reads (about 6,000 words)
+MAX_CHARS = 24000  # combined characters the board reads (about 6,000 words)
+MAX_SOURCES = 5
 KEEP_SECONDS = 60 * 60
 MAX_PDF_PAGES = 80
 MAX_SHEET_ROWS = 2000
@@ -74,8 +75,10 @@ def _xlsx(data: bytes) -> str:
                     continue
                 out.append(", ".join(cells))
                 n += 1
-                if n >= MAX_SHEET_ROWS or sum(len(x) for x in out) > MAX_CHARS * 2:
-                    break
+                if n > MAX_SHEET_ROWS:
+                    raise KnowledgeError("A sheet exceeds 2,000 nonempty rows. Split or summarize it before adding it.")
+                if sum(len(x) for x in out) > MAX_CHARS * 2:
+                    return "\n".join(out)
             out.append("")
             if sum(len(x) for x in out) > MAX_CHARS * 2:
                 break
@@ -127,7 +130,9 @@ def _pdf(data: bytes) -> str:
         if reader.is_encrypted:
             raise KnowledgeError("That PDF is password protected. Please remove the password and try again.")
         out = []
-        for page in reader.pages[:MAX_PDF_PAGES]:
+        if len(reader.pages) > MAX_PDF_PAGES:
+            raise KnowledgeError("That PDF exceeds 80 pages. Split or summarize it before adding it.")
+        for page in reader.pages:
             out.append(page.extract_text() or "")
             if sum(len(x) for x in out) > MAX_CHARS * 2:
                 break
@@ -155,7 +160,7 @@ def _csv(data: bytes, delimiter: str = ",") -> str:
     out = []
     for i, row in enumerate(rows):
         if i >= MAX_SHEET_ROWS:
-            break
+            raise KnowledgeError("That table exceeds 2,000 rows. Split or summarize it before adding it.")
         if any(c.strip() for c in row):
             out.append(", ".join(c.strip() for c in row))
     return "\n".join(out)
@@ -307,7 +312,7 @@ _store: Dict[str, Dict] = {}
 _lock = threading.Lock()
 
 
-def keep(name: str, text: str, clipped: bool) -> str:
+def keep(name: str, text: str, clipped: bool, owner: str = "") -> str:
     kid = uuid.uuid4().hex
     now = time.time()
     with _lock:
@@ -315,24 +320,44 @@ def keep(name: str, text: str, clipped: bool) -> str:
             _store.pop(k, None)
         while len(_store) >= 200:
             _store.pop(min(_store, key=lambda k: _store[k]["at"]), None)
-        _store[kid] = {"name": name, "text": text, "clipped": clipped, "at": now}
+        _store[kid] = {"name": name, "text": text, "clipped": clipped, "at": now, "owner": owner}
     return kid
 
 
-def get(kid: str) -> Optional[Dict]:
+def get(kid: str, owner: str = "") -> Optional[Dict]:
     if not kid:
         return None
     with _lock:
         item = _store.get(str(kid))
         if item and time.time() - item["at"] <= KEEP_SECONDS:
-            return item
+            return item if item["owner"] == owner else None
         _store.pop(str(kid), None)
     return None
 
 
-def forget(kid: str) -> None:
+def forget(kid: str, owner: str = "") -> None:
     with _lock:
-        _store.pop(str(kid), None)
+        item = _store.get(str(kid))
+        if item and item["owner"] == owner:
+            _store.pop(str(kid), None)
+
+
+def resolve_sources(ids, owner: str) -> list:
+    """Validate one legacy ID or a list, before using any source or question credit."""
+    if ids is None or ids == "":
+        return []
+    if isinstance(ids, str):
+        ids = [ids]
+    if not isinstance(ids, list) or len(ids) > MAX_SOURCES:
+        raise KnowledgeError("Choose up to five sources.")
+    if any(not isinstance(kid, str) or not re.fullmatch(r"[a-f0-9]{32}", kid) for kid in ids) or len(set(ids)) != len(ids):
+        raise KnowledgeError("Invalid or duplicate sources. Remove and add them again.")
+    items = [get(kid, owner) for kid in ids]
+    if any(item is None for item in items):
+        raise KnowledgeError("A source expired or was removed. Remove it from your list and add it again before starting.")
+    if sum(len(item["text"]) for item in items) > MAX_CHARS:
+        raise KnowledgeError("Together your sources exceed 24,000 extracted characters.")
+    return items
 
 
 def safe_name(name: str) -> str:
