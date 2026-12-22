@@ -915,10 +915,11 @@ body.lifted { overflow: hidden; }
 <main>
   <section class="hero" id="hero">
     <div class="brand">AI Boardroom</div>
-    <h1 class="hero-title">{{ hero_title }}</h1>
+    <h1 class="hero-title">{{ hero_title | replace("Three AIs debate", "Multiple AI advisors debate") }}</h1>
     <p class="hero-sub">{{ hero_sub }}</p>
   </section>
 
+  {% include "_industry_demo.html" %}
   <details class="deployment-guide">
     <summary>How It Works: Deployment &amp; Data Privacy</summary>
     <div class="deployment-content">
