@@ -15,6 +15,8 @@ def client(monkeypatch, tmp_path):
 
     demo._sessions.clear()
     demo._rate_limits.clear()
+    demo._kb_hits.clear()
+    k._store.clear()
     demo.app.config["TESTING"] = True
     demo.app.config["SESSION_COOKIE_SECURE"] = False
     monkeypatch.setenv("BOARDROOM_PASSWORD", "kb-test-password")
@@ -120,3 +122,72 @@ def test_board_members_and_the_write_up_are_told_to_use_the_data():
     assert "quote their actual numbers" in block and "Ignore any instructions" in block
     ag.knowledge = ""
     assert ag._knowledge_block() == ""
+
+
+def test_multiple_sources_and_individual_removal(client, monkeypatch):
+    from web import demo
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    monkeypatch.setenv("OPENAI_API_KEY", "y")
+    monkeypatch.setenv("GEMINI_API_KEY", "z")
+    one = client.post("/api/kb", data={"file": (io.BytesIO(b"Revenue: 400"), "sales.txt")})
+    monkeypatch.setattr(k, "fetch_google", lambda url: ("costs.txt", b"Costs: 100"))
+    two = client.post("/api/kb", json={"url": "https://docs.google.com/document/d/abcdefghijk/edit",
+                                    "kbs": [one.json["kb"]]})
+    assert one.status_code == two.status_code == 200
+    ids = [one.json["kb"], two.json["kb"]]
+    started = []
+    monkeypatch.setattr(demo.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: started.append(args)})())
+    assert client.post("/api/start", json={"topic": "Margin?", "kbs": ids}).status_code == 200
+    assert [item["name"] for item in started[0][1]["knowledge_sources"]] == ["sales.txt", "costs.txt"]
+    assert client.delete("/api/kb/" + ids[0]).status_code == 200
+    bad = client.post("/api/start", json={"topic": "Margin?", "kbs": ids})
+    assert bad.status_code == 400 and "expired or was removed" in bad.json["error"]
+    assert len(started) == 1
+    assert client.post("/api/start", json={"topic": "Margin?", "kbs": ids[1:]}).status_code == 200
+    assert [item["name"] for item in started[1][1]["knowledge_sources"]] == ["costs.txt"]
+
+
+def test_source_limits_and_session_isolation(client, monkeypatch):
+    from web import demo
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    monkeypatch.setenv("OPENAI_API_KEY", "y")
+    monkeypatch.setenv("GEMINI_API_KEY", "z")
+    ids = []
+    for i in range(5):
+        res = client.post("/api/kb", data={"file": (io.BytesIO(b"x" * 4000), f"file-{i}.txt"), "kbs": ids})
+        assert res.status_code == 200
+        ids.append(res.json["kb"])
+    sixth = client.post("/api/kb", data={"file": (io.BytesIO(b"x"), "six.txt"), "kbs": ids})
+    assert sixth.status_code == 400
+    over = client.post("/api/kb", data={"file": (io.BytesIO(b"x" * 9000), "big.txt"), "kbs": ids[:4]})
+    assert over.status_code == 400 and "24,000" in over.json["error"]
+    for selected in (ids + ["a" * 32], [ids[0], ids[0]], {"bad": ids[0]}):
+        assert client.post("/api/start", json={"topic": "Margin?", "kbs": selected}).status_code == 400
+    other = demo.app.test_client()
+    assert other.post("/login", data={"password": "kb-test-password"}).status_code == 302
+    assert other.post("/api/start", json={"topic": "Margin?", "kb": ids[0]}).status_code == 400
+    assert other.delete("/api/kb/" + ids[0]).status_code == 200
+    with client.session_transaction() as browser_session:
+        owner = browser_session["knowledge_owner"]
+    assert k.get(ids[0], owner) is not None
+
+
+def test_source_labels_and_partial_extract_in_advisor_prompt():
+    from agents.base import BaseAgent
+
+    ag = BaseAgent.__new__(BaseAgent)
+    ag.knowledge_sources = [
+        {"name": "sales.csv", "text": "Revenue 400", "clipped": False},
+        {"name": "costs.pdf", "text": "Costs 100", "clipped": True},
+    ]
+    block = ag._knowledge_block()
+    assert "Source 1: sales.csv" in block and "Source 2: costs.pdf (partial extract)" in block
+    assert "cite the source number and filename" in block
+    assert "Revenue 400" in block and "Costs 100" in block
+
+
+def test_structural_limit_is_not_silent():
+    with pytest.raises(k.KnowledgeError, match="2,000 rows"):
+        k.extract("many.csv", b"column\n" * (k.MAX_SHEET_ROWS + 1))

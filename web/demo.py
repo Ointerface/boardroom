@@ -611,6 +611,10 @@ def _run_conversation(session_id: str, session: Dict[str, Any]):
     finally:
         session["event_queue"].put({"type": "done"})
         session.setdefault("finished_at", time.time())
+        # The short-lived source store still supports follow-ups; don’t retain a
+        # second copy in the finished session.
+        session.pop("knowledge", None)
+        session.pop("knowledge_sources", None)
         loop.close()
 
 
@@ -738,6 +742,7 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
             ag.audience = session.get("audience") or ""
             ag.knowledge = session.get("knowledge") or ""
             ag.knowledge_name = session.get("knowledge_name") or ""
+            ag.knowledge_sources = session.get("knowledge_sources") or []
             agents.append(ag)
     except Exception as exc:
         event_queue.put({"type": "error", "message": str(exc)})
@@ -1014,6 +1019,12 @@ def start_conversation():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
+    # Resolve all requested documents before spending a question or starting advisors.
+    try:
+        kb_items = kb_lib.resolve_sources(data.get("kbs", data.get("kb")), _knowledge_owner())
+    except kb_lib.KnowledgeError as exc:
+        return jsonify({"error": str(exc)}), 400
+
     # Personal codes: free questions are counted here, on the server, per code.
     code = _code_user() if not (_is_admin() or _password_authed()) else ""
     if code:
@@ -1027,7 +1038,7 @@ def start_conversation():
     session_id = uuid.uuid4().hex[:12]
     event_queue = EventLog()
 
-    kb_item = kb_lib.get(str(data.get("kb") or "")) if data.get("kb") else None
+    kb_item = kb_items[0] if len(kb_items) == 1 else None
     track_id = data.get("track") if data.get("track") in persona_lib.TRACK_IDS else current.get("default_track", persona_lib.DEFAULT_TRACK)
     session = {
         "seats": board_seats,
@@ -1041,9 +1052,8 @@ def start_conversation():
         "started_at": time.time(),
         "knowledge": kb_item["text"] if kb_item else "",
         "knowledge_name": kb_item["name"] if kb_item else "",
+        "knowledge_sources": [{"name": item["name"], "text": item["text"], "clipped": item["clipped"]} for item in kb_items],
     }
-    if data.get("kb") and not kb_item:
-        event_queue.put({"type": "notice", "message": "Your data file was no longer on the server, so the board answered without it. Add it again for your next question."})
     _sessions[session_id] = session
 
     thread = threading.Thread(
@@ -1061,6 +1071,16 @@ _rate_hits: Dict[str, list] = defaultdict(list)
 _kb_hits: Dict[str, list] = defaultdict(list)
 
 
+def _knowledge_owner() -> str:
+    # A random per-browser secret in the signed login session; a source ID alone
+    # must never grant another browser access to extracted data.
+    owner = session.get("knowledge_owner")
+    if not owner:
+        owner = uuid.uuid4().hex
+        session["knowledge_owner"] = owner
+    return owner
+
+
 @app.route("/api/kb", methods=["POST"])
 def add_knowledge():
     """Read a file or a public Google link the person adds for the board to use."""
@@ -1071,29 +1091,40 @@ def add_knowledge():
         return jsonify({"error": "That's a lot of files in a short time. Please wait a few minutes."}), 429
     _kb_hits[ip].append(now)
     try:
+        body = request.get_json(silent=True) or {}
+        # Current selection is supplied by the new UI; old single-file clients
+        # can continue posting a file or link without this field.
+        selected = request.form.getlist("kbs") if request.files else body.get("kbs")
+        sources = kb_lib.resolve_sources(selected, _knowledge_owner())
+        if len(sources) >= kb_lib.MAX_SOURCES:
+            raise kb_lib.KnowledgeError("You can add up to five sources. Remove one first.")
         upload = request.files.get("file")
         if upload is not None and upload.filename:
             data = upload.read(kb_lib.MAX_BYTES + 1)
             name = upload.filename
         else:
-            body = request.get_json(silent=True) or {}
             url = str(body.get("url") or request.form.get("url") or "").strip()
             if not url:
                 return jsonify({"error": "Please add a file or paste a Google link."}), 400
             name, data = kb_lib.fetch_google(url)
         text, clipped = kb_lib.extract(name, data)
+        if sum(len(item["text"]) for item in sources) + len(text) > kb_lib.MAX_CHARS:
+            raise kb_lib.KnowledgeError("Together your sources exceed 24,000 extracted characters. Remove one or add a shorter version.")
     except kb_lib.KnowledgeError as exc:
         return jsonify({"error": str(exc)}), 400
     except Exception:
         return jsonify({"error": "Something went wrong reading that file. Please try another one."}), 400
     name = kb_lib.safe_name(name)
-    kid = kb_lib.keep(name, text, clipped)
+    try:
+        kid = kb_lib.keep(name, text, clipped, _knowledge_owner())
+    except kb_lib.KnowledgeError as exc:
+        return jsonify({"error": str(exc)}), 400
     return jsonify({"kb": kid, "name": name, "chars": len(text), "clipped": clipped})
 
 
 @app.route("/api/kb/<kid>", methods=["DELETE"])
 def remove_knowledge(kid: str):
-    kb_lib.forget(kid)
+    kb_lib.forget(kid, _knowledge_owner())
     return jsonify({"ok": True})
 _brief_hits: Dict[str, list] = defaultdict(list)
 

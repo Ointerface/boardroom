@@ -1003,18 +1003,19 @@ body.lifted { overflow: hidden; }
         {% endif %}
         <button class="kb-toggle" id="kb-toggle" type="button" aria-expanded="false" aria-controls="kb">Advanced: <u id="kb-toggle-text">add your own data</u></button>
         <div class="kb" id="kb" hidden>
-          <span class="kb-line">Add a spreadsheet, Word doc or PDF, or paste a Google link. The board will use your real numbers.</span>
+          <span class="kb-line">Add up to five files or Google links. The board will cite the sources it uses.</span>
           <div class="kb-pick" id="kb-pick">
-            <label class="kb-file" for="kb-file"><span aria-hidden="true">📎</span> Add a file</label>
-            <input type="file" id="kb-file" accept=".xlsx,.xlsm,.csv,.tsv,.txt,.md,.docx,.pdf" hidden>
+            <label class="kb-file" for="kb-file"><span aria-hidden="true">📎</span> Add files</label>
+            <input type="file" id="kb-file" multiple accept=".xlsx,.xlsm,.csv,.tsv,.txt,.md,.docx,.pdf" hidden>
             <div class="kb-link">
               <input id="kb-url" type="url" inputmode="url" autocomplete="off" placeholder="Or paste a Google Sheet, Doc or Drive link" aria-label="Google Sheet, Doc or Drive link">
               <button class="kb-add" id="kb-add" type="button">Add</button>
             </div>
-            <span class="kb-note">Google links need sharing set to "Anyone with the link". Up to 10 MB. Your file is kept for one hour so follow-up questions can use it, and is never saved.</span>
+            <span class="kb-note">Google links must be shared with "Anyone with the link". Up to 10 MB per file and 24,000 extracted characters combined. Long files may be partial extracts, clearly marked below. Sources are held in server memory for up to one hour for follow-ups. Extracted text is sent to the selected AI providers when you start a meeting; do not add sensitive data unless authorized.</span>
           </div>
           <div class="kb-busy" id="kb-busy" hidden>Reading your data...</div>
-          <div class="kb-done" id="kb-done" hidden><span class="kb-check" aria-hidden="true">✓</span><span><b id="kb-name"></b><span class="kb-size" id="kb-size"></span></span><button class="kb-remove" id="kb-remove" type="button">Remove</button></div>
+          <div id="kb-list" aria-live="polite"></div>
+          <div class="kb-note" id="kb-count"></div>
           <div class="kb-err" id="kb-err" role="alert"></div>
         </div>
         <button class="next-btn" id="start-same" type="button" hidden>Start with the same board members</button>
@@ -2151,6 +2152,7 @@ function setupBrief() {
 
 async function start(topicOverride, shownAs) {
   const fromFollow = typeof topicOverride === 'string';
+  if (kbBusy) { toast("Please wait until your sources finish loading."); return; }
   if (!fromFollow) {
     if (dict && dict.open && (dict.wanted || dict.finishing)) return;
     takeDictation();
@@ -2185,7 +2187,7 @@ async function start(topicOverride, shownAs) {
     const res = await fetch('/api/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: sendTopic, board: BOARD, track: TRACK, follow: freeFollow, kb: KB ? KB.id : '' })
+      body: JSON.stringify({ topic: sendTopic, board: BOARD, track: TRACK, follow: freeFollow, kbs: KB.map(item => item.id) })
     });
     if (res.status === 401) { window.location.href = '/login'; return; }
     const data = await res.json().catch(() => ({}));
@@ -2201,8 +2203,8 @@ async function start(topicOverride, shownAs) {
     recoText = '';
     chain = Promise.resolve();
     $('q-text').textContent = shownAs || sendTopic;
-    $('q-data').hidden = !KB;
-    $('q-data').textContent = KB ? 'Using your data: ' + KB.name : '';
+    $('q-data').hidden = !KB.length;
+    $('q-data').textContent = KB.length ? 'Using your data: ' + KB.map(item => item.name).join(', ') : '';
     lastQuestion = fromFollow ? lastQuestion : sendTopic;
     lastRecommendation = '';
     resetRating();
@@ -2560,41 +2562,57 @@ function askFollowUp() {
   start(head + f, 'Follow up: ' + f);
 }
 
-// ---------- Optional data: a file or a public Google link the board uses ----------
-let KB = null;  // { id, name, chars, clipped }
-function kbShow(state, msg) {
-  $('kb-pick').hidden = state !== 'pick';
-  $('kb-busy').hidden = state !== 'busy';
-  $('kb-done').hidden = state !== 'done';
+// ---------- Optional data: up to five files or public Google links ----------
+let KB = []; // { id, name, chars, clipped }
+let kbBusy = false;
+const KB_MAX = 5;
+function kbShow(busy, msg) {
+  kbBusy = busy;
+  $('kb-pick').hidden = busy || KB.length >= KB_MAX;
+  $('kb-busy').hidden = !busy;
   $('kb-err').textContent = msg || '';
-  if (state === 'done' && KB) {
-    $('kb-name').textContent = KB.name;
-    const words = Math.round(KB.chars / 6);
-    $('kb-size').textContent = KB.clipped
-      ? 'Long file: the board reads the first ' + words.toLocaleString() + ' words or so.'
-      : 'The board will use it in your meeting.';
-  }
+  const list = $('kb-list');
+  list.replaceChildren();
+  KB.forEach((item, index) => {
+    const row = document.createElement('div'); row.className = 'kb-done';
+    const check = document.createElement('span'); check.className = 'kb-check';
+    check.textContent = '✓'; check.setAttribute('aria-hidden', 'true');
+    const detail = document.createElement('span');
+    const name = document.createElement('b'); name.textContent = (index + 1) + '. ' + item.name;
+    const size = document.createElement('span'); size.className = 'kb-size';
+    size.textContent = item.clipped
+      ? 'Partial extract: only the first available ' + item.chars.toLocaleString() + ' characters are used.'
+      : item.chars.toLocaleString() + ' extracted characters.';
+    detail.append(name, size);
+    const remove = document.createElement('button');
+    remove.className = 'kb-remove'; remove.type = 'button'; remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove source ' + (index + 1) + ': ' + item.name);
+    remove.disabled = busy;
+    remove.addEventListener('click', async () => {
+      kbShow(true);
+      try {
+        const res = await fetch('/api/kb/' + encodeURIComponent(item.id), { method: 'DELETE' });
+        if (!res.ok) throw new Error('Could not remove that source. Please try again.');
+        KB = KB.filter(x => x.id !== item.id);
+        kbShow(false);
+      } catch (e) { kbShow(false, e.message); }
+    });
+    row.append(check, detail, remove); list.appendChild(row);
+  });
+  $('kb-count').textContent = KB.length + ' of 5 sources · ' +
+    KB.reduce((sum, item) => sum + item.chars, 0).toLocaleString() + ' / 24,000 characters';
+  $('kb-toggle-text').textContent = KB.length === 1 ? 'using your data: ' + KB[0].name
+    : KB.length ? 'using ' + KB.length + ' sources' : 'add your own data';
 }
 async function kbSend(body, isFile) {
-  kbShow('busy');
-  try {
-    const res = await fetch('/api/kb', isFile ? { method: 'POST', body: body }
-      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (res.status === 401) { window.location.href = '/login'; return; }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.kb) throw new Error(data.error || 'That file could not be read. Please try another one.');
-    KB = { id: data.kb, name: data.name, chars: data.chars || 0, clipped: !!data.clipped };
-    kbShow('done');
-    kbLink();
-    toast('Your data is added');
-  } catch (e) {
-    KB = null;
-    kbShow('pick', e.message || 'That file could not be read. Please try another one.');
-  }
-}
-function kbLink() {
-  const t = $('kb-toggle-text');
-  if (t) t.textContent = KB ? 'using your data: ' + KB.name : 'add your own data';
+  if (isFile) KB.forEach(item => body.append('kbs', item.id));
+  else body.kbs = KB.map(item => item.id);
+  const res = await fetch('/api/kb', isFile ? { method: 'POST', body: body }
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (res.status === 401) { window.location.href = '/login'; throw new Error('Please sign in again.'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.kb) throw new Error(data.error || 'That file could not be read. Please try another one.');
+  KB.push({ id: data.kb, name: data.name, chars: data.chars || 0, clipped: !!data.clipped });
 }
 function setupKb() {
   const file = $('kb-file'), url = $('kb-url');
@@ -2604,30 +2622,35 @@ function setupKb() {
     $('kb').hidden = !open;
     $('kb-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
   });
-  file.addEventListener('change', () => {
-    const f = file.files && file.files[0];
+  file.addEventListener('change', async () => {
+    const files = Array.from(file.files || []);
     file.value = '';
-    if (!f) return;
-    if (f.size > 10 * 1024 * 1024) { kbShow('pick', 'That file is over 10 MB. Please try a smaller one.'); return; }
-    const fd = new FormData();
-    fd.append('file', f, f.name);
-    kbSend(fd, true);
+    if (!files.length || kbBusy) return;
+    if (KB.length + files.length > KB_MAX) { kbShow(false, 'Choose up to five sources total.'); return; }
+    if (files.some(f => f.size > 10 * 1024 * 1024)) { kbShow(false, 'Each file must be 10 MB or smaller.'); return; }
+    kbShow(true);
+    const errors = [];
+    for (const f of files) {
+      const fd = new FormData();
+      fd.append('file', f, f.name);
+      try { await kbSend(fd, true); }
+      catch (e) { errors.push(f.name + ': ' + e.message); }
+    }
+    kbShow(false, errors.join(' '));
+    if (!errors.length) toast('Your data is added');
   });
-  const addLink = () => {
+  const addLink = async () => {
+    if (kbBusy || KB.length >= KB_MAX) return;
     const v = url.value.trim();
-    if (!v) { kbShow('pick', 'Paste a Google Sheet, Doc or Drive link first.'); url.focus(); return; }
-    if (!/^https?:\/\/(docs|drive)\.google\.com\//i.test(v)) { kbShow('pick', 'Please paste a Google Sheets, Docs, Slides or Drive link, or add a file.'); return; }
-    kbSend({ url: v }, false);
+    if (!v) { kbShow(false, 'Paste a Google Sheet, Doc or Drive link first.'); url.focus(); return; }
+    if (!/^https?:\/\/(docs|drive)\.google\.com\//i.test(v)) { kbShow(false, 'Please paste a Google Sheets, Docs, Slides or Drive link, or add a file.'); return; }
+    kbShow(true);
+    try { await kbSend({ url: v }, false); url.value = ''; kbShow(false); toast('Your data is added'); }
+    catch (e) { kbShow(false, e.message); }
   };
   $('kb-add').addEventListener('click', addLink);
   url.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addLink(); } });
-  $('kb-remove').addEventListener('click', () => {
-    if (KB) fetch('/api/kb/' + encodeURIComponent(KB.id), { method: 'DELETE' }).catch(() => {});
-    KB = null;
-    url.value = '';
-    kbShow('pick');
-    kbLink();
-  });
+  kbShow(false);
 }
 setupKb();
 
