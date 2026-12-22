@@ -80,6 +80,16 @@ main { max-width: 860px; margin: 0 auto; padding: clamp(1.5rem, 5vw, 3rem) clamp
 }
 .hero p { margin: .9rem auto 0; font-size: clamp(1.1rem, 3.6vw, 1.3rem); color: var(--muted); max-width: 36rem; }
 
+/* Deployment guidance is collapsed by default and doesn't affect the debate flow. */
+.deployment-guide { margin: 0 0 1.25rem; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--muted); }
+.deployment-guide summary { padding: .85rem 1rem; min-height: 48px; color: var(--text); font-weight: 700; cursor: pointer; }
+.deployment-guide summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+.deployment-content { padding: 0 1rem 1rem; font-size: .95rem; overflow-wrap: anywhere; }
+.deployment-content dl { margin: .8rem 0; }
+.deployment-content dt { color: var(--text); font-weight: 700; margin-top: .75rem; }
+.deployment-content dd { margin: .2rem 0 0; }
+.deployment-content a { display: inline-block; margin-top: .75rem; color: #fdba74; font-weight: 700; }
+
 /* ---------- Seats ---------- */
 .seats { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-top: 1.6rem; }
 .seat {
@@ -908,6 +918,23 @@ body.lifted { overflow: hidden; }
     <h1 class="hero-title">{{ hero_title }}</h1>
     <p class="hero-sub">{{ hero_sub }}</p>
   </section>
+
+  <details class="deployment-guide">
+    <summary>How It Works: Deployment &amp; Data Privacy</summary>
+    <div class="deployment-content">
+      <p>O'Interface can help you explore a tailored AI environment based on your organization's data, security and computing requirements. These are consulting options, not features of the current beta or commitments to a particular deployment.</p>
+      <dl>
+        <dt>On-premises</dt>
+        <dd>Explore running open-source AI models and agents on dedicated local hardware within your organization's controlled environment.</dd>
+        <dt>Private cloud</dt>
+        <dd>Explore a dedicated, access-controlled cloud environment for hosting AI infrastructure and business data.</dd>
+        <dt>Hybrid</dt>
+        <dd>Keep business records in a designated data store and send only approved, relevant context to cloud models for selected tasks. Cloud inference may involve processing that information outside your local environment.</dd>
+      </dl>
+      <p>Before choosing an approach, agree on what data may be shared, where it is stored and processed, and the access and retention requirements.</p>
+      <a href="{{ free_call_url }}" target="_blank" rel="noopener">Discuss deployment options with O'Interface</a>
+    </div>
+  </details>
 
   <section id="setup" class="card">
     <div class="step open" id="step-1" data-step="1">
