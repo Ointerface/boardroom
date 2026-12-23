@@ -987,6 +987,33 @@ body.lifted { overflow: hidden; }
   .choice-btn { min-width:0; overflow-wrap:anywhere; }
 }
 
+
+/* The example affordance is part of the question frame, not an overlay.
+   Its own toolbar row leaves the typed text and scrolling area unobstructed. */
+#step-1 .q-box {
+  border:2px solid var(--premium-border); border-radius:16px; background:var(--premium-navy);
+}
+#step-1 .q-box:focus-within { border-color:#93c5fd; box-shadow:0 0 0 3px rgba(96,165,250,.23); }
+#step-1 .q-box .q-example-tools {
+  display:flex; justify-content:flex-end; align-items:center; padding:0 .8rem;
+  border-bottom:1px solid rgba(96,165,250,.16); flex:none;
+}
+#step-1 .q-example-tools .ex-toggle { margin:0; min-height:44px; padding:.35rem 0; text-align:right; line-height:1.25; white-space:normal; }
+#step-1 .q-box textarea#topic-input, #step-1 .q-box textarea#topic-input:focus {
+  border:none; border-radius:0 0 14px 14px; box-shadow:none; padding-top:.7rem;
+}
+#step-1 .q-box:has(textarea#topic-input.need), #step-1 .q-box:has(textarea#topic-input.need:focus) {
+  border-color:#fb7185; box-shadow:0 0 0 3px rgba(251,113,133,.28); animation:shake .45s ease;
+}
+#step-1 .q-box textarea#topic-input.need, #step-1 .q-box textarea#topic-input.need:focus {
+  border:none; box-shadow:none; animation:none;
+}
+@media (max-width:420px) {
+  #step-1 .q-box .q-example-tools { padding:0 .65rem; }
+  #step-1 .q-example-tools .ex-toggle { font-size:.88rem; }
+}
+@media (prefers-reduced-motion: reduce) { #step-1 .q-box:has(textarea#topic-input.need) { animation:none; } }
+
 </style>
 </head>
 <body>
@@ -1072,6 +1099,9 @@ body.lifted { overflow: hidden; }
         <label class="question-label" for="topic-input">Enter your business question</label>
         <div class="ask-row">
           <div class="q-box" id="q-box">
+            <div class="q-example-tools">
+              <button class="ex-toggle" id="ex-toggle" type="button" aria-expanded="false" aria-controls="ex-list"><u>See an example question</u></button>
+            </div>
             <textarea id="topic-input" placeholder="Type your question here…"></textarea>
             <div class="q-bar" id="q-bar">
               <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
@@ -1099,7 +1129,6 @@ body.lifted { overflow: hidden; }
           </div>
         </div>
         <div class="mic-status" id="mic-status" aria-live="polite"></div>
-        <button class="ex-toggle" id="ex-toggle" type="button" aria-expanded="false" aria-controls="ex-list"><u>See an example</u></button>
         <div class="ex-list" id="ex-list" hidden>
           <p class="example-question" id="question-example">Example: I run a bakery with 4 staff and $40,000 in monthly sales. Should I add weekday lunch delivery this spring? I can spend up to $5,000 and need to decide by March 1.</p>
           {% if starters or startup_starters %}
