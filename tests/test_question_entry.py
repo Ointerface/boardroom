@@ -86,3 +86,30 @@ def test_question_label_example_and_privacy_dialog(monkeypatch, tmp_path):
     assert 'data-track="startup"' in html
     assert "Boardroom_Senior_Care_1080p_YouTube.mp4" in html
     assert 'senior-care.en.vtt" default' in html
+
+
+def test_customize_board_targets_cards_and_keeps_single_start(monkeypatch, tmp_path):
+    monkeypatch.setenv("BOARDROOM_PASSWORD", "customize-test-password")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setitem(demo.app.config, "TESTING", True)
+    monkeypatch.setitem(demo.app.config, "SESSION_COOKIE_SECURE", False)
+    demo._login_failures.clear()
+    client = demo.app.test_client()
+    assert client.post("/login", data={"password": "customize-test-password"}).status_code == 302
+    html = client.get("/").get_data(as_text=True)
+    assert "Customize your board" in html
+    assert "Choose a member to replace." in html
+    assert 'id="board-selection" tabindex="-1"' in html
+    assert html.index('id="table-grid"') < html.index('id="start-btn"')
+    assert 'id="start-top"' not in html
+    assert 'id="board-prev"' in html and 'id="board-next"' in html
+    assert 'id="board-position" aria-live="polite"' in html
+    assert 'scroll-snap-type:x mandatory' in html
+    assert 'grid-template-columns:repeat(3,minmax(0,1fr))' in html
+    assert "selection.focus({ preventScroll: true })" in html
+    assert "selection.scrollIntoView({ block: 'start'" in html
+    assert "if (main) openLift(Number(main.dataset.seat), main)" in html
+    assert "if (SEATS.length >= FREE_SEATS) openPaid('seats')" in html

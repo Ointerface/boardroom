@@ -1099,6 +1099,23 @@ body.lifted { overflow: hidden; }
 .fb-use button[aria-checked="true"] { background:#1b3452; color:#e5f1ff; border-color:#93c5fd; }
 .stars button.on { color:#93c5fd; }
 
+/* Selected-board review: cards first, one Start action below. */
+.board-selection { scroll-margin-top:100px; }
+.board-selection:focus-visible { outline:2px solid #93c5fd; outline-offset:5px; border-radius:12px; }
+.board-selection h3 { margin:.65rem 0 .7rem; font-size:1.15rem; color:#dbeafe; }
+.board-navigation { display:none; }
+#table-grid { grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:.6rem; }
+#board-locked:not(:empty) { margin-top:.7rem; }
+#board-locked .seat-locked { width:100%; }
+@media (max-width:640px) {
+  .board-navigation { display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin:.55rem 0; color:#b4c5dd; font-weight:700; }
+  .board-navigation button { min-width:48px; min-height:44px; border-radius:12px; border:1px solid #5379a6; background:#203c61; color:#dbeafe; font-size:1.65rem; line-height:1; }
+  .board-navigation button:disabled { opacity:.42; cursor:default; }
+  .board-navigation button:focus-visible { outline:2px solid #93c5fd; outline-offset:2px; }
+  #table-grid { display:grid; grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:100%; overflow-x:auto; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
+  #table-grid .seat-card { scroll-snap-align:start; min-width:0; }
+  #setup #step-2 #ready-box #start-btn { position:static; }
+}
 </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='about-dialog.css') }}">
 </head>
@@ -1252,8 +1269,8 @@ body.lifted { overflow: hidden; }
           </button>
           <div class="choice-or" aria-hidden="true">or</div>
           <button class="choice-btn alt" id="go-change" type="button">
-            <span class="choice-title" id="swap-title">Swap any of your 3 board members</span>
-            <span class="choice-line">for a marketer, a lawyer, a tech expert or other personalities.</span>
+            <span class="choice-title">Customize your board</span>
+            <span class="choice-line">Choose a marketer, a lawyer, a tech expert or other personalities.</span>
           </button>
         </div>
         <button class="next-btn" id="next-1" type="button">Next: choose your board members</button>
@@ -1264,13 +1281,9 @@ body.lifted { overflow: hidden; }
     <div class="step locked" id="step-2" data-step="2">
       <button class="step-head" type="button" aria-expanded="false" aria-controls="step-2-body">
         <span class="step-n" aria-hidden="true"><span class="sn">2</span><span class="sc">✓</span></span>
-        <span class="step-words"><span class="step-kicker">Step 2</span><b class="step-name">Your board</b><span class="step-line">Start now, or swap in different board members below.</span><span class="step-sum" id="step-2-sum"></span></span>
+        <span class="step-words"><span class="step-kicker">Step 2</span><b class="step-name">Your board</b><span class="step-line">Review the selected members, customize your board, then start.</span><span class="step-sum" id="step-2-sum"></span></span>
       </button>
       <div class="step-body" id="step-2-body">
-        <div class="your-board ready-box ready-top" id="ready-top">
-          <p class="ready-line" id="ready-line">Your board is ready. Start now, or swap in different personalities from {{ personas|length }} board members below.</p>
-          <button class="start-btn" id="start-top" type="button">Start the debate</button>
-        </div>
         <div class="seat-count">
           <span class="sc-label" id="seat-count-label">Number of board members</span><button class="qhelp" type="button" aria-label="About the board members" data-tip="These AI board members will debate your question. Tap a card to swap in a different member. Tap Intensity to make them gentler or tougher.">?</button>
           <div class="stepper" role="group" aria-labelledby="seat-count-label">
@@ -1279,7 +1292,16 @@ body.lifted { overflow: hidden; }
             <button type="button" id="seat-plus" aria-label="One more board member">+</button>
           </div>
         </div>
-        <div class="table-grid" id="table-grid"></div>
+        <div class="board-selection" id="board-selection" tabindex="-1" role="region" aria-labelledby="board-selection-title">
+          <h3 id="board-selection-title">Choose a member to replace.</h3>
+          <div class="board-navigation" role="group" aria-label="Browse selected board members">
+            <button id="board-prev" type="button" aria-label="Previous selected member" aria-controls="table-grid">‹</button>
+            <span id="board-position" aria-live="polite">Member 1 of {{ default_seats }}</span>
+            <button id="board-next" type="button" aria-label="Next selected member" aria-controls="table-grid">›</button>
+          </div>
+          <div class="table-grid" id="table-grid"></div>
+        </div>
+        <div id="board-locked"></div>
         <div class="deck" id="deck" hidden>
           <div class="deck-head"><b id="deck-title">Pick a persona</b><button class="deck-close" id="deck-close" type="button">Done</button></div>
           {% for g in persona_groups %}
@@ -1603,6 +1625,30 @@ function activeBoard() {
   return BOARDS.find(b => SEATS.every((_, i) => BOARD[i] && BOARD[i].persona === b.personas[i % b.personas.length]));
 }
 
+// Selected cards become a native swipe rail on narrow screens.
+function boardPosition() {
+  const grid = $('table-grid');
+  if (!grid || !grid.children.length || !grid.clientWidth) return 0;
+  const left = grid.getBoundingClientRect().left;
+  return Array.from(grid.children).reduce((best, card, i, cards) =>
+    Math.abs(card.getBoundingClientRect().left - left) < Math.abs(cards[best].getBoundingClientRect().left - left) ? i : best, 0);
+}
+function syncBoardPosition() {
+  const grid = $('table-grid');
+  if (!grid || !grid.children.length) return;
+  const i = boardPosition(), n = grid.children.length;
+  $('board-position').textContent = 'Member ' + (i + 1) + ' of ' + n;
+  $('board-prev').disabled = i <= 0;
+  $('board-next').disabled = i >= n - 1;
+}
+function moveBoardPosition(dir) {
+  const grid = $('table-grid');
+  const i = Math.max(0, Math.min(grid.children.length - 1, boardPosition() + dir));
+  const card = grid.children[i];
+  if (!card) return;
+  grid.scrollBy({ left: card.getBoundingClientRect().left - grid.getBoundingClientRect().left,
+    behavior: stillMotion() ? 'auto' : 'smooth' });
+}
 function renderTable(flip, pop) {
   const grid = $('table-grid');
   if (!grid) return;
@@ -1620,17 +1666,18 @@ function renderTable(flip, pop) {
       '<span class="swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h12l-3-3"/><path d="M17 17H5l3 3"/></svg>Change member</span></span></button>' +
       '<button class="flames lvl-' + pick.strength + (pop === i ? ' pop' : '') + '" type="button" data-flames="' + i + '" aria-label="Strength ' + esc(STRENGTHS[pick.strength]) + '. ' + (pick.strength > 1 ? 'Tap to lower the intensity.' : 'Tap to go back to the strongest.') + '">' +
       '<span class="fl" aria-hidden="true">' + flames(pick.strength) + '</span><span class="lvl">Intensity: ' + esc(STRENGTHS[pick.strength]) + '</span><small class="tap-hint" aria-hidden="true">' + (pick.strength > 1 ? 'Tap to lower the intensity' : 'Tap to go back to the strongest') + '</small></button></div>';
-  }).join('') + (SEATS.length >= FREE_SEATS && FREE_SEATS < SEAT_RANGE.max ?
+  }).join('');
+  $('board-locked').innerHTML = SEATS.length >= FREE_SEATS && FREE_SEATS < SEAT_RANGE.max ?
     '<button class="seat-locked" type="button" data-locked="1"><span class="p-icon" aria-hidden="true">🔒</span>' +
     '<span class="seat-text"><b class="p-name">Seat ' + (SEATS.length + 1) + '</b><span class="p-tag">Coming in a paid plan</span>' +
-    '<span class="swap">I\'m interested</span></span></button>' : '');
+    '<span class="swap">I\'m interested</span></span></button>' : '';
+  syncBoardPosition();
   const active = activeBoard();
   document.querySelectorAll('#boards .chip').forEach(c => c.classList.toggle('active', !!active && c.dataset.board === active.id));
   // On phones the ready-made boards are one swipe row; bring the picked one into view.
   const picked = document.querySelector('#board-more .chip.active');
   if (picked && picked.parentElement.scrollWidth > picked.parentElement.clientWidth) picked.parentElement.scrollLeft = Math.max(0, picked.offsetLeft - picked.parentElement.offsetLeft - 8);
   paintYourBoard($('board-sub'), 'Your board is set');
-  paintReadyLine();
   paintSteps();
 }
 
@@ -1663,17 +1710,6 @@ function paintYourBoard(el, title) {
     bal.textContent = 'A balanced board: conservative, ambitious and middle of the road.';
     el.insertBefore(bal, row);
   }
-}
-
-// The box at the top of step 2 says what the board is made of, and offers Start right away.
-function paintReadyLine() {
-  const el = $('ready-line');
-  if (!el) return;
-  const leans = SEATS.map((_, i) => BOARD[i] && (PERSONAS[BOARD[i].persona] || {}).lean);
-  const balanced = ['Conservative', 'Ambitious', 'Middle of the road'].every(l => leans.includes(l));
-  const n = Object.keys(PERSONAS).length;
-  el.textContent = (balanced ? 'Your board is ready: a conservative, an ambitious and a middle of the road voice.' : 'Your board is ready.') +
-    ' Start now, or swap in different personalities from ' + n + ' board members below.';
 }
 
 let customWalk = false;
@@ -2616,8 +2652,6 @@ function paintSteps() {
   if ($('step-2-sum')) $('step-2-sum').textContent = nm.length ? 'Your board is set: ' + (nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0]) : '';
   const btn = $('start-btn');
   if (btn && !btn.disabled) btn.textContent = startLabel();
-  const top = $('start-top');
-  if (top) top.textContent = startLabel();
   const same = $('start-same'), s1 = $('step-1');
   if (same && s1) {
     same.hidden = !sameBoardReady;
@@ -2655,8 +2689,6 @@ function paintChoice() {
   }
   fitBox(input);
   box.hidden = !has || !choiceOpen;
-  const st = $('swap-title'), n = SEATS.length;
-  if (st) st.textContent = n === 1 ? 'Swap your board member' : 'Swap any of your ' + n + ' board members';
   const list = $('choice-board');
   if (!list) return;
   const want = SEATS.map((_, i) => BOARD[i] && BOARD[i].persona).join('|');
@@ -2693,6 +2725,7 @@ function openStep(n, scroll) {
     if (head) head.setAttribute('aria-expanded', on ? 'true' : 'false');
   });
   paintSteps();
+  if (n === 2) syncBoardPosition();
   const el = $('step-' + n);
   if (scroll && el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: stillMotion() ? 'auto' : 'smooth' });
 }
@@ -3293,7 +3326,18 @@ function setupMic(input) {
     takeDictation();
     if (needQuestion()) return;
     $('step-1-error').textContent = '';
-    finishStep(1);
+    $('step-1').classList.add('done');
+    playSound('tick');
+    openStep(2, false);
+    const selection = $('board-selection');
+    if (selection) {
+      syncBoardPosition();
+      selection.style.scrollMarginTop = (document.querySelector('.topbar').getBoundingClientRect().height + 16) + 'px';
+      selection.focus({ preventScroll: true });
+      selection.scrollIntoView({ block: 'start', behavior: stillMotion() ? 'auto' : 'smooth' });
+    } else {
+      openStep(2, true);
+    }
   });
   $('done-q').addEventListener('click', () => {
     takeDictation();
@@ -3399,7 +3443,6 @@ function setupMic(input) {
       if (chip) { applyBoard(chip.dataset.board, true); closeDeck(); }
     });
     $('table-grid').addEventListener('click', (e) => {
-      if (e.target.closest('[data-locked]')) { openPaid('seats'); return; }
       const fl = e.target.closest('[data-flames]');
       if (fl) {
         const i = Number(fl.dataset.flames);
@@ -3430,7 +3473,19 @@ function setupMic(input) {
     $('deck-close').addEventListener('click', closeDeck);
     // "Change board members" in step 3 opens step 2 again.
     if ($('swap-hint')) $('swap-hint').addEventListener('click', () => { openStep(2, true); playSound('tick'); });
-    if ($('start-top')) $('start-top').addEventListener('click', () => { if (!$('start-btn').disabled) start(); });
+    $('board-locked').addEventListener('click', e => {
+      if (e.target.closest('[data-locked]')) openPaid('seats');
+    });
+    $('board-prev').addEventListener('click', () => moveBoardPosition(-1));
+    $('board-next').addEventListener('click', () => moveBoardPosition(1));
+    $('table-grid').addEventListener('scroll', syncBoardPosition, { passive: true });
+    window.addEventListener('resize', syncBoardPosition);
+    $('board-selection').addEventListener('keydown', e => {
+      if (window.matchMedia('(max-width: 640px)').matches && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        moveBoardPosition(e.key === 'ArrowRight' ? 1 : -1);
+      }
+    });
     setupRails();
     setupLift();
   }
