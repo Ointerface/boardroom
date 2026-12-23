@@ -26,6 +26,9 @@ def test_senior_care_captions_on_login_and_boardroom(monkeypatch, tmp_path):
         assert 'kind="captions" label="English" srclang="en"' in html
         assert 'senior-care.en.vtt" default' in html
         assert "industry-captions-toggle" in html
+        assert 'color:#93c5fd;font-weight:700;padding:12px">Watch Boardroom in action' in html
+        assert 'style="color:#b4c5dd;font-weight:600">Industry example' in html
+        assert "#72caff" not in html
         assert 'id="about-open" type="button" aria-haspopup="dialog" aria-controls="about-dialog">About O’Interface' in html
         assert '<dialog class="about-dialog" id="about-dialog" aria-labelledby="about-title">' in html
         assert 'href="https://www.ointerface.com/" target="_blank" rel="noopener noreferrer">Explore O’Interface consulting and implementation services' in html
