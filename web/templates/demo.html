@@ -63,8 +63,18 @@ button { font: inherit; cursor: pointer; }
 .pill:hover { background: rgba(249,115,22,0.24); }
 .top-right { display: flex; align-items: center; gap: .5rem; }
 .brand-nav { display:flex; align-items:center; gap:.75rem; min-width:0; }
-.about-link { color:#93c5fd; font-size:.85rem; text-underline-offset:.18em; line-height:1.3; white-space:nowrap; }
-@media (max-width: 640px) { .brand-nav { flex-direction:column; align-items:flex-start; gap:0; } .about-link { white-space:normal; } }
+.nav-links { display:flex; flex-direction:column; align-items:flex-start; gap:.15rem; min-width:0; }
+.about-link, .privacy-link { color:#93c5fd; font-size:.85rem; text-underline-offset:.18em; line-height:1.3; }
+.privacy-link { appearance:none; border:0; padding:0; background:none; font-family:inherit; text-decoration:underline; text-align:left; cursor:pointer; }
+.about-link:focus-visible, .privacy-link:focus-visible { outline:2px solid #93c5fd; outline-offset:3px; border-radius:3px; }
+@media (max-width: 750px) {
+  .topbar { flex-wrap:wrap; row-gap:.4rem; }
+  .brand-nav { display:contents; }
+  .nav-links { order:3; flex-basis:100%; flex-direction:row; flex-wrap:wrap; column-gap:1rem; row-gap:.25rem; }
+  .nav-links > * { padding:.35rem 0; }
+  .top-right { margin-left:auto; }
+}
+@media (max-width: 360px) { .topbar { padding:.6rem .65rem; } .top-right { gap:.3rem; } .top-right .pill { padding:.6rem .65rem; } }
 .sound-btn {
   width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,0.04);
   font-size: 1.05rem; line-height: 1; cursor: pointer; opacity: .8;
@@ -83,7 +93,13 @@ main { max-width: 860px; margin: 0 auto; padding: clamp(1.5rem, 5vw, 3rem) clamp
 }
 .hero p { margin: .9rem auto 0; font-size: clamp(1.1rem, 3.6vw, 1.3rem); color: var(--muted); max-width: 36rem; }
 
-/* Deployment guidance is collapsed by default and doesn't affect the debate flow. */
+/* Deployment guidance stays available without moving the question or changing pages. */
+.privacy-dialog { box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(42rem, calc(100% - 2rem)); max-height:calc(100dvh - 2rem); overflow:auto; color:var(--text); background:#151d31; border:1px solid var(--line); border-radius:18px; padding:1rem; box-shadow:0 24px 80px rgba(0,0,0,.5); }
+.privacy-dialog::backdrop { background:rgba(3,8,20,.75); }
+.privacy-dialog-head { display:flex; align-items:flex-start; justify-content:space-between; gap:.75rem; padding:0 1rem .6rem; }
+.privacy-dialog-head h2 { font-size:1.35rem; line-height:1.3; margin:.4rem 0; }
+.privacy-close { flex:none; border:1px solid var(--line); background:rgba(255,255,255,.06); color:var(--text); border-radius:9px; padding:.5rem .8rem; min-height:44px; }
+.privacy-close:focus-visible { outline:2px solid #93c5fd; outline-offset:3px; }
 .deployment-guide { margin: 0 0 1.25rem; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--muted); }
 .deployment-guide summary { padding: .85rem 1rem; min-height: 48px; color: var(--text); font-weight: 700; cursor: pointer; }
 .deployment-guide summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
@@ -681,6 +697,8 @@ footer form { display: inline; }
   textarea#topic-input, .rate textarea, .follow textarea, .fb-in { font-size: max(16px, 1rem); }
   .persona-card { flex-basis: 40%; }
 }
+@media (min-width: 641px) and (max-width: 750px) { .progress { top:112px; } }
+@media (max-width: 640px) { .toast { top:calc(112px + env(safe-area-inset-top, 0px)); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
@@ -732,7 +750,10 @@ textarea#topic-input:focus { outline: none; border-color: #f59e0b; box-shadow: 0
 .mic-btn:active { transform: scale(.98); }
 .mic-btn svg { width: 56px; height: 56px; flex: none; }
 .mic-btn .mic-caption { max-width: none; font-size: 1.3rem; font-weight: 800; color: #fff; text-align: left; }
-.ex-toggle { display: block; width: 100%; margin: .9rem 0 0; min-height: 48px; padding: .5rem 0; background: none; border: none; color: #f1f5f9; font: inherit; font-weight: 700; font-size: 1.08rem; text-align: left; cursor: pointer; }
+.question-label { display:block; font-weight:750; font-size:1.12rem; color:var(--text); margin:0 0 .45rem; }
+.ex-toggle { display: block; width: max-content; max-width:100%; margin: .35rem 0 0; min-height: 44px; padding: .35rem 0; background: none; border: none; color: #f1f5f9; font: inherit; font-weight: 600; font-size: .95rem; text-align: left; cursor: pointer; }
+.ex-toggle:focus-visible { outline:2px solid #93c5fd; outline-offset:3px; border-radius:3px; }
+.example-question { margin:0; padding:.85rem 1rem; background:rgba(56,189,248,.08); border:1px solid rgba(56,189,248,.35); color:#e2e8f0; font-size:.98rem; border-radius:12px; line-height:1.5; overflow-wrap:anywhere; }
 .ex-toggle u { color: var(--accent-2); text-underline-offset: 4px; }
 .ex-list { display: grid; gap: .6rem; margin-top: .4rem; }
 .ex-list[hidden], .ex-group[hidden] { display: none; }
@@ -910,7 +931,10 @@ body.lifted { overflow: hidden; }
 <header class="topbar">
   <div class="brand-nav">
   <a class="wordmark" href="https://www.ointerface.com" target="_blank" rel="noopener" aria-label="O'Interface home"><img src="{{ url_for('static', filename='ointerface-logo.png') }}" alt="" width="40" height="33">O'INTERFACE</a>
-    <a class="about-link" href="https://www.ointerface.com/#about" target="_blank" rel="noopener noreferrer">About O’Interface <span aria-hidden="true">↗</span></a>
+    <nav class="nav-links" aria-label="Company and deployment information">
+      <a class="about-link" href="https://www.ointerface.com/#about" target="_blank" rel="noopener noreferrer">About O’Interface <span aria-hidden="true">↗</span></a>
+      <button class="privacy-link" id="privacy-open" type="button" aria-haspopup="dialog" aria-controls="privacy-dialog">Deployment &amp; Data Privacy</button>
+    </nav>
   </div>
   <div class="top-right">
     <button id="sound-btn" class="sound-btn" type="button" aria-pressed="true" aria-label="Sound on" title="Sound on">🔊</button>
@@ -918,16 +942,11 @@ body.lifted { overflow: hidden; }
   </div>
 </header>
 
-<main>
-  <section class="hero" id="hero">
-    <div class="brand">AI Boardroom</div>
-    <h1 class="hero-title">{{ hero_title | replace("Three AIs debate", "Multiple AI advisors debate") }}</h1>
-    <p class="hero-sub">{{ hero_sub }}</p>
-  </section>
-
-  {% include "_industry_demo.html" %}
-  <details class="deployment-guide">
-    <summary>How It Works: Deployment &amp; Data Privacy</summary>
+<dialog class="privacy-dialog" id="privacy-dialog" aria-labelledby="privacy-title">
+  <div class="privacy-dialog-head">
+    <h2 id="privacy-title">Deployment &amp; Data Privacy</h2>
+    <button class="privacy-close" id="privacy-close" type="button" autofocus>Close</button>
+  </div>
     <div class="deployment-content">
       <p>O'Interface can help you explore a tailored AI environment based on your organization's data, security and computing requirements. These are consulting options, not features of the current beta or commitments to a particular deployment.</p>
       <dl>
@@ -941,7 +960,26 @@ body.lifted { overflow: hidden; }
       <p>Before choosing an approach, agree on what data may be shared, where it is stored and processed, and the access and retention requirements.</p>
       <a href="{{ free_call_url }}" target="_blank" rel="noopener">Discuss deployment options with O'Interface</a>
     </div>
-  </details>
+</dialog>
+<script>
+(() => {
+  const dialog = document.getElementById('privacy-dialog');
+  const trigger = document.getElementById('privacy-open');
+  const close = document.getElementById('privacy-close');
+  trigger.addEventListener('click', () => { if (!dialog.open) dialog.showModal(); });
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => trigger.focus({ preventScroll: true }));
+})();
+</script>
+
+<main>
+  <section class="hero" id="hero">
+    <div class="brand">AI Boardroom</div>
+    <h1 class="hero-title">{{ hero_title | replace("Three AIs debate", "Multiple AI advisors debate") }}</h1>
+    <p class="hero-sub">{{ hero_sub }}</p>
+  </section>
+
+  {% include "_industry_demo.html" %}
 
   <section id="setup" class="card">
     <div class="step open" id="step-1" data-step="1">
@@ -968,9 +1006,10 @@ body.lifted { overflow: hidden; }
           </ol>
         </div>
         <div class="step-error" id="step-1-error" role="alert"></div>
+        <label class="question-label" for="topic-input">Enter your business question</label>
         <div class="ask-row">
           <div class="q-box" id="q-box">
-            <textarea id="topic-input" placeholder="Example: I run a bakery with 4 staff and $40,000 in monthly sales. Should I add weekday lunch delivery this spring? I can spend up to $5,000 and need to decide by March 1." aria-label="Your business question"></textarea>
+            <textarea id="topic-input" placeholder="Type your question here…"></textarea>
             <div class="q-bar" id="q-bar">
               <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
@@ -997,16 +1036,17 @@ body.lifted { overflow: hidden; }
           </div>
         </div>
         <div class="mic-status" id="mic-status" aria-live="polite"></div>
-        {% if starters or startup_starters %}
-        <button class="ex-toggle" id="ex-toggle" type="button" aria-expanded="false" aria-controls="ex-list">Not sure what to ask? <u>See examples</u></button>
+        <button class="ex-toggle" id="ex-toggle" type="button" aria-expanded="false" aria-controls="ex-list"><u>See an example</u></button>
         <div class="ex-list" id="ex-list" hidden>
+          <p class="example-question" id="question-example">Example: I run a bakery with 4 staff and $40,000 in monthly sales. Should I add weekday lunch delivery this spring? I can spend up to $5,000 and need to decide by March 1.</p>
+          {% if starters or startup_starters %}
           {% for tid, list in [('sales', starters), ('startup', startup_starters)] %}
           <div class="ex-group" data-starters="{{ tid }}"{% if tid != default_track %} hidden{% endif %} role="group" aria-label="Example questions">
             {% for s in list[:4] %}<button class="ex-q" type="button" data-topic="{{ s.question }}">{{ s.label }}</button>{% endfor %}
           </div>
           {% endfor %}
+          {% endif %}
         </div>
-        {% endif %}
         <button class="kb-toggle" id="kb-toggle" type="button" aria-expanded="false" aria-controls="kb">Advanced: <u id="kb-toggle-text">add your own data</u></button>
         <div class="kb" id="kb" hidden>
           <span class="kb-line">Add up to five files or Google links. The board will cite the sources it uses.</span>
@@ -3004,7 +3044,7 @@ function setupMic(input) {
 
 (function init() {
   const input = $('topic-input');
-  // "Not sure what to ask? See examples" opens a short list; a tap fills the box and folds the list.
+  // The example is separate from the input; existing starter shortcuts still fill the box when selected.
   function showExamples(open) {
     const list = $('ex-list'), tog = $('ex-toggle');
     if (!list || !tog) return;
@@ -3120,7 +3160,7 @@ function setupMic(input) {
   $('paid-sheet').addEventListener('click', (e) => { if (e.target === $('paid-sheet')) closePaid(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePaid(); });
   showQuestionsLeft();
-  // The question guide and the example in the box follow the topic picked.
+  // The question guide and the separate example follow the topic picked.
   const GUIDES = {
     sales: {
       goal: 'the sales or marketing decision you need to make',
@@ -3140,7 +3180,8 @@ function setupMic(input) {
   function paintGuide(id) {
     const g = GUIDES[id] || GUIDES.sales;
     ['goal', 'numbers', 'limits', 'deadline'].forEach(k => { const el = $('qg-' + k); if (el) el.textContent = g[k]; });
-    input.placeholder = g.example;
+    const example = $('question-example');
+    if (example) example.textContent = g.example;
   }
   paintGuide(TRACK);
   // The switch at the top: changes the guide, the starter questions and the recommended board.

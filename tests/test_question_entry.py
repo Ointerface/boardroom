@@ -1,0 +1,72 @@
+"""Question setup and deployment dialog regression tests."""
+
+from html.parser import HTMLParser
+
+from web import demo
+
+
+class QuestionParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.question = None
+        self.question_text = ""
+        self.in_question = False
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "textarea" and attrs.get("id") == "topic-input":
+            self.question = attrs
+            self.in_question = True
+
+    def handle_data(self, data):
+        if self.in_question:
+            self.question_text += data
+
+    def handle_endtag(self, tag):
+        if tag == "textarea":
+            self.in_question = False
+
+
+def test_question_label_example_and_privacy_dialog(monkeypatch, tmp_path):
+    monkeypatch.setenv("BOARDROOM_PASSWORD", "question-ui-test-password")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setitem(demo.app.config, "TESTING", True)
+    monkeypatch.setitem(demo.app.config, "SESSION_COOKIE_SECURE", False)
+    demo._login_failures.clear()
+    client = demo.app.test_client()
+
+    login = client.get("/login").get_data(as_text=True)
+    assert 'id="privacy-dialog"' not in login
+    assert "Boardroom_Senior_Care_1080p_YouTube.mp4" in login
+    assert 'senior-care.en.vtt" default' in login
+    assert 'href="https://www.ointerface.com/#about"' in login
+
+    assert client.post("/login", data={"password": "question-ui-test-password"}).status_code == 302
+    response = client.get("/")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    parser = QuestionParser()
+    parser.feed(html)
+    assert parser.question["placeholder"] == "Type your question here…"
+    assert parser.question_text == ""
+    assert 'for="topic-input">Enter your business question</label>' in html
+    assert 'aria-controls="ex-list"><u>See an example</u>' in html
+    assert 'id="ex-list" hidden' in html
+    assert 'id="question-example">Example:' in html
+    assert "input.placeholder = g.example" not in html
+    assert "example.textContent = g.example" in html
+    header = html.split('<header class="topbar">', 1)[1].split("</header>", 1)[0]
+    assert 'href="https://www.ointerface.com/#about"' in header
+    assert 'aria-haspopup="dialog" aria-controls="privacy-dialog">Deployment &amp; Data Privacy' in header
+    assert '<dialog class="privacy-dialog" id="privacy-dialog" aria-labelledby="privacy-title">' in html
+    assert "not features of the current beta or commitments to a particular deployment" in html
+    assert "Cloud inference may involve processing that information outside your local environment." in html
+    assert "How It Works: Deployment &amp; Data Privacy</summary>" not in html
+    assert 'id="mic-btn"' in html
+    assert 'data-track="sales"' in html
+    assert 'data-track="startup"' in html
+    assert "Boardroom_Senior_Care_1080p_YouTube.mp4" in html
+    assert 'senior-care.en.vtt" default' in html
