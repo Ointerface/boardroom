@@ -923,6 +923,70 @@ body.lifted { overflow: hidden; }
 /* The consultants button carries a long label: full width, centered, wraps cleanly on a phone. */
 #free-call { width: 100%; max-width: 460px; text-align: center; line-height: 1.3; font-size: 1.15rem; }
 #free-call > span:first-child { flex: none; }
+
+/* Premium low-glare surfaces; retain stage/status colors and use a rich
+   electric blue only for the buttons that actually start a debate. */
+:root {
+  --premium-navy:#0b172d;
+  --premium-blue:#19314f;
+  --premium-blue-deep:#10213a;
+  --premium-violet:#211d37;
+  --premium-border:#60a5fa;
+  --premium-ink:#f8fafc;
+  --premium-action:#1d4ed8;
+  --premium-action-deep:#1e40af;
+  --premium-muted:#b4c5dd;
+}
+.choice-btn.go {
+  background:linear-gradient(145deg,var(--premium-blue),var(--premium-blue-deep));
+  border:2px solid var(--premium-border); color:var(--premium-ink);
+  box-shadow:0 12px 28px -20px rgba(96,165,250,.75);
+}
+.choice-btn.alt { background:var(--premium-violet); border:2px solid #a78bfa; color:var(--premium-ink); }
+.choice-btn.go:hover { border-color:#93c5fd; background:linear-gradient(145deg,#1c395d,#132944); }
+.choice-btn.alt:hover { border-color:#c4b5fd; background:#292142; }
+.choice-btn.go .choice-member { color:#e2e8f0; }
+.choice-btn.go .lean-tag { color:#dbeafe; background:#203c61; border-color:#52769e; }
+.choice-or { color:var(--premium-muted); font-size:1.05rem; letter-spacing:.06em; }
+.choice-btn:focus-visible, .next-btn:focus-visible, .btn-primary:focus-visible {
+  outline:3px solid #bfdbfe; outline-offset:3px;
+}
+#step-1 textarea#topic-input {
+  background:var(--premium-navy); color:var(--premium-ink);
+  border:2px solid var(--premium-border); caret-color:#bfdbfe;
+}
+#step-1 textarea#topic-input::placeholder { color:var(--premium-muted); opacity:1; }
+#step-1 textarea#topic-input:focus { border-color:#93c5fd; box-shadow:0 0 0 3px rgba(96,165,250,.23); }
+#step-1 textarea#topic-input.need, #step-1 textarea#topic-input.need:focus { border-color:#fb7185; box-shadow:0 0 0 3px rgba(251,113,133,.28); }
+#step-1-error { color:#fff1f2; background:#3d1929; border:1px solid #fb7185; box-shadow:0 8px 18px -12px rgba(251,113,133,.55); }
+#step-1 .track-btn[aria-checked="true"] {
+  color:var(--premium-ink); background:var(--premium-blue);
+  box-shadow:inset 0 0 0 2px var(--premium-border);
+}
+.next-btn, .btn-primary, #done-q, .kb-file {
+  background:var(--premium-blue); color:var(--premium-ink); border:1.5px solid var(--premium-border);
+  box-shadow:0 8px 20px -14px rgba(96,165,250,.65);
+}
+.next-btn:hover, .btn-primary:hover, #done-q:hover, .kb-file:hover { background:#203b60; }
+#step-1:not(.same):has(#topic-input:placeholder-shown) #next-1, #step-1:has(#topic-input:placeholder-shown) #start-same { background:#26354a; color:#cbd5e1; border:1.5px solid #52647b; box-shadow:none; }
+#step-1.same #next-1 { background:none; border:none; box-shadow:none; color:#93c5fd; }
+.start-btn, #start-same, #brief-go { background:linear-gradient(135deg,var(--premium-action),var(--premium-action-deep)); color:var(--premium-ink); border:1px solid #60a5fa; box-shadow:0 12px 26px -15px rgba(59,130,246,.75); }
+.start-btn:hover, #start-same:hover, #brief-go:hover { filter:brightness(1.05); }
+.start-btn:focus-visible, #start-same:focus-visible, #brief-go:focus-visible { outline:3px solid #bfdbfe; outline-offset:3px; }
+.pill { background:rgba(30,64,175,.15); border-color:#52769e; color:#dbeafe; }
+.pill:hover { background:rgba(30,64,175,.3); border-color:#93c5fd; }
+.hero h1 { background:linear-gradient(120deg,#fff 30%,#93c5fd 75%,#60a5fa); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.mic-btn { background:#381c2c; border:1.5px solid #fb7185; color:#fff1f2; box-shadow:0 8px 18px -14px rgba(251,113,133,.55); }
+.mic-btn.listening { background:#591f36; border-color:#fda4af; }
+.d-btn.send { background:var(--premium-blue); border:1px solid var(--premium-border); color:var(--premium-ink); }
+.seat-main .swap { background:var(--premium-blue-deep); color:var(--premium-ink); border:1.5px solid var(--c); box-shadow:none; }
+.seat-main:hover .swap, .seat-main:active .swap { background:var(--premium-blue); filter:none; }
+.fb-use button[aria-checked="true"] { background:#352616; color:#fff4df; border-color:#fbbf24; }
+@media (max-width:640px) {
+  .choice { grid-template-columns:minmax(0,1fr); }
+  .choice-btn { min-width:0; overflow-wrap:anywhere; }
+}
+
 </style>
 </head>
 <body>
