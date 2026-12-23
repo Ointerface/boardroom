@@ -18,6 +18,7 @@
     }
     .wordmark { font-weight: 700; font-size: 1.1rem; color: #e4e6f0; }
     .wordmark span { color: #f97316; }
+    .about-link { display:inline-block; color:#93c5fd; font-size:.85rem; text-underline-offset:.18em; padding:.2rem .15rem; }
     h1 { font-size: 1.7rem; margin: .5rem 0 .25rem;
          background: linear-gradient(135deg, #fb923c, #f59e0b);
          -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
@@ -48,6 +49,7 @@
 <body>
   <main class="box">
     <div class="wordmark">O'<span>Interface</span></div>
+    {% if not admin %}<a class="about-link" href="https://www.ointerface.com/#about" target="_blank" rel="noopener noreferrer">About O’Interface <span aria-hidden="true">↗</span></a>{% endif %}
     <h1>AI Boardroom{% if admin %} Admin{% endif %}</h1>
     {% if admin %}
     <p>Sign in to change the boardroom settings.</p>

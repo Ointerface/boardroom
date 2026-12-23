@@ -475,6 +475,7 @@ def set_security_headers(response):
         "font-src 'self' https://fonts.gstatic.com; "
         "script-src 'self' 'unsafe-inline'; "
         "img-src 'self' data:; "
+        "media-src 'self' https://uploads.strikinglycdn.com; "
         "connect-src 'self'; "
         "form-action 'self'; "
         "frame-ancestors 'none'"
