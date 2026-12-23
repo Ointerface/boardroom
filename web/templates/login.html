@@ -45,11 +45,12 @@
     @keyframes reqGlow { 0%, 100% { box-shadow: 0 0 10px rgba(245,158,11,.25); } 50% { box-shadow: 0 0 22px rgba(245,158,11,.6); } }
     @media (prefers-reduced-motion: reduce) { .request { animation: none; } }
   </style>
+  {% if not admin %}<link rel="stylesheet" href="{{ url_for('static', filename='about-dialog.css') }}">{% endif %}
 </head>
 <body>
   <main class="box">
     <div class="wordmark">O'<span>Interface</span></div>
-    {% if not admin %}<a class="about-link" href="https://www.ointerface.com/#about" target="_blank" rel="noopener noreferrer">About O’Interface <span aria-hidden="true">↗</span></a>{% endif %}
+    {% if not admin %}<button class="about-link" id="about-open" type="button" aria-haspopup="dialog" aria-controls="about-dialog">About O’Interface</button>{% endif %}
     <h1>AI Boardroom{% if admin %} Admin{% endif %}</h1>
     {% if admin %}
     <p>Sign in to change the boardroom settings.</p>
@@ -70,5 +71,6 @@
     <p class="foot">Ask O'Interface about on-premises, private cloud, and hybrid deployment options.</p>
     {% endif %}
   </main>
+  {% if not admin %}{% include "_about_dialog.html" %}{% endif %}
 </body>
 </html>

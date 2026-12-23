@@ -1,0 +1,41 @@
+/* Shared About modal: signed-in navigation and public login. */
+button.about-link {
+  appearance:none; width:auto; border:0; padding:.2rem .15rem; background:none;
+  color:#93c5fd; font-family:inherit; font-size:.85rem; font-weight:600;
+  line-height:1.3; text-align:left; text-decoration:underline; text-underline-offset:.18em;
+  cursor:pointer;
+}
+button.about-link:hover { color:#bfdbfe; }
+button.about-link:focus-visible, .about-dialog-close:focus-visible, .about-full-link:focus-visible {
+  outline:2px solid #93c5fd; outline-offset:3px; border-radius:4px;
+}
+.about-dialog {
+  box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(42rem, calc(100% - 2rem));
+  max-height:calc(100dvh - 2rem); overflow:auto; overscroll-behavior:contain; text-align:left;
+  color:#f8fafc; background:#151d31; border:1px solid #405578; border-radius:18px;
+  padding:clamp(1rem, 4vw, 1.5rem); box-shadow:0 24px 80px rgba(0,0,0,.5); line-height:1.55;
+}
+.about-dialog::backdrop { background:rgba(3,8,20,.75); }
+.about-dialog-head { display:flex; align-items:flex-start; justify-content:space-between; gap:.75rem; margin:0 0 .8rem; }
+.about-dialog-head h2 { color:#f8fafc; font-size:clamp(1.2rem, 4vw, 1.6rem); line-height:1.3; margin:.35rem 0; }
+.about-dialog button.about-dialog-close {
+  flex:none; width:auto; min-height:44px; border:1px solid #52647b; background:#1b2b46;
+  color:#e2e8f0; border-radius:9px; padding:.45rem .8rem; line-height:1.3;
+  font-family:inherit; font-size:.95rem; font-weight:600; cursor:pointer;
+}
+.about-dialog p { color:#dbe5f3; font-size:1rem; margin:0; }
+.about-dialog .about-founder {
+  display:grid; grid-template-columns:minmax(0, 8.5rem) minmax(0, 1fr); align-items:center;
+  gap:1.1rem; background:#101e36; border:1px solid #314964; padding:1rem;
+  border-radius:14px; margin:1.15rem 0;
+}
+.about-founder img { width:100%; height:auto; aspect-ratio:1; border-radius:12px; object-fit:cover; border:1px solid #52647b; }
+.about-founder h3 { color:#f8fafc; margin:0 0 .15rem; font-size:1.15rem; line-height:1.3; }
+.about-dialog .about-role { color:#93c5fd; font-size:.9rem; font-weight:700; margin:0 0 .45rem; }
+.about-full-link { display:inline-block; color:#93c5fd; font-weight:700; text-underline-offset:.18em; line-height:1.4; padding:.35rem 0; }
+.about-full-link:hover { color:#bfdbfe; }
+.about-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+@media (max-width:420px) {
+  .about-dialog .about-founder { grid-template-columns:minmax(0,1fr); gap:.7rem; }
+  .about-founder img { width:min(8rem, 100%); }
+}

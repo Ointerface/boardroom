@@ -1,6 +1,9 @@
 """Regression tests for the shared senior-care film and caption track."""
 
+import io
 import re
+
+from PIL import Image
 
 from web import demo
 
@@ -23,10 +26,21 @@ def test_senior_care_captions_on_login_and_boardroom(monkeypatch, tmp_path):
         assert 'kind="captions" label="English" srclang="en"' in html
         assert 'senior-care.en.vtt" default' in html
         assert "industry-captions-toggle" in html
-        assert 'href="https://www.ointerface.com/#about" target="_blank" rel="noopener noreferrer">About O’Interface' in html
+        assert 'id="about-open" type="button" aria-haspopup="dialog" aria-controls="about-dialog">About O’Interface' in html
+        assert '<dialog class="about-dialog" id="about-dialog" aria-labelledby="about-title">' in html
+        assert 'href="https://www.ointerface.com/#about" target="_blank" rel="noopener noreferrer">Explore the full About page' in html
+        assert 'src="/static/raj-oswal-portrait.webp" alt="Raj Oswal"' in html
+        assert "25+ years of experience" in html and "India and mainland China" in html
+        assert "img-src 'self' data:;" in response.headers["Content-Security-Policy"]
         assert "media-src 'self' https://uploads.strikinglycdn.com;" in response.headers["Content-Security-Policy"]
 
     check_page(client.get("/login"))
+    portrait = client.get("/static/raj-oswal-portrait.webp")
+    assert portrait.status_code == 200 and portrait.mimetype == "image/webp"
+    assert Image.open(io.BytesIO(portrait.data)).size == (660, 660)
+    style = client.get("/static/about-dialog.css")
+    assert style.status_code == 200 and style.mimetype == "text/css"
+    assert "@media (max-width:420px)" in style.get_data(as_text=True)
     track = client.get("/static/industries/senior-care.en.vtt")
     assert track.status_code == 200
     assert track.mimetype == "text/vtt"

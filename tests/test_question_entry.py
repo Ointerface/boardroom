@@ -63,7 +63,10 @@ def test_question_label_example_and_privacy_dialog(monkeypatch, tmp_path):
     assert "input.placeholder = g.example" not in html
     assert "example.textContent = g.example" in html
     header = html.split('<header class="topbar">', 1)[1].split("</header>", 1)[0]
-    assert 'href="https://www.ointerface.com/#about"' in header
+    assert 'id="about-open" type="button" aria-haspopup="dialog" aria-controls="about-dialog">About O’Interface' in header
+    assert 'href="https://www.ointerface.com/#about" target="_blank" rel="noopener noreferrer"' in html
+    assert 'id="about-dialog" aria-labelledby="about-title"' in html
+    assert "dialog.addEventListener('close', () => trigger.focus({ preventScroll: true }));" in html
     assert 'aria-haspopup="dialog" aria-controls="privacy-dialog">Deployment &amp; Data Privacy' in header
     assert '<dialog class="privacy-dialog" id="privacy-dialog" aria-labelledby="privacy-title">' in html
     assert "not features of the current beta or commitments to a particular deployment" in html
@@ -74,6 +77,10 @@ def test_question_label_example_and_privacy_dialog(monkeypatch, tmp_path):
     assert 'id="seat-plus" aria-label="One more board member">+</button>' in html
     assert "textContent = locked ? '🔒'" not in html
     assert "if (SEATS.length >= FREE_SEATS) openPaid('seats')" in html
+    assert "@keyframes debateStartGlow" in html
+    assert '.start-btn:not(:disabled):not([aria-disabled="true"])' in html
+    assert '.start-btn:disabled, .start-btn[aria-disabled="true"]' in html
+    assert "@media (prefers-reduced-motion: reduce)" in html
     assert 'id="mic-btn"' in html
     assert 'data-track="sales"' in html
     assert 'data-track="startup"' in html
