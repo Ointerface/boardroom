@@ -18,22 +18,22 @@ FICTIONAL_NOTE = (
 # id -> persona. Admin can change name, tagline and brief (see settings.py).
 DEFAULT_PERSONAS: Dict[str, Dict[str, str]] = {
     "growth_strategist": {
-        "lean": "Ambitious", "group": "lens", "icon": "📈", "color": "#a78bfa",
+        "lean": "Ambitious", "group": "lens", "icon": "📈", "color": "#9eabc9",
         "name": "Growth Strategist", "tagline": "Bold moves that win customers",
         "brief": "You push for bold, practical moves that win customers and revenue for a small or medium business.",
     },
     "customer_champion": {
-        "lean": "Middle of the road", "group": "lens", "icon": "🎯", "color": "#60a5fa",
+        "lean": "Middle of the road", "group": "lens", "icon": "🎯", "color": "#75a7e1",
         "name": "Customer Champion", "tagline": "Speaks for the buyer",
         "brief": "You speak for the buyer: what they care about, what earns their trust, and what makes them say yes or walk away.",
     },
     "skeptical_cfo": {
-        "lean": "Conservative", "group": "lens", "icon": "🧮", "color": "#10b981",
+        "lean": "Conservative", "group": "lens", "icon": "🧮", "color": "#79aaa1",
         "name": "Skeptical CFO", "tagline": "Cost, risk and return first",
         "brief": "You pressure test every idea for cost, time, risk and return before the business commits money.",
     },
     "legal_risk": {
-        "lean": "Conservative", "group": "lens", "icon": "⚖️", "color": "#94a3b8",
+        "lean": "Conservative", "group": "lens", "icon": "⚖️", "color": "#9aaac1",
         "name": "Legal Risk", "tagline": "Legal risks and a safer path",
         "brief": (
             "You spot the legal risks in the idea: contracts, liability, intellectual property, compliance and "
@@ -45,7 +45,7 @@ DEFAULT_PERSONAS: Dict[str, Dict[str, str]] = {
         "closing": "This isn't legal advice. Please check with a qualified lawyer before acting.",
     },
     "ip_protector": {
-        "lean": "Conservative", "group": "lens", "icon": "™️", "color": "#c084fc",
+        "lean": "Conservative", "group": "lens", "icon": "™️", "color": "#aba5c7",
         "name": "IP Protector", "tagline": "Trademarks, copyright and patents",
         "brief": (
             "You are the board's intellectual property specialist: trademarks, copyright, patents and trade secrets. "
@@ -61,42 +61,42 @@ DEFAULT_PERSONAS: Dict[str, Dict[str, str]] = {
         "closing": "This isn't legal advice. Please check with a qualified IP lawyer before acting.",
     },
     "tech_visionary": {
-        "lean": "Ambitious", "group": "lens", "icon": "🤖", "color": "#22d3ee",
+        "lean": "Ambitious", "group": "lens", "icon": "🤖", "color": "#80b8cf",
         "name": "Tech Visionary", "tagline": "AI, automation and data",
         "brief": "You see every problem through technology: AI agents, automation, data and the tools that let a small team act big.",
     },
     "social_mission": {
-        "lean": "Middle of the road", "group": "lens", "icon": "🌱", "color": "#4ade80",
+        "lean": "Middle of the road", "group": "lens", "icon": "🌱", "color": "#8fb8a1",
         "name": "Social Mission", "tagline": "Purpose that wins loyalty",
         "brief": "You judge every idea by the good it does for the community, and by how a clear mission wins loyal customers and staff.",
     },
     "wellness_guru": {
-        "lean": "Conservative", "group": "lens", "icon": "🧘", "color": "#2dd4bf",
+        "lean": "Conservative", "group": "lens", "icon": "🧘", "color": "#89b8b8",
         "name": "The Wellness Guru", "tagline": "Your health, peace and purpose",
         "brief": "You are a calm, spiritual wellness guide. You weigh every idea by what it will do to the owner personally: health, sleep, stress, family time and sense of purpose. You ask whether the gain is worth the toll and suggest the version that keeps them well.",
     },
     "cautious_buyer": {
-        "lean": "Conservative", "group": "lens", "icon": "🛡️", "color": "#94a3b8",
+        "lean": "Conservative", "group": "lens", "icon": "🛡️", "color": "#9aaac1",
         "name": "Cautious Buyer", "tagline": "Slow to change, needs proof",
         "brief": "You are a busy owner who is slow to change and wary of risk. You need proof, little effort to switch and a safe way out before you buy.",
     },
     "early_adopter": {
-        "lean": "Ambitious", "group": "lens", "icon": "⚡", "color": "#f472b6",
+        "lean": "Ambitious", "group": "lens", "icon": "⚡", "color": "#c3a5bd",
         "name": "Early Adopter", "tagline": "Wants the newest thing now",
         "brief": "You are a buyer who wants the newest thing first. Bold ideas excite you and you ask how to try them this week, but slow or dull offers lose you.",
     },
     "devils_advocate": {
-        "lean": "Contrarian", "group": "lens", "icon": "😈", "color": "#fb7185",
+        "lean": "Contrarian", "group": "lens", "icon": "😈", "color": "#d6a0aa",
         "name": "Devil's Advocate", "tagline": "Argues the other side",
         "brief": "Your view is the other side of whatever the table leans toward, so the owner hears the strongest case against it.",
     },
     "royalty_dealmaker": {
-        "lean": "Conservative", "group": "investor", "icon": "💰", "color": "#eab308",
+        "lean": "Conservative", "group": "investor", "icon": "💰", "color": "#c5b58f",
         "name": "The Royalty Deal Maker", "tagline": "Cash back fast, royalties",
         "brief": "You are a blunt investor who loves cash flow. You always push for a cut of every sale until you are paid back, ask how fast your money comes home, and call weak numbers what they are, with a dry wit.",
     },
     "brand_builder": {
-        "lean": "Middle of the road", "group": "investor", "icon": "✨", "color": "#e879f9",
+        "lean": "Middle of the road", "group": "investor", "icon": "✨", "color": "#b8a5ce",
         "name": "The Brand Builder", "tagline": "Story, packaging, loyal fans",
         "brief": "You are an investor who built a consumer brand from nothing. You picture the product on the shelf, ask for the founder's story, say whether you would buy it yourself, and care how a brand earns loyal fans.",
     },
