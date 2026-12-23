@@ -48,6 +48,9 @@ def test_cool_navigation_steps_ready_panel_and_persona_accents(monkeypatch, tmp_
     assert contrast("93c5fd", "111d31") >= 4.5
     assert contrast("f8fafc", "1d4ed8") >= 4.5
     assert contrast("f8fafc", "1e40af") >= 4.5
+    assert contrast("60a5fa", "151d31") >= 4.5
+    assert contrast("93c5fd", "151d31") >= 4.5
+    assert contrast("b4c5dd", "151d31") >= 4.5
 
     monkeypatch.setenv("BOARDROOM_PASSWORD", "cool-theme-test-password")
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
@@ -62,6 +65,8 @@ def test_cool_navigation_steps_ready_panel_and_persona_accents(monkeypatch, tmp_
         response = client.get(route)
         assert response.status_code == 200
         assert "linear-gradient(135deg, #1d4ed8, #1e40af)" in response.get_data(as_text=True)
+        if route == "/login":
+            assert "linear-gradient(135deg, #dbeafe, #60a5fa)" in response.get_data(as_text=True)
     assert client.post("/login", data={"password": "cool-theme-test-password"}).status_code == 302
     html = client.get("/").get_data(as_text=True)
     theme = html.split("/* Cool-blue UI palette", 1)[1].split("</style>", 1)[0]
