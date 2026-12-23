@@ -42,7 +42,7 @@ def test_question_label_example_and_privacy_dialog(monkeypatch, tmp_path):
     assert 'id="privacy-dialog"' not in login
     assert "Boardroom_Senior_Care_1080p_YouTube.mp4" in login
     assert 'senior-care.en.vtt" default' in login
-    assert 'href="https://www.ointerface.com/#about"' in login
+    assert 'href="https://www.ointerface.com/" target="_blank" rel="noopener noreferrer">Explore O’Interface consulting and implementation services' in login
 
     assert client.post("/login", data={"password": "question-ui-test-password"}).status_code == 302
     response = client.get("/")
@@ -64,7 +64,7 @@ def test_question_label_example_and_privacy_dialog(monkeypatch, tmp_path):
     assert "example.textContent = g.example" in html
     header = html.split('<header class="topbar">', 1)[1].split("</header>", 1)[0]
     assert 'id="about-open" type="button" aria-haspopup="dialog" aria-controls="about-dialog">About O’Interface' in header
-    assert 'href="https://www.ointerface.com/#about" target="_blank" rel="noopener noreferrer"' in html
+    assert 'href="https://www.ointerface.com/" target="_blank" rel="noopener noreferrer">Explore O’Interface consulting and implementation services' in html
     assert 'id="about-dialog" aria-labelledby="about-title"' in html
     assert "dialog.addEventListener('close', () => trigger.focus({ preventScroll: true }));" in html
     assert 'aria-haspopup="dialog" aria-controls="privacy-dialog">Deployment &amp; Data Privacy' in header
