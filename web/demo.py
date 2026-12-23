@@ -432,11 +432,11 @@ SESSION_TTL = 600  # 10 minutes max session lifetime
 
 # Agent display info
 AGENT_DISPLAY = {
-    "chatgpt": {"name": "ChatGPT", "icon": "🤖", "color": "#10a37f"},
-    "claude": {"name": "Claude", "icon": "🟣", "color": "#a78bfa"},
-    "gemini": {"name": "Gemini", "icon": "💎", "color": "#4285f4"},
-    "grok": {"name": "Grok", "icon": "⚡", "color": "#1da1f2"},
-    "perplexity": {"name": "Perplexity", "icon": "🔍", "color": "#20b2aa"},
+    "chatgpt": {"name": "ChatGPT", "icon": "🤖", "color": "#82b2a2"},
+    "claude": {"name": "Claude", "icon": "🟣", "color": "#aba5c7"},
+    "gemini": {"name": "Gemini", "icon": "💎", "color": "#76a4e1"},
+    "grok": {"name": "Grok", "icon": "⚡", "color": "#80b8cf"},
+    "perplexity": {"name": "Perplexity", "icon": "🔍", "color": "#89b8b8"},
 }
 
 # Env-var names for demo keys (primary and alternative names)
