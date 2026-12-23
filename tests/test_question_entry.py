@@ -53,7 +53,11 @@ def test_question_label_example_and_privacy_dialog(monkeypatch, tmp_path):
     assert parser.question["placeholder"] == "Type your question here…"
     assert parser.question_text == ""
     assert 'for="topic-input">Enter your business question</label>' in html
-    assert 'aria-controls="ex-list"><u>See an example</u>' in html
+    assert 'aria-controls="ex-list"><u>See an example question</u>' in html
+    question_box = html.split('<div class="q-box" id="q-box">', 1)[1].split('<div class="q-bar"', 1)[0]
+    assert question_box.index('id="ex-toggle"') < question_box.index('id="topic-input"')
+    assert 'class="q-example-tools"' in question_box
+    assert html.count('id="ex-toggle"') == 1
     assert 'id="ex-list" hidden' in html
     assert 'id="question-example">Example:' in html
     assert "input.placeholder = g.example" not in html
