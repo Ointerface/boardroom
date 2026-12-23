@@ -1,5 +1,55 @@
 <details class="deployment-guide industry-film" style="margin:1rem auto;max-width:48rem;text-align:left" ontoggle="if(!this.open)this.querySelector('video').pause()">
   <summary style="cursor:pointer;color:#72caff;font-weight:700;padding:12px">Watch Boardroom in action · 3:09<br><small>Industry example · Senior Care &amp; Aging Services</small></summary>
   <p style="padding:0 12px">See how a senior care advisory team could evaluate a paid coaching pilot using public industry data. O’Interface can configure more advisors and debate rounds for your organization.</p>
-  <video aria-label="Senior care planning and advisory demo" style="width:100%;display:block;border-radius:10px" poster="{{ url_for('static', filename='industries/care.webp') }}" controls playsinline preload="none" src="{{ url_for('static', filename='industries/senior-care.mp4') }}"></video>
+  <video aria-label="Senior care planning and advisory demo" style="width:100%;display:block;border-radius:10px" poster="{{ url_for('static', filename='industries/care.webp') }}" controls playsinline preload="none" src="https://uploads.strikinglycdn.com/files/3d95e940-19d0-4165-a559-d0b1e58d0f8a/Boardroom_Senior_Care_1080p_YouTube.mp4?t=1797994364&amp;id=4447612">
+    <track kind="captions" label="English" srclang="en" src="{{ url_for('static', filename='industries/senior-care.en.vtt') }}" default>
+  </video>
+  <div class="industry-captions" hidden style="box-sizing:border-box;min-height:4.5rem;padding:.6rem 1rem;text-align:center;white-space:pre-line;font-size:clamp(.875rem,2.5vw,1.125rem);line-height:1.45;color:#fff;background:#101b30;border-radius:0 0 10px 10px" aria-hidden="true"></div>
+  <button class="industry-captions-toggle" hidden type="button" aria-pressed="true" style="margin:.5rem 0;color:inherit;background:transparent;border:1px solid currentColor;border-radius:6px;padding:.35rem .65rem;cursor:pointer">English captions: on</button>
 </details>
+<script>
+(() => {
+  const demo = document.currentScript.previousElementSibling;
+  const video = demo.querySelector('video');
+  const track = video.querySelector('track');
+  const captions = demo.querySelector('.industry-captions');
+  const button = demo.querySelector('.industry-captions-toggle');
+  if (!track || !track.track || !('activeCues' in track.track)) return;
+  const textTrack = track.track;
+  let enabled = true;
+  let nativeFullscreen = false;
+  // Keep captions below the image in inline playback, so slides remain readable.
+  // Native captions stay available when a browser uses its own fullscreen player.
+  function update() {
+    const native = nativeFullscreen || document.fullscreenElement === video;
+    captions.hidden = !enabled || native || textTrack.mode !== 'hidden';
+    if (!captions.hidden) {
+      captions.textContent = Array.from(textTrack.activeCues || [], cue => cue.text).join('\n');
+    }
+  }
+  function setMode() {
+    const native = nativeFullscreen || document.fullscreenElement === video;
+    textTrack.mode = !enabled ? 'disabled' : native ? 'showing' : 'hidden';
+    button.setAttribute('aria-pressed', String(enabled));
+    button.textContent = 'English captions: ' + (enabled ? 'on' : 'off');
+    update();
+  }
+  button.hidden = false;
+  button.addEventListener('click', () => { enabled = !enabled; setMode(); });
+  track.addEventListener('load', update);
+  textTrack.addEventListener('cuechange', update);
+  video.addEventListener('timeupdate', update);
+  video.addEventListener('seeked', update);
+  video.addEventListener('loadedmetadata', update);
+  document.addEventListener('fullscreenchange', setMode);
+  video.addEventListener('webkitbeginfullscreen', () => { nativeFullscreen = true; setMode(); });
+  video.addEventListener('webkitendfullscreen', () => { nativeFullscreen = false; setMode(); });
+  video.textTracks.addEventListener('change', () => {
+    enabled = textTrack.mode !== 'disabled';
+    button.setAttribute('aria-pressed', String(enabled));
+    button.textContent = 'English captions: ' + (enabled ? 'on' : 'off');
+    update();
+  });
+  setMode();
+})();
+</script>
