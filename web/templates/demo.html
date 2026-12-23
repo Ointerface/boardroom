@@ -387,7 +387,6 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .stepper button { width: 48px; height: 44px; background: rgba(255,255,255,0.06); color: var(--text, #fff); border: none; font-size: 1.5rem; font-weight: 800; line-height: 1; }
 .stepper button:disabled { opacity: .3; }
 .stepper b { min-width: 2.4rem; text-align: center; font-size: 1.3rem; }
-.stepper button.lock { font-size: 1.05rem; }
 .sheet { position: fixed; inset: 0; z-index: 50; background: rgba(5,8,18,0.72); display: grid; place-items: center; padding: 1.2rem; }
 .sheet[hidden] { display: none; }
 .sheet-card {
@@ -1092,11 +1091,11 @@ body.lifted { overflow: hidden; }
           <button class="start-btn" id="start-top" type="button">Start the debate</button>
         </div>
         <div class="seat-count">
-          <span class="sc-label">Board members</span><button class="qhelp" type="button" aria-label="About the board members" data-tip="These AI board members will debate your question. Tap a card to swap in a different member. Tap Intensity to make them gentler or tougher.">?</button>
-          <div class="stepper">
-            <button type="button" id="seat-minus" aria-label="One fewer seat">−</button>
+          <span class="sc-label" id="seat-count-label">Number of board members</span><button class="qhelp" type="button" aria-label="About the board members" data-tip="These AI board members will debate your question. Tap a card to swap in a different member. Tap Intensity to make them gentler or tougher.">?</button>
+          <div class="stepper" role="group" aria-labelledby="seat-count-label">
+            <button type="button" id="seat-minus" aria-label="One fewer board member">−</button>
             <b id="seat-n" aria-live="polite">{{ default_seats }}</b>
-            <button type="button" id="seat-plus" aria-label="One more seat">+</button>
+            <button type="button" id="seat-plus" aria-label="One more board member">+</button>
           </div>
         </div>
         <div class="table-grid" id="table-grid"></div>
@@ -1377,9 +1376,10 @@ function setSeatCount(n) {
   $('seat-minus').disabled = n <= SEAT_RANGE.min;
   const locked = n >= FREE_SEATS && FREE_SEATS < SEAT_RANGE.max;
   $('seat-plus').disabled = n >= SEAT_RANGE.max;
-  $('seat-plus').classList.toggle('lock', locked);
-  $('seat-plus').textContent = locked ? '🔒' : '+';
-  $('seat-plus').setAttribute('aria-label', locked ? 'More seats are coming in a paid plan' : 'One more seat');
+  $('seat-plus').textContent = '+';
+  $('seat-plus').setAttribute('aria-label', locked ? 'Add a board member (paid option)' : 'One more board member');
+  if (locked) $('seat-plus').setAttribute('aria-haspopup', 'dialog');
+  else $('seat-plus').removeAttribute('aria-haspopup');
 }
 
 // Each seat plays a different persona. Any repeat gets the next persona not yet on the board.
