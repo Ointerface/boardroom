@@ -28,7 +28,7 @@ def test_senior_care_captions_on_login_and_boardroom(monkeypatch, tmp_path):
         assert "industry-captions-toggle" in html
         assert 'id="about-open" type="button" aria-haspopup="dialog" aria-controls="about-dialog">About O’Interface' in html
         assert '<dialog class="about-dialog" id="about-dialog" aria-labelledby="about-title">' in html
-        assert 'href="https://www.ointerface.com/#about" target="_blank" rel="noopener noreferrer">Explore the full About page' in html
+        assert 'href="https://www.ointerface.com/" target="_blank" rel="noopener noreferrer">Explore O’Interface consulting and implementation services' in html
         assert 'src="/static/raj-oswal-portrait.webp" alt="Raj Oswal"' in html
         assert "25+ years of experience" in html and "India and mainland China" in html
         assert "img-src 'self' data:;" in response.headers["Content-Security-Policy"]
