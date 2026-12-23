@@ -65,6 +65,11 @@ def test_question_label_example_and_privacy_dialog(monkeypatch, tmp_path):
     assert "not features of the current beta or commitments to a particular deployment" in html
     assert "Cloud inference may involve processing that information outside your local environment." in html
     assert "How It Works: Deployment &amp; Data Privacy</summary>" not in html
+    assert 'id="seat-count-label">Number of board members</span>' in html
+    assert 'role="group" aria-labelledby="seat-count-label"' in html
+    assert 'id="seat-plus" aria-label="One more board member">+</button>' in html
+    assert "textContent = locked ? '🔒'" not in html
+    assert "if (SEATS.length >= FREE_SEATS) openPaid('seats')" in html
     assert 'id="mic-btn"' in html
     assert 'data-track="sales"' in html
     assert 'data-track="startup"' in html
