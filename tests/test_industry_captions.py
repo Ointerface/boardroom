@@ -26,7 +26,13 @@ def test_senior_care_captions_on_login_and_boardroom(monkeypatch, tmp_path):
         assert 'kind="captions" label="English" srclang="en"' in html
         assert 'senior-care.en.vtt" default' in html
         assert "industry-captions-toggle" in html
-        assert 'color:#93c5fd;font-weight:700;padding:12px">Watch Boardroom in action' in html
+        assert 'color:#93c5fd;font-weight:700;padding:12px">' in html
+        assert 'Watch Boardroom in action · 3:09<br>' in html
+        assert 'class="industry-hide-top" hidden' in html
+        assert 'class="industry-hide-bottom" type="button"' in html
+        assert "video.pause();" in html and "demo.open = false;" in html
+        assert "summary.focus({ preventScroll:true });" in html
+        assert "summary.scrollIntoView({ block:'nearest', behavior:'auto' });" in html
         assert 'style="color:#b4c5dd;font-weight:600">Industry example' in html
         assert "#72caff" not in html
         assert 'id="about-open" type="button" aria-haspopup="dialog" aria-controls="about-dialog">About O’Interface' in html
