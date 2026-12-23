@@ -1,0 +1,27 @@
+<dialog class="about-dialog" id="about-dialog" aria-labelledby="about-title">
+  <div class="about-dialog-head">
+    <h2 id="about-title">About O’Interface</h2>
+    <button class="about-dialog-close" id="about-close" type="button" autofocus>Close</button>
+  </div>
+  <p class="about-overview">O’Interface helps organizations grow through global business development, technology go-to-market and practical AI agent deployment. AI Boardroom supports executive decisions; O’Interface brings consulting and implementation to turn those insights into action.</p>
+  <section class="about-founder" aria-labelledby="about-founder-name">
+    <img src="{{ url_for('static', filename='raj-oswal-portrait.webp') }}" alt="Raj Oswal" width="660" height="660" loading="lazy" decoding="async">
+    <div>
+      <h3 id="about-founder-name">Raj Oswal</h3>
+      <p class="about-role">Co-Founder, O’Interface</p>
+      <p>Raj has 25+ years of experience in technology and business development, including work across the United States, India and mainland China.</p>
+    </div>
+  </section>
+  <a class="about-full-link" href="https://www.ointerface.com/#about" target="_blank" rel="noopener noreferrer">Explore the full About page <span aria-hidden="true">↗</span><span class="about-sr-only"> (opens in a new tab)</span></a>
+</dialog>
+<script>
+(() => {
+  const dialog = document.getElementById('about-dialog');
+  const trigger = document.getElementById('about-open');
+  const close = document.getElementById('about-close');
+  if (!dialog || !trigger || !close) return;
+  trigger.addEventListener('click', () => { if (!dialog.open) dialog.showModal(); });
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => trigger.focus({ preventScroll: true }));
+})();
+</script>

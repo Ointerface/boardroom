@@ -1014,7 +1014,28 @@ body.lifted { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { #step-1 .q-box:has(textarea#topic-input.need) { animation:none; } }
 
+
+/* A restrained electric-blue glow identifies enabled debate-start actions only. */
+@keyframes debateStartGlow {
+  0%, 100% { box-shadow:0 0 0 1px rgba(96,165,250,.32), 0 0 15px rgba(59,130,246,.32); }
+  50% { box-shadow:0 0 0 2px rgba(147,197,253,.52), 0 0 24px rgba(59,130,246,.48); }
+}
+.start-btn:not(:disabled):not([aria-disabled="true"]),
+#step-1:has(#topic-input:not(:placeholder-shown)) #start-same:not(:disabled):not([aria-disabled="true"]),
+#brief-go:not(:disabled):not([aria-disabled="true"]) {
+  animation:debateStartGlow 2.8s ease-in-out infinite;
+}
+.start-btn:disabled, .start-btn[aria-disabled="true"], #start-same:disabled, #start-same[aria-disabled="true"], #brief-go:disabled, #brief-go[aria-disabled="true"] { animation:none; box-shadow:none; }
+@media (prefers-reduced-motion: reduce) {
+  .start-btn:not(:disabled):not([aria-disabled="true"]),
+  #step-1:has(#topic-input:not(:placeholder-shown)) #start-same:not(:disabled):not([aria-disabled="true"]),
+  #brief-go:not(:disabled):not([aria-disabled="true"]) {
+    animation:none; box-shadow:0 0 0 1px rgba(96,165,250,.38), 0 0 18px rgba(59,130,246,.38);
+  }
+}
+
 </style>
+<link rel="stylesheet" href="{{ url_for('static', filename='about-dialog.css') }}">
 </head>
 <body>
 
@@ -1022,7 +1043,7 @@ body.lifted { overflow: hidden; }
   <div class="brand-nav">
   <a class="wordmark" href="https://www.ointerface.com" target="_blank" rel="noopener" aria-label="O'Interface home"><img src="{{ url_for('static', filename='ointerface-logo.png') }}" alt="" width="40" height="33">O'INTERFACE</a>
     <nav class="nav-links" aria-label="Company and deployment information">
-      <a class="about-link" href="https://www.ointerface.com/#about" target="_blank" rel="noopener noreferrer">About O’Interface <span aria-hidden="true">↗</span></a>
+      <button class="about-link" id="about-open" type="button" aria-haspopup="dialog" aria-controls="about-dialog">About O’Interface</button>
       <button class="privacy-link" id="privacy-open" type="button" aria-haspopup="dialog" aria-controls="privacy-dialog">Deployment &amp; Data Privacy</button>
     </nav>
   </div>
@@ -1061,6 +1082,8 @@ body.lifted { overflow: hidden; }
   dialog.addEventListener('close', () => trigger.focus({ preventScroll: true }));
 })();
 </script>
+
+{% include "_about_dialog.html" %}
 
 <main>
   <section class="hero" id="hero">
