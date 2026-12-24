@@ -1130,6 +1130,12 @@ body.lifted { overflow: hidden; }
 .reco .fact, .reco .guess { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .95rem; margin-top: .05rem; }
 .reco .fact { background: #213e65; color: #dbeafe; }
 .reco .guess { background: #3d3420; color: #f3dca5; }
+
+/* Round red record icon in the question box's speak bar */
+#q-box .q-bar .mic-btn .rec-icon { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #ef4444; color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 3px rgba(239,68,68,.28), 0 4px 12px -4px rgba(239,68,68,.7); }
+#q-box .q-bar .mic-btn .rec-icon svg { width: 22px; height: 22px; }
+#q-box .q-bar .mic-btn.listening .rec-icon { animation: pulse 1.3s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { #q-box .q-bar .mic-btn.listening .rec-icon { animation: none; } }
 </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='about-dialog.css') }}">
 </head>
@@ -1224,7 +1230,7 @@ body.lifted { overflow: hidden; }
             <textarea id="topic-input" placeholder="Type your question here…"></textarea>
             <div class="q-bar" id="q-bar">
               <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
+                <span class="rec-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></span>
                 <span class="mic-caption" id="mic-caption" hidden>Tap to speak your question</span>
               </button>
               <button class="next-btn done-q" id="done-q" type="button" hidden>I'm done with my question</button>

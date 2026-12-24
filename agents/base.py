@@ -243,7 +243,7 @@ class BaseAgent(ABC):
 
         if self.circuit_breaker.is_open():
             raise Exception(
-                f"Circuit breaker OPEN. Retry in {int(self.circuit_breaker.timeout_seconds - (time.time() - (self.circuit_breaker.last_failure_time or 0)))}s"
+                f"Circuit breaker OPEN. Retry in {max(0, int(self.circuit_breaker.timeout_seconds - (time.time() - (self.circuit_breaker.last_failure_time or time.time()))))}s"
             )
 
         with self.tracer.start_as_current_span(f"{self.PROVIDER_NAME}.generate"):
