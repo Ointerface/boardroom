@@ -212,6 +212,37 @@ class TestMeeting:
         assert name == "ChatGPT" and "Skeptical CFO" in prompt and "Voice of the Customer (played by Gemini)" in prompt
         assert "Never call anyone by the AI's name" in prompt and "Do not use dashes" in prompt
         assert "Voice of the Customer (played by Gemini) said:" in messages[-1]["content"]
+        # Round 1 is blind: no seat sees another seat's opening.
+        for name, prompt, messages in calls[:3]:
+            text = " ".join(m["content"] for m in messages)
+            assert " view [" not in text and "said:" not in text and "blind round" in text, name
+            assert "Round 1 is blind" in prompt
+        # From round 2 on, every seat sees the openings.
+        name, prompt, messages = calls[3]
+        text = " ".join(m["content"] for m in messages)
+        assert name == "Claude" and "Gemini view" in text and "ChatGPT view" in text
+
+    def test_parse_summary_reframe_facts_and_test(self):
+        import datetime
+
+        from web.demo import _parse_summary
+
+        raw = (
+            '{"recommendation": "Do X.", "better_question": "Which leads turn into paying customers?", '
+            '"facts": ["You spend $2,000 a month on ads"], "assumptions": ["Your close rate is low", ""], '
+            '"test": {"action": "Trace your last 30 leads", "days": "7"}}'
+        )
+        data = _parse_summary(raw, "How do I get more leads?", today=datetime.date(2026, 12, 24))
+        assert data["better_question"] == "Which leads turn into paying customers?"
+        assert data["facts"] == ["You spend $2,000 a month on ads"]
+        assert data["assumptions"] == ["Your close rate is low"]
+        assert data["test"] == {"action": "Trace your last 30 leads", "by": "Thursday, December 31"}
+        # Same question back means no reframe; a bad day count falls back to a week; no action, no test.
+        same = _parse_summary('{"recommendation": "r", "better_question": "how do i get more leads", '
+                              '"test": {"action": "Call 5 customers", "days": "soon"}}',
+                              "How do I get more leads?", today=datetime.date(2026, 12, 24))
+        assert "better_question" not in same and same["test"]["by"] == "Thursday, December 31"
+        assert "test" not in _parse_summary('{"recommendation": "r", "test": {"action": ""}}')
 
 
 class TestStayingConnected:
@@ -355,7 +386,7 @@ class TestBoard:
         monkeypatch.setenv("OPENAI_API_KEY", "secret-b")
         monkeypatch.setenv("GEMINI_API_KEY", "secret-c")
         page = client.get("/").get_data(as_text=True)
-        assert "Three AIs debate your business question. You get one clear recommendation." in page
+        assert "Multiple AI advisors debate your business question. You get one clear recommendation." in page
         assert "each take a different angle, challenge each other over 3 rounds, then vote." in page
         assert "secret-" not in page
         monkeypatch.delenv("GEMINI_API_KEY")
@@ -480,7 +511,7 @@ class TestBoard:
         page = client.get("/").get_data(as_text=True)
         assert 'href="https://cal.com/ointerface/15min"' in page
         assert "Ask one of our Silicon Valley business consultants" in page and "Talk it through with Raj" not in page
-        assert "Book a Power Hour with one of our consultants" in page and "Opening the booking calendar" in page and "Raj" not in page
+        assert "Book a Power Hour with one of our consultants" in page and "Opening the booking calendar" in page
         assert "Ready to deploy your own agents?" in page
         assert 'href="https://cal.com/ointerface/ai-power-hour-video"' in page
 
@@ -1420,8 +1451,8 @@ class TestThreeSteps:
         page = client.get("/").get_data(as_text=True)
         for text in ("Step 1", "Step 2", "Start the debate", "Design the question you want answered",
                      "What's your question about?", "Growing my business", "Sales and marketing",
-                     "A strong question could include these parts", "Advanced: <u id=\"kb-toggle-text\">add your own data</u>", "Tap to speak your question", "Not sure what to ask?",
-                     "Board members", "Or choose a ready-made board", "Next: choose your board members", "Your board", "Your board is ready", "swap in different personalities from 13 board members",
+                     "A strong question could include these parts", "Advanced: <u id=\"kb-toggle-text\">add your own data</u>", "Tap to speak your question", "See an example question",
+                     "Number of board members", "Or choose a ready-made board", "Next: choose your board members", "Your board",
                      "Get a different recommendation with different board members"):
             assert text in page, text
         assert 'class="step open" id="step-1"' in page and 'class="step locked" id="step-2"' in page
@@ -1434,7 +1465,7 @@ class TestThreeSteps:
         monkeypatch.setenv("GEMINI_API_KEY", "z")
         page = client.get("/").get_data(as_text=True)
         for text in ("I'm done with my question", "Start: have your board debate your question in real time",
-                     "Swap any of your 3 board members", "for a marketer, a lawyer, a tech expert or other personalities.",
+                     "Customize your board", "Choose a marketer, a lawyer, a tech expert or other personalities.",
                      'id="go-start"', 'id="go-change"', 'class="choice-or"'):
             assert text in page, text
         assert '<button class="next-btn done-q" id="done-q" type="button" hidden>' in page

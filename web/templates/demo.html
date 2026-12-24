@@ -1116,6 +1116,20 @@ body.lifted { overflow: hidden; }
   #table-grid .seat-card { scroll-snap-align:start; min-width:0; }
   #setup #step-2 #ready-box #start-btn { position:static; }
 }
+
+/* Reframed question, one test, facts and guesses in the final recommendation */
+.reco .reframe { margin: .9rem 0 .5rem; padding: 1rem 1.1rem; border-radius: 16px; background: #14223a; border: 1px solid #3c5270; }
+.reco .rf-label { font-size: .98rem; font-weight: 700; color: #a9bdd6; }
+.reco .rf-label.better { color: #bedfcb; }
+.reco .rf-q { font-size: 1.08rem; line-height: 1.5; color: #d6dfea; margin: .25rem 0 .95rem; }
+.reco .rf-better { font-size: 1.22rem; line-height: 1.45; font-weight: 700; color: #f8fafc; margin: .25rem 0 0; }
+.reco .test { margin-top: 1.3rem; padding: 1rem 1.15rem; border-radius: 16px; background: #16293f; border: 1px solid #5379a6; }
+.reco .t-label { font-size: .95rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: #93c5fd; }
+.reco .test p { font-size: 1.16rem; line-height: 1.5; margin: .45rem 0 .35rem; }
+.reco .t-by { font-size: 1.04rem; font-weight: 700; color: #dbeafe; }
+.reco .fact, .reco .guess { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .95rem; margin-top: .05rem; }
+.reco .fact { background: #213e65; color: #dbeafe; }
+.reco .guess { background: #3d3420; color: #f3dca5; }
 </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='about-dialog.css') }}">
 </head>
@@ -1919,7 +1933,7 @@ function buildFolds() {
     if (!list || !list.length) return;
     const d = document.createElement('details');
     d.className = 'fold';
-    d.innerHTML = '<summary><div class="fold-head">Round ' + (i + 1) + '</div><ul class="gists">' +
+    d.innerHTML = '<summary><div class="fold-head">Round ' + (i + 1) + (i === 0 && SEATS.length > 1 ? ': each member answered on their own' : '') + '</div><ul class="gists">' +
       list.map(m => { const p = personaOf(m.seat); return '<li style="--c:' + esc((p && p.color) || m.seat.color || '#94a3b8') + '"><b>' +
         esc(p && p.icon ? p.icon + ' ' : '') + esc(p ? p.name : m.seat.name) + ':</b><span>' + esc(gist(m.content)) + '</span></li>'; }).join('') +
       '</ul><span class="see-full"><span class="lbl-open">Show this round</span><span class="lbl-close">Hide this round</span>' + ARROW + '</span></summary>';
@@ -2100,7 +2114,10 @@ function showThinking(agent, round) {
   const seat = seatFor(agent);
   setSpeaking(seat);
   const p = personaOf(seat);
-  discuss('The board is discussing · Round ' + (round || 1) + ' of ' + MAX_ROUNDS, (p || seat).name + ' is thinking. Your recommendation will appear when all rounds are done.');
+  discuss('The board is discussing · Round ' + (round || 1) + ' of ' + MAX_ROUNDS,
+    (round || 1) === 1 && SEATS.length > 1
+      ? (p || seat).name + ' is thinking. In round 1 each member answers on their own, without seeing the others.'
+      : (p || seat).name + ' is thinking. Your recommendation will appear when all rounds are done.');
 }
 
 // Replies arrive whole; reveal them word by word so the meeting reads like it is happening live.
@@ -2238,21 +2255,41 @@ function playSound(kind) {
   } catch (e) { /* sound is optional */ }
 }
 
+// The question as asked, cut at a word if it is very long.
+function shortQuestion(q) {
+  q = String(q || '').trim();
+  if (q.length <= 240) return q;
+  return q.slice(0, 240).replace(/\s+\S*$/, '') + '...';
+}
 function showReco(data, agent) {
   removeThinking();
   const seat = seatFor(agent);
   const agreed = (data.agreed || []).map(a => '<li><span class="tick">✓</span><span>' + esc(a) + '</span></li>').join('');
   const steps = (data.next_steps || []).map((a, i) => '<li><span class="num">' + (i + 1) + '</span><span>' + esc(a) + '</span></li>').join('');
+  const facts = (data.facts || []).map(a => '<li><span class="fact">✓</span><span>' + esc(a) + '</span></li>').join('');
+  const guesses = (data.assumptions || []).map(a => '<li><span class="guess">?</span><span>' + esc(a) + '</span></li>').join('');
+  const asked = shortQuestion($('q-text') ? $('q-text').textContent : '');
+  const test = data.test && data.test.action ? data.test : null;
   lastRecommendation = data.recommendation || '';
   $('reco-slot').innerHTML =
     '<section class="reco final"><div class="eyebrow">★ Final recommendation</div>' +
+    (data.better_question && asked ? '<div class="reframe"><div class="rf-label">You asked:</div><p class="rf-q">' + esc(asked) + '</p>' +
+      '<div class="rf-label better">Your board thinks the better question is:</div><p class="rf-better">' + esc(data.better_question) + '</p></div>' : '') +
     '<h3>' + esc(data.recommendation || '') + '</h3>' +
+    (test ? '<div class="test"><div class="t-label">One test to run</div><p>' + esc(test.action) + '</p>' +
+      (test.by ? '<div class="t-by">Do it by ' + esc(test.by) + '</div>' : '') + '</div>' : '') +
     (steps ? '<h4>Your next steps</h4><ol>' + steps + '</ol>' : '') +
+    (facts ? '<h4>What you told the board</h4><ul>' + facts + '</ul>' : '') +
+    (guesses ? '<h4>What the board assumed</h4><ul>' + guesses + '</ul>' : '') +
     (agreed ? '<h4>Where the board agrees</h4><ul>' + agreed + '</ul>' : '') +
     (data.watch_out ? '<div class="watch"><b>Watch out:</b> ' + esc(data.watch_out) + '</div>' : '') +
     '<div class="by">Summed up by ' + esc(seat.name) + ' from the full meeting.</div></section>';
-  recoText = 'Final recommendation: ' + (data.recommendation || '') +
+  recoText = (data.better_question && asked ? 'You asked: ' + asked + '\nYour board thinks the better question is: ' + data.better_question + '\n\n' : '') +
+    'Final recommendation: ' + (data.recommendation || '') +
+    (test ? '\n\nOne test to run: ' + test.action + (test.by ? ' (by ' + test.by + ')' : '') : '') +
     ((data.next_steps || []).length ? '\n\nNext steps:\n' + data.next_steps.map((a, i) => (i + 1) + '. ' + a).join('\n') : '') +
+    ((data.facts || []).length ? '\n\nWhat you told the board:\n' + data.facts.map(a => '* ' + a).join('\n') : '') +
+    ((data.assumptions || []).length ? '\n\nWhat the board assumed:\n' + data.assumptions.map(a => '* ' + a).join('\n') : '') +
     ((data.agreed || []).length ? '\n\nWhere the board agrees:\n' + data.agreed.map(a => '* ' + a).join('\n') : '') +
     (data.watch_out ? '\n\nWatch out: ' + data.watch_out : '');
   playSound('chime');

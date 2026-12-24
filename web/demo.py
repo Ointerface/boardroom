@@ -24,6 +24,7 @@ from pathlib import Path
 from queue import Empty, Queue
 from typing import Any, Dict, Optional
 
+import datetime
 from datetime import timedelta
 
 from flask import Flask, Response, jsonify, redirect, render_template, request, session
@@ -619,7 +620,7 @@ def _run_conversation(session_id: str, session: Dict[str, Any]):
         loop.close()
 
 
-def _parse_summary(text: str) -> Optional[Dict[str, Any]]:
+def _parse_summary(text: str, question: str = "", today: Optional["datetime.date"] = None) -> Optional[Dict[str, Any]]:
     """Pull the JSON recommendation out of the chair's reply."""
     if not text:
         return None
@@ -663,6 +664,19 @@ def _parse_summary(text: str) -> Optional[Dict[str, Any]]:
         out["agreement"] = max(0, min(100, int(round(float(data.get("agreement"))))))
     except (TypeError, ValueError):
         pass
+    better = str(data.get("better_question") or "").strip()[:300]
+    if better and better.rstrip("?. ").lower() != (question or "").strip().rstrip("?. ").lower():
+        out["better_question"] = better
+    out["facts"] = [f[:200] for f in as_list(data.get("facts"))[:4]]
+    out["assumptions"] = [a[:200] for a in as_list(data.get("assumptions"))[:4]]
+    test = data.get("test")
+    if isinstance(test, dict) and str(test.get("action") or "").strip():
+        try:
+            days = max(1, min(30, int(round(float(test.get("days"))))))
+        except (TypeError, ValueError):
+            days = 7
+        when = (today or datetime.date.today()) + datetime.timedelta(days=days)
+        out["test"] = {"action": str(test["action"]).strip()[:300], "by": f"{when:%A}, {when:%B} {when.day}"}
     return out if out["recommendation"] else None
 
 
@@ -695,7 +709,7 @@ async def _write_summary(chair, transcript: str, event_queue: Queue, backups=())
         )
         return
     chair = writer
-    data = _parse_summary(content)
+    data = _parse_summary(content, getattr(chair, "topic", "") or "")
     if data is None:
         data = {"recommendation": _strip_markers(content)[:1200], "agreed": [], "watch_out": "", "next_steps": []}
     event_queue.put({"type": "summary", "agent": chair.agent_name, "data": data})
@@ -758,6 +772,7 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
     for ag in agents:
         ag.panel = panel
         ag.total_rounds = rounds
+        ag.blind_meeting = len(agents) > 1
         ag.start_time = __import__("datetime").datetime.now()
 
     from dataclasses import asdict
@@ -774,6 +789,7 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
             break
         current = agents[turn % len(agents)]
         round_no = turn // len(agents) + 1
+        current.blind = round_no == 1 and len(agents) > 1
         event_queue.put({"type": "thinking", "agent": current.agent_name, "round": round_no})
         try:
             content, tokens, response_time = await current.generate_response()

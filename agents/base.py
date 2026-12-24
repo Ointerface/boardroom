@@ -315,6 +315,12 @@ class BaseAgent(ABC):
 
     def _kickoff_message(self) -> str:
         """Opening user message for the very first turn of a conversation."""
+        if getattr(self, "blind", False):
+            return (
+                f"Round 1 is a blind round. Give your own independent opening view on this question: "
+                f"{self._safe_topic()}\nYou have not seen the other board members' answers, so do not "
+                "refer to them. Commit to a clear position from your seat."
+            )
         return f"Please begin the conversation on this topic: {self._safe_topic()}"
 
     def _speaker_label(self, sender: str) -> str:
@@ -328,6 +334,9 @@ class BaseAgent(ABC):
         """Build message context for API call."""
         messages: List[Dict[str, str]] = []
         context = await self.queue.get_context(config.MAX_CONTEXT_MSGS)
+        if getattr(self, "blind", False):
+            # Blind first round: each seat forms its own view before seeing the others.
+            context = [m for m in context if m["sender"] == self.agent_name]
         for m in context:
             role = "assistant" if m["sender"] == self.agent_name else "user"
             content = m["content"]
@@ -453,6 +462,13 @@ class BaseAgent(ABC):
             f"{self._role_line()}"
             f"{table_line}"
             f"The meeting runs exactly {rounds} rounds and every board member speaks once per round.\n"
+            + (
+                "Round 1 is blind: every board member writes an opening view without seeing the others, "
+                "so the board starts with truly independent opinions. From round 2 on you see everything; "
+                "compare the openings, name where you differ, and debate.\n"
+                if getattr(self, "blind_meeting", False) else ""
+            )
+            +
             "\n"
             "HOW TO SPEAK:\n"
             f"- Keep each reply under {word_limit} words, in plain, warm, natural prose. "
@@ -490,7 +506,14 @@ class BaseAgent(ABC):
             '"next_steps": ["3 short, specific actions for this week or month"], '
             '"votes": [{"name": "board member name exactly as listed", "vote": "Go or Wait or No", '
             '"why": "one short sentence from that board member\'s final position"}], '
-            '"agreement": "a whole number from 0 to 100 for how much the board members agree"}\n'
+            '"agreement": "a whole number from 0 to 100 for how much the board members agree", '
+            '"better_question": "one short sentence: the sharper question the owner should really be asking, '
+            'based on the debate; use an empty string if their question was already the right one", '
+            '"facts": ["2 or 3 short things the owner actually told the board, in the question or their data"], '
+            '"assumptions": ["2 or 3 short things the board assumed but the owner never said"], '
+            '"test": {"action": "one concrete, cheap test the owner can run to check the biggest assumption, '
+            'for example: trace where your last 30 leads came from", "days": "a whole number of days to run it, from 1 to 30"}}\n'
+            "Keep facts strictly to what the owner said or shared; anything the board inferred goes in assumptions. "
             "Give one vote for every board member, judged from where each one ended the meeting. "
             "In every sentence, refer to board members by their seat (for example Skeptical CFO), "
             "never by the AI's name (Claude, Gemini, ChatGPT)."
