@@ -200,7 +200,7 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .d-btn.send:disabled { opacity: .4; }
 .d-btn:focus-visible { outline: 3px solid rgba(59,130,246,0.6); outline-offset: 3px; }
 .bars { flex: 1; min-width: 0; height: 56px; display: flex; align-items: center; justify-content: center; gap: 3px; overflow: hidden; }
-.bars i { display: block; width: 4px; flex: none; border-radius: 3px; background: var(--text); height: 6px; transition: height .08s linear; }
+.bars i { display: block; width: 4px; flex: none; border-radius: 2px; background: #f8fafc; height: 4px; transition: height .08s linear; }
 .dictate.paused .bars i { background: var(--dim); }
 @media (max-width: 420px) { .d-btn { width: 50px; height: 50px; } .bars { gap: 2px; } .bars i { width: 3px; } }
 
@@ -3103,11 +3103,12 @@ function setupMic(input) {
         lvl = Math.min(1, Math.sqrt(sum / buf.length) * 5);
       } else {
         dict.level *= 0.84;
-        lvl = 0.06 + Math.random() * 0.06 + dict.level * (0.45 + Math.random() * 0.55);
+        // Quiet shows as a row of dots; words coming in make the lines grow.
+        lvl = dict.level > 0.04 ? dict.level * (0.45 + Math.random() * 0.55) : 0;
       }
     }
     levels.shift(); levels.push(lvl);
-    for (let i = 0; i < N; i++) barEls[i].style.height = (6 + Math.min(1, levels[i]) * 44) + 'px';
+    for (let i = 0; i < N; i++) barEls[i].style.height = (4 + Math.min(1, levels[i]) * 44) + 'px';
   }
 
   async function startMeter() {

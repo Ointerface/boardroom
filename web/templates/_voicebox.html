@@ -15,6 +15,16 @@
 .vb-note[hidden] { display: none; }
 @keyframes vbPulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.6); } 100% { box-shadow: 0 0 0 16px rgba(239,68,68,0); } }
 @media (prefers-reduced-motion: reduce) { .vb-mic.on { animation: none; } }
+.vb-rec { display: flex; align-items: center; gap: .55rem; margin-top: .5rem; padding: .4rem; border-radius: 16px; background: #121a2e; border: 1.5px solid #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,0.18); }
+.vb-rec[hidden] { display: none; }
+.vb-rec button { flex: none; width: 46px; height: 46px; min-height: 0; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #f8fafc; background: rgba(255,255,255,0.1); -webkit-tap-highlight-color: transparent; }
+.vb-rec button svg { width: 22px; height: 22px; }
+.vb-rec .vb-stop { background: #ef4444; box-shadow: 0 0 12px rgba(239,68,68,0.55); }
+.vb-rec button:focus-visible { outline: 3px solid rgba(239,68,68,0.5); outline-offset: 2px; }
+.vb-bars { flex: 1; min-width: 0; height: 46px; display: flex; align-items: center; justify-content: center; gap: 3px; overflow: hidden; }
+.vb-bars i { display: block; flex: none; width: 4px; height: 4px; border-radius: 2px; background: #f8fafc; transition: height .08s linear; }
+.vb-wrap.vb-on .vb-mic { display: none; }
+@media (max-width: 420px) { .vb-bars { gap: 2px; } .vb-bars i { width: 3px; } }
 </style>
 <script>
 (function () {
@@ -23,6 +33,8 @@
   const MAX_MS = 3 * 60 * 1000;   // and after 3 minutes in any case
   const MIC = '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></g>';
   const STOP = '<rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/>';
+  const X = '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>';
+  const BARS = 32;
   let cur = null;  // the box that is listening now
 
   function join(a, b) { a = (a || '').trim(); b = (b || '').trim(); return !a ? b : !b ? a : a + ' ' + b; }
@@ -47,6 +59,19 @@
     s.btn.setAttribute('aria-label', on ? 'Stop and put my words in the box' : 'Speak instead of typing');
     s.btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     s.wrap.classList.toggle('vb-on', on);
+    s.bar.hidden = !on;
+    clearInterval(s.wave);
+    s.levels.fill(0);
+    s.barEls.forEach(b => { b.style.height = '4px'; });
+    if (on) s.wave = setInterval(() => wave(s), 60);
+  }
+
+  // The moving lines: words coming in make them grow and scroll across; quiet shows dots.
+  function wave(s) {
+    s.level *= 0.84;
+    const lvl = s.level > 0.04 ? s.level * (0.45 + Math.random() * 0.55) : 0;
+    s.levels.shift(); s.levels.push(lvl);
+    for (let i = 0; i < BARS; i++) s.barEls[i].style.height = (4 + Math.min(1, s.levels[i]) * 36) + 'px';
   }
 
   // Stop listening and leave the words in the box, ready to edit.
@@ -89,6 +114,7 @@
       s.fin = (!s.fin || norm(fin).startsWith(norm(s.fin))) ? fin : merge(s.fin, fin);
       s.inter = inter;
       s.last = Date.now();
+      s.level = Math.min(1, s.level + 0.8);
       show(s);
     };
     r.onerror = (e) => {
@@ -115,7 +141,7 @@
     if (typeof window.micFinish === 'function') { try { window.micFinish(); } catch (e) {} }
     cur = s;
     s.base = s.field.value; s.committed = ''; s.fin = ''; s.inter = '';
-    s.last = 0; s.quick = 0; s.fatal = false; s.wanted = true; s.start = Date.now();
+    s.last = 0; s.quick = 0; s.fatal = false; s.wanted = true; s.start = Date.now(); s.level = 0;
     s.note.hidden = true;
     look(s, true);
     session(s);
@@ -153,8 +179,24 @@
     const sync = () => { wrap.hidden = field.hidden; note.hidden = note.hidden || field.hidden; };
     sync();
     new MutationObserver(sync).observe(field, { attributes: true, attributeFilter: ['hidden'] });
-    const s = { field, wrap, btn, note, rec: null, timer: 0 };
+    // While listening, a bar under the box: X to cancel, moving lines, and a stop button.
+    const bar = document.createElement('span');
+    bar.className = 'vb-rec';
+    bar.hidden = true;
+    bar.innerHTML = '<button type="button" class="vb-x" aria-label="Cancel and remove what I said"><svg viewBox="0 0 24 24" aria-hidden="true">' + X + '</svg></button>' +
+      '<span class="vb-bars" aria-hidden="true">' + '<i></i>'.repeat(BARS) + '</span>' +
+      '<button type="button" class="vb-stop" aria-label="Stop and put my words in the box"><svg viewBox="0 0 24 24" aria-hidden="true">' + STOP + '</svg></button>';
+    wrap.appendChild(bar);
+    const s = { field, wrap, btn, note, bar, rec: null, timer: 0, wave: 0, level: 0,
+      levels: new Array(BARS).fill(0), barEls: Array.from(bar.querySelectorAll('.vb-bars i')) };
     btn.addEventListener('click', (e) => { e.preventDefault(); if (cur === s) finish(); else begin(s); });
+    bar.querySelector('.vb-stop').addEventListener('click', (e) => { e.preventDefault(); if (cur === s) finish(); });
+    bar.querySelector('.vb-x').addEventListener('click', (e) => {
+      e.preventDefault();
+      if (cur !== s) return;
+      s.committed = ''; s.fin = ''; s.inter = '';
+      finish();
+    });
   }
 
   function init() {
