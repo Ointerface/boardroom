@@ -16,6 +16,17 @@
       width: 100%; max-width: 400px; background: #151d31; border: 1px solid #263150;
       border-radius: 14px; padding: 2rem; box-shadow: 0 10px 30px rgba(0,0,0,.35); text-align: center;
     }
+    .public-entry-page { padding:clamp(.75rem, 3vw, 1.5rem); }
+    .public-entry { max-width:520px; padding:clamp(1rem, 4vw, 2rem); }
+    .entry-brand { display:inline-block; margin:.85rem 0 .1rem; border:1px solid #547cab; border-radius:999px;
+                   padding:.24rem .75rem; color:#bfdbfe; background:rgba(59,130,246,.08);
+                   font-size:.82rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
+    .public-entry h1 { margin:.55rem auto .65rem; max-width:26ch; font-size:clamp(1.65rem, 5.8vw, 2.25rem);
+                       font-weight:850; line-height:1.15; letter-spacing:-.025em; text-wrap:balance; }
+    .public-entry .hero-sub { color:#d7dcea; font-size:clamp(1rem, 3.8vw, 1.08rem); line-height:1.5;
+                              margin:0 auto 1.2rem; max-width:43ch; }
+    .public-entry form { padding-top:1rem; border-top:1px solid #344562; text-align:left; }
+    .public-entry .request { min-height:44px; }
     .wordmark { font-weight: 700; font-size: 1.1rem; color: #e4e6f0; }
     .wordmark span { color: #60a5fa; }
     .about-link { display:inline-block; color:#93c5fd; font-size:.85rem; text-underline-offset:.18em; padding:.2rem .15rem; }
@@ -49,19 +60,23 @@
 </style>
   {% if not admin %}<link rel="stylesheet" href="{{ url_for('static', filename='about-dialog.css') }}">{% endif %}
 </head>
-<body>
-  <main class="box">
+<body{% if not admin %} class="public-entry-page"{% endif %}>
+  <main class="box{% if not admin %} public-entry{% endif %}">
     <div class="wordmark">O'<span>Interface</span></div>
     {% if not admin %}<button class="about-link" id="about-open" type="button" aria-haspopup="dialog" aria-controls="about-dialog">About O’Interface</button>{% endif %}
-    <h1>AI Boardroom{% if admin %} Admin{% endif %}</h1>
     {% if admin %}
+    <h1>AI Boardroom Admin</h1>
     <p>Sign in to change the boardroom settings.</p>
+    {% else %}
+    <div class="entry-brand">AI Boardroom</div>
+    <h1>{{ hero_title }}</h1>
+    <p class="hero-sub">{{ hero_sub }}</p>
     {% endif %}
     {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
     {% if configured %}
     <form method="post" action="{{ '/admin/login' if admin else '/login' }}">
       <label for="password">{{ 'Admin password' if admin else 'Beta password or personal code' }}</label>
-      <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
+      <input type="password" id="password" name="password" autocomplete="current-password" required{% if admin %} autofocus{% endif %}>
       <button type="submit">Enter the boardroom</button>
     </form>
     {% else %}

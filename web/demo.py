@@ -182,6 +182,15 @@ def login():
     """Password screen for the beta."""
     configured = bool(_password())
     error = ""
+
+    def render_login():
+        current = board_settings.load()
+        hero_title, hero_sub = _hero_lines(_active_seats(current), current["rounds"])
+        return render_template(
+            "login.html", error=error, configured=configured, contact_url=FREE_CALL_URL,
+            hero_title=hero_title, hero_sub=hero_sub,
+        )
+
     if request.method == "POST":
         ip = request.remote_addr or "unknown"
         if not configured:
@@ -204,14 +213,10 @@ def login():
                 return redirect("/")
             _login_failures[ip].append(time.time())
             error = "That password or code didn't work. Please try again."
-        return render_template(
-            "login.html", error=error, configured=configured, contact_url=FREE_CALL_URL
-        ), 401
+        return render_login(), 401
     if _is_authed():
         return redirect("/")
-    return render_template(
-        "login.html", error=error, configured=configured, contact_url=FREE_CALL_URL
-    )
+    return render_login()
 
 
 _request_hits: Dict[str, list] = defaultdict(list)
@@ -937,27 +942,19 @@ def _board_seats(ais: list, board: Any, settings: Dict[str, Any]) -> list:
     return out
 
 
-NUMBER_WORDS = {2: "Two", 3: "Three", 4: "Four", 5: "Five"}
-
-
-def _hero_lines(seats: list, rounds: int) -> tuple:
-    """Headline and line under it, naming the AIs that have keys (never the keys)."""
-    names = []
-    for seat in seats:
-        if seat["name"] not in names:
-            names.append(seat["name"])
-    over = "over {} round{}".format(rounds, "" if rounds == 1 else "s")
+def _hero_lines(seats: list, _rounds: int) -> tuple:
+    """A concise value proposition that does not overstate available AI models."""
+    names = list(dict.fromkeys(seat["name"] for seat in seats))
     if len(names) >= 2:
-        count = NUMBER_WORDS.get(len(names), str(len(names)))
         listed = ", ".join(names[:-1]) + " and " + names[-1]
         return (
-            count + " AIs debate your business question. You get one clear recommendation.",
-            listed + " each take a different angle, challenge each other " + over + ", then vote.",
+            "Why rely on one AI for your most important business decisions?",
+            "Give " + listed + " different advisor roles to analyze your data, challenge assumptions and deliver a clear recommendation.",
         )
-    who = names[0] if names else "AI"
+    who = names[0] if names else "your AI"
     return (
-        "AI board members debate your business question. You get one clear recommendation.",
-        who + " plays each board member from a different angle. They challenge each other " + over + ", then vote.",
+        "Get more than one perspective on your business decisions.",
+        "Give " + who + " different advisor roles to analyze your data, challenge assumptions and deliver a clear recommendation.",
     )
 
 

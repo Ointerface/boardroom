@@ -205,8 +205,8 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 @media (max-width: 420px) { .d-btn { width: 50px; height: 50px; } .bars { gap: 2px; } .bars i { width: 3px; } }
 
 .hero .brand { display: inline-block; font-size: .9rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); border: 1px solid rgba(59,130,246,.5); border-radius: 999px; padding: .3rem .85rem; }
-.hero h1.hero-title { margin: .9rem auto 0; max-width: 40rem; font-size: clamp(1.9rem, 6.4vw, 3rem); font-weight: 900; line-height: 1.12; letter-spacing: -0.02em; color: #fff; background: none; -webkit-background-clip: border-box; background-clip: border-box; -webkit-text-fill-color: #fff; }
-.hero p.hero-sub { margin-top: .9rem; color: #d7dcea; font-size: clamp(1.1rem, 3.8vw, 1.35rem); line-height: 1.45; max-width: 36rem; }
+.hero h1.hero-title { margin: .9rem auto 0; max-width: 42rem; font-size: clamp(1.8rem, 5.8vw, 2.85rem); font-weight: 900; line-height: 1.15; text-wrap: balance; letter-spacing: -0.02em; color: #fff; background: none; -webkit-background-clip: border-box; background-clip: border-box; -webkit-text-fill-color: #fff; }
+.hero p.hero-sub { margin-top: .9rem; color: #d7dcea; font-size: clamp(1.1rem, 3.8vw, 1.35rem); line-height: 1.45; max-width: 39rem; }
 .hero p.tagline { margin-top: .8rem; color: var(--text); font-size: clamp(1.5rem, 5.4vw, 2rem); font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; max-width: 34rem; }
 .qstrip-title { margin: .8rem 0 .5rem; font-size: 1.05rem; color: var(--muted); font-weight: 600; }
 .qstrip { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin: 0 -.25rem 1.2rem; padding: .15rem .25rem .3rem;
@@ -1195,7 +1195,7 @@ body.lifted { overflow: hidden; }
 <main>
   <section class="hero" id="hero">
     <div class="brand">AI Boardroom</div>
-    <h1 class="hero-title">{{ hero_title | replace("Three AIs debate", "Multiple AI advisors debate") }}</h1>
+    <h1 class="hero-title">{{ hero_title }}</h1>
     <p class="hero-sub">{{ hero_sub }}</p>
   </section>
 
