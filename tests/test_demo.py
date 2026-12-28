@@ -386,18 +386,21 @@ class TestBoard:
         monkeypatch.setenv("OPENAI_API_KEY", "secret-b")
         monkeypatch.setenv("GEMINI_API_KEY", "secret-c")
         page = client.get("/").get_data(as_text=True)
-        assert "Multiple AI advisors debate your business question. You get one clear recommendation." in page
-        assert "each take a different angle, challenge each other over 3 rounds, then vote." in page
+        assert "Why rely on one AI for your most important business decisions?" in page
+        assert "Claude, Gemini and ChatGPT different advisor roles" in page
+        assert "analyze your data, challenge assumptions and deliver a clear recommendation." in page
         assert "secret-" not in page
         monkeypatch.delenv("GEMINI_API_KEY")
         monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
         page = client.get("/").get_data(as_text=True)
-        assert "Two AIs debate your business question." in page
-        assert "Gemini each take" not in page
+        assert "Why rely on one AI for your most important business decisions?" in page
+        assert "Claude and ChatGPT different advisor roles" in page
+        assert "Gemini and ChatGPT different advisor roles" not in page
         monkeypatch.delenv("OPENAI_API_KEY")
         page = client.get("/").get_data(as_text=True)
-        assert "AI board members debate your business question." in page
-        assert "Claude plays each board member from a different angle." in page
+        assert "Get more than one perspective on your business decisions." in page
+        assert "Give Claude different advisor roles" in page
+        assert "Why rely on one AI" not in page
 
     def test_legal_risk_advisor_can_take_a_seat(self, client, monkeypatch):
         seats = self._seats(self._start(client, monkeypatch, board=[{"persona": "legal_risk"}, {"persona": "skeptical_cfo"}, {"persona": "devils_advocate"}]))
@@ -1195,6 +1198,21 @@ class TestBetaRequests:
         page = anon_client.get("/login").get_data(as_text=True)
         assert 'href="/request-access"' in page and "Get your free code" in page
 
+    def test_public_login_has_the_same_value_proposition_and_admin_login_is_unchanged(self, anon_client, monkeypatch):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "secret-a")
+        monkeypatch.setenv("OPENAI_API_KEY", "secret-b")
+        monkeypatch.setenv("GEMINI_API_KEY", "secret-c")
+        page = anon_client.get("/login").get_data(as_text=True)
+        assert "Why rely on one AI for your most important business decisions?" in page
+        assert "Claude, Gemini and ChatGPT different advisor roles" in page
+        assert 'class="box public-entry"' in page and 'class="hero-sub"' in page
+        assert 'name="password"' in page and "Get your free code" in page
+        assert "secret-" not in page
+        assert "required autofocus" not in page
+        admin = anon_client.get("/admin/login").get_data(as_text=True)
+        assert "AI Boardroom Admin" in admin and "Why rely on one AI" not in admin
+        assert "required autofocus" in admin
+
     def test_request_page_is_open_and_explains_the_tool(self, anon_client, monkeypatch):
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
         monkeypatch.setenv("OPENAI_API_KEY", "y")
@@ -1202,7 +1220,8 @@ class TestBetaRequests:
         r = anon_client.get("/request-access")
         assert r.status_code == 200
         page = r.get_data(as_text=True)
-        assert "Three AIs debate your business question. You get one clear recommendation." in page
+        assert "Why rely on one AI for your most important business decisions?" in page
+        assert "Claude, Gemini and ChatGPT different advisor roles" in page
         assert 'name="company"' in page and 'name="website"' in page
 
     def test_request_is_saved_and_listed_in_admin(self, anon_client, monkeypatch, tmp_path):
