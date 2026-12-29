@@ -612,7 +612,7 @@ textarea#topic-input:focus { outline: none; border-color: var(--accent); box-sha
 .link-btn:hover { color: var(--text); }
 .debate-row .link-btn { font-size: 1rem; }
 .rate-more { display: grid; gap: .45rem; animation: rise .35s ease both; }
-.rate-more[hidden] { display: none; }
+.rate-more[hidden], #public-report[hidden], #report-form[hidden] { display: none; }
 .fb-q { font-weight: 600; font-size: 1rem; margin-top: .35rem; }
 .fb-in { width: 100%; min-height: 46px; padding: .6rem .8rem; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,0.25); color: var(--text); font: inherit; font-size: 1.02rem; }
 .fb-use { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; }
@@ -1211,7 +1211,7 @@ body.lifted { overflow: hidden; }
         <div class="track-row">
           <span class="track-label" id="track-label">What's your question about?</span>
           <div class="track" id="track" role="radiogroup" aria-labelledby="track-label">
-            {% for tid, tlabel in [('sales', 'Sales and marketing'), ('startup', 'Growing my business')] %}{% if tracks|selectattr('id', 'equalto', tid)|list %}
+            {% for tid, tlabel in [('sales', 'Sales and marketing'), ('startup', 'Operations' if public_guest else 'Growing my business')] %}{% if tracks|selectattr('id', 'equalto', tid)|list %}
             <button class="track-btn" type="button" role="radio" data-track="{{ tid }}" aria-checked="{{ 'true' if tid == default_track else 'false' }}">{{ tlabel }}</button>
             {% endif %}{% endfor %}
           </div>
@@ -1232,7 +1232,8 @@ body.lifted { overflow: hidden; }
             <div class="q-example-tools">
               <button class="ex-toggle" id="ex-toggle" type="button" aria-expanded="false" aria-controls="ex-list"><u>See an example question</u></button>
             </div>
-            <textarea id="topic-input" placeholder="Type your question here…"></textarea>
+            <textarea id="topic-input" {% if public_guest %}maxlength="2000"{% endif %} placeholder="Type your question here…"></textarea>
+            {% if public_guest %}<p class="kb-note">One free public trial. Please do not include confidential or personal information; your question is sent to AI providers.</p>{% endif %}
             <div class="q-bar" id="q-bar">
               <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
                 <span class="rec-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></span>
@@ -1269,7 +1270,7 @@ body.lifted { overflow: hidden; }
           {% endfor %}
           {% endif %}
         </div>
-        <button class="kb-toggle" id="kb-toggle" type="button" aria-expanded="false" aria-controls="kb">Advanced: <u id="kb-toggle-text">add your own data</u></button>
+        <button class="kb-toggle" id="kb-toggle" {% if public_guest %}style="display:none"{% endif %} type="button" aria-expanded="false" aria-controls="kb">Advanced: <u id="kb-toggle-text">add your own data</u></button>
         <div class="kb" id="kb" hidden>
           <span class="kb-line">Add up to five files or Google links. The board will cite the sources it uses.</span>
           <div class="kb-pick" id="kb-pick">
@@ -1417,7 +1418,20 @@ body.lifted { overflow: hidden; }
     <div id="score-slot"></div>
     <div id="reco-slot"></div>
     <div class="after" id="after">
-      <div class="rematch-row"><button class="btn-ghost rematch-btn" id="rematch-btn" type="button">Get a different recommendation with different board members</button></div>
+      <div class="rate"><b>Ready to put your strategy into action?</b><p>Speak with Raj about implementing the recommendations and deploying AI agents for your business.</p>
+      <div class="row">
+        <a class="btn-primary" id="free-call" href="{{ free_call_url }}" target="_blank" rel="noopener"><span aria-hidden="true">📅</span> <span>{{ "Book a free 15-minute consultation" if public_page else "Ask one of our Silicon Valley business consultants" }}</span></a>
+      </div>
+      </div>
+      <div class="rematch-row" {% if public_guest %}style="display:none"{% endif %}><button class="btn-ghost rematch-btn" id="rematch-btn" type="button">Get a different recommendation with different board members</button></div>
+      {% if public_guest %}<div class="rate" id="public-report" hidden>
+        <b>Keep your recommendations</b>
+        {% if report_email_enabled %}<p>We can email you a copy of your report. O’Interface receives your email as a report request; no signup or mailing list is required.</p>
+        <form id="report-form"><label for="report-email">Email address (optional)</label><input id="report-email" class="fb-in" type="email" maxlength="200" autocomplete="email" required><button class="btn-primary" id="report-send" type="submit">Email my report</button></form>
+        <p id="report-status" role="status"></p>
+        {% else %}<p>Request a copy from Raj by email, or share the recommendation yourself. Clicking below opens your email app with the report; you choose whether to send it.</p>
+        <a class="btn-ghost" id="request-report" href="mailto:raj@ointerface.com">Request a copy by email</a>{% endif %}
+      </div>{% endif %}
       <div class="share-row"><button class="share-big" id="share-btn" type="button"><span aria-hidden="true">📤</span> Share the AI recommendation</button></div>
       <div class="rate" id="rate">
         <b id="rate-q">How useful was this recommendation?</b>
@@ -1448,10 +1462,8 @@ body.lifted { overflow: hidden; }
         <p class="rate-thanks" id="rate-thanks" hidden>Thanks, that helps us make it better.</p>
         <p class="agents-line" id="power-line" hidden>Ready to deploy your own agents? <a id="power-link" href="{{ power_hour_url }}" target="_blank" rel="noopener">Book a Power Hour with one of our consultants</a></p>
       </div>
-      <div class="row">
-        <a class="btn-primary" id="free-call" href="{{ free_call_url }}" target="_blank" rel="noopener"><span aria-hidden="true">📅</span> <span>Ask one of our Silicon Valley business consultants</span></a>
-      </div>
-      <div class="follow-row"><button class="link-btn" id="follow-open" type="button">Ask a follow-up</button></div>
+
+      <div class="follow-row" {% if public_guest %}style="display:none"{% endif %}><button class="link-btn" id="follow-open" type="button">Ask a follow-up</button></div>
       <div class="follow" id="follow" hidden>
         <b>Ask a follow-up</b>
         <textarea id="follow-input" data-voice maxlength="600" placeholder="Ask the same board about their recommendation"></textarea>
@@ -1460,7 +1472,7 @@ body.lifted { overflow: hidden; }
     </div>
     <div class="debate-row" id="debate-row" hidden><button class="link-btn" id="debate-link" type="button" aria-expanded="false">Read the full discussion</button></div>
     <div id="rounds-slot" hidden></div>
-    <div class="ask-again" id="ask-again"><button class="btn-primary" id="again-btn" type="button">Ask another question</button></div>
+    <div class="ask-again" id="ask-again" {% if public_guest %}style="display:none"{% endif %}><button class="btn-primary" id="again-btn" type="button">Ask another question</button></div>
   </section>
 </main>
 
@@ -1491,6 +1503,8 @@ body.lifted { overflow: hidden; }
 const AIS = JSON.parse(document.getElementById('seats-data').textContent || '[]');
 let SEATS = [];   // one entry per seat; extra seats reuse the AIs in order
 const MAX_ROUNDS = {{ max_rounds|int }};
+const PUBLIC_GUEST = {{ "true" if public_guest else "false" }};
+const PUBLIC_PAGE = {{ "true" if public_page else "false" }};
 const $ = (id) => document.getElementById(id);
 
 let sessionId = null;
@@ -2408,6 +2422,8 @@ function finish() {
   if (loading) loading.remove();
   buildFolds();
   $('after').style.display = 'block';
+  if ($('public-report')) $('public-report').hidden = !recoText;
+  if ($('request-report')) $('request-report').href = 'mailto:raj@ointerface.com?subject=' + encodeURIComponent('AI Boardroom report request') + '&body=' + encodeURIComponent('Hi Raj, please send me a copy of my AI Boardroom recommendation.\n\n' + resultText());
   $('ask-again').classList.add('show');
 }
 
@@ -2485,7 +2501,7 @@ async function start(topicOverride, shownAs) {
     const ok = approvedBrief && approvedBrief.forTopic === topic ? approvedBrief : null;
     approvedBrief = null;
     if (ok) sendTopic = ok.text || topic;
-    else if (topic.length > BRIEF_MIN) { askBrief(topic); return; }
+    else if (!PUBLIC_GUEST && topic.length > BRIEF_MIN) { askBrief(topic); return; }
   }
   if (!fromFollow) playSound('click');
   stopListening();
@@ -2502,6 +2518,7 @@ async function start(topicOverride, shownAs) {
     });
     if (res.status === 401) { window.location.href = '/login'; return; }
     const data = await res.json().catch(() => ({}));
+    if (PUBLIC_GUEST && res.status === 403 && data.limit) { errEl.textContent = data.error || 'Public trial limit reached.'; openPaid('questions'); return; }
     if (res.status === 403 && data.limit) { if (codeUsed !== null && FREE_Q > 0) codeUsed = FREE_Q; showQuestionsLeft(); openPaid('questions'); return; }
     if (!res.ok || !data.session_id) throw new Error(data.error || 'Something went wrong. Please try again.');
     sessionId = data.session_id;
@@ -3424,6 +3441,19 @@ function setupMic(input) {
     $('follow').scrollIntoView({ block: 'center', behavior: 'smooth' });
   });
   $('share-btn').addEventListener('click', shareResult);
+  if ($('report-form')) $('report-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const send = $('report-send'), status = $('report-status');
+    send.disabled = true; status.textContent = 'Sending your report…';
+    try {
+      const res = await fetch('/api/report-email', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({session_id:sessionId, email:$('report-email').value.trim()})});
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Could not send the report.');
+      status.textContent = 'Report sent. Check your inbox.';
+      $('report-form').hidden = true;
+    } catch (err) {status.textContent = err.message; send.disabled = false;}
+  });
   $('stars').addEventListener('click', (e) => { const b = e.target.closest('[data-stars]'); if (b) rate(Number(b.dataset.stars)); });
   $('rate-send').addEventListener('click', sendFeedback);
   $('fb-call').addEventListener('click', (e) => { const b = e.target.closest('[data-call]'); if (b) setCall(fbCall === b.dataset.call ? '' : b.dataset.call); });
@@ -3457,6 +3487,13 @@ function setupMic(input) {
     const example = $('question-example');
     if (example) example.textContent = g.example;
   }
+  if (PUBLIC_GUEST) GUIDES.startup = {
+    goal: 'the operational or workflow decision you need to make',
+    numbers: 'costs, team size, cycle time or workload',
+    limits: 'budget, resources and constraints',
+    deadline: 'when you need the improvement',
+    example: 'Example: Our team spends 10 hours each week preparing customer reports. Which tasks should we automate first?'
+  };
   paintGuide(TRACK);
   // The switch at the top: changes the guide, the starter questions and the recommended board.
   function setTrack(id) {
@@ -3539,6 +3576,20 @@ function setupMic(input) {
     setupLift();
   }
   paintSteps();
+  if (PUBLIC_PAGE && location.hash) {
+    const args = new URLSearchParams(location.hash.slice(1));
+    const question = (args.get('q') || '').trim().slice(0, PUBLIC_GUEST ? 2000 : MAX_TOPIC);
+    const category = args.get('category');
+    if (category === 'operations') setTrack('startup');
+    else if (category === 'sales') setTrack('sales');
+    // Remove the private question from the address bar and browser history.
+    history.replaceState(null, '', location.pathname + location.search);
+    if (question) {
+      input.value = question;
+      input.dispatchEvent(new Event('input'));
+      if ($('next-1')) $('next-1').click();
+    }
+  }
 })();
 </script>
 {% include "_voicebox.html" %}
