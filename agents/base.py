@@ -509,11 +509,13 @@ class BaseAgent(ABC):
             '"agreement": "a whole number from 0 to 100 for how much the board members agree", '
             '"better_question": "one short sentence: the sharper question the owner should really be asking, '
             'based on the debate; use an empty string if their question was already the right one", '
-            '"facts": ["2 or 3 short things the owner actually told the board, in the question or their data"], '
-            '"assumptions": ["2 or 3 short things the board assumed but the owner never said"], '
+            '"facts": ["2 or 3 short things the owner actually told the board, in the question or their data, in their own terms"], '
+            '"assumptions": ["2 or 3 short things the board assumed but the owner never said, each written as the assumption itself, for example: You have no follow up process for leads"], '
             '"test": {"action": "one concrete, cheap test the owner can run to check the biggest assumption, '
             'for example: trace where your last 30 leads came from", "days": "a whole number of days to run it, from 1 to 30"}}\n'
-            "Keep facts strictly to what the owner said or shared; anything the board inferred goes in assumptions. "
+            "Keep facts strictly to what the owner said or shared; anything the board inferred or worked out, "
+            "including any number it calculated, goes in assumptions or nowhere. Do not start an assumption with "
+            "\"The board assumed\" or similar, because the heading already says that. "
             "Give one vote for every board member, judged from where each one ended the meeting. "
             "In every sentence, refer to board members by their seat (for example Skeptical CFO), "
             "never by the AI's name (Claude, Gemini, ChatGPT)."

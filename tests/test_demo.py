@@ -243,6 +243,9 @@ class TestMeeting:
                               "How do I get more leads?", today=datetime.date(2026, 12, 24))
         assert "better_question" not in same and same["test"]["by"] == "Thursday, December 31"
         assert "test" not in _parse_summary('{"recommendation": "r", "test": {"action": ""}}')
+        tidy = _parse_summary('{"recommendation": "r", "assumptions": ["The board assumed the salon has no follow up", '
+                              '"Board members assume that leads come from Instagram", "Prices are below rivals"]}')
+        assert tidy["assumptions"] == ["The salon has no follow up", "Leads come from Instagram", "Prices are below rivals"]
 
 
 class TestStayingConnected:

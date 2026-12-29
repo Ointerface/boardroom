@@ -625,6 +625,18 @@ def _run_conversation(session_id: str, session: Dict[str, Any]):
         loop.close()
 
 
+_ASSUMED_LEAD = __import__("re").compile(
+    r"^(the\s+)?(board|members?|board\s+members?|we)\s+(has\s+|have\s+)?(assumed|assumes|assume|is\s+assuming|are\s+assuming)\s+(that\s+)?",
+    __import__("re").I,
+)
+
+
+def _drop_lead(line: str) -> str:
+    """'The board assumed the salon has no...' reads twice under its heading; keep the assumption itself."""
+    rest = _ASSUMED_LEAD.sub("", line.strip()).strip()
+    return (rest[:1].upper() + rest[1:]) if rest else ""
+
+
 def _parse_summary(text: str, question: str = "", today: Optional["datetime.date"] = None) -> Optional[Dict[str, Any]]:
     """Pull the JSON recommendation out of the chair's reply."""
     if not text:
@@ -673,7 +685,7 @@ def _parse_summary(text: str, question: str = "", today: Optional["datetime.date
     if better and better.rstrip("?. ").lower() != (question or "").strip().rstrip("?. ").lower():
         out["better_question"] = better
     out["facts"] = [f[:200] for f in as_list(data.get("facts"))[:4]]
-    out["assumptions"] = [a[:200] for a in as_list(data.get("assumptions"))[:4]]
+    out["assumptions"] = [a[:200] for a in (_drop_lead(x) for x in as_list(data.get("assumptions"))[:4]) if a]
     test = data.get("test")
     if isinstance(test, dict) and str(test.get("action") or "").strip():
         try:
