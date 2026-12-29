@@ -1525,3 +1525,28 @@ class TestBalancedBoard:
         from web import personas as p
         for pid, persona in p.DEFAULT_PERSONAS.items():
             assert persona.get("lean") in ("Conservative", "Ambitious", "Middle of the road", "Contrarian"), pid
+
+
+class TestPublicConsultation:
+    def test_public_entry_does_not_unlock_beta_or_uploads(self, anon_client):
+        response = anon_client.get("/try")
+        assert response.status_code == 200
+        page = response.get_data(as_text=True)
+        assert "Book a free 15-minute consultation" in page
+        assert "One free public trial" in page
+        assert anon_client.get("/").status_code == 302
+        assert anon_client.post("/api/kb", json={}).status_code == 401
+        assert anon_client.post("/api/brief", json={"topic": "test"}).status_code == 401
+
+    def test_guest_cannot_read_or_stop_another_meeting(self, anon_client):
+        from web import demo
+        assert anon_client.get("/try").status_code == 200
+        demo._sessions["other"] = {"public_guest": "different"}
+        assert anon_client.get("/api/stream/other").status_code == 404
+        assert anon_client.post("/api/stop/other").status_code == 404
+        assert anon_client.post("/api/report-email", json={"session_id": "other", "email": "guest@example.com"}).status_code == 404
+
+    def test_guest_cannot_start_with_knowledge_or_follow_up(self, anon_client):
+        assert anon_client.get("/try").status_code == 200
+        for data in ({"topic":"Test", "follow": True}, {"topic":"Test", "kbs":["123"]}):
+            assert anon_client.post("/api/start", json=data).status_code == 400
