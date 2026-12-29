@@ -99,3 +99,39 @@ def new_code(name: Any, email: Any, company: Any, code: str, t: Optional[float] 
     payload = build_new_code_email(name, email, company, code, t or time.time())
     threading.Thread(target=_send, args=(payload, key), daemon=True).start()
     return True
+
+
+def send_report(email: str, topic: str, summary: Dict[str, Any], sid: str) -> bool:
+    """Send the requested report, then notify Raj of the report request.
+
+    No report text is included in the separate lead email. The caller limits
+    delivery attempts and verifies that the report belongs to the guest.
+    """
+    key = os.getenv("RESEND_API_KEY", "").strip()
+    sender = os.getenv("NOTIFY_FROM", "").strip()
+    if not key or not sender:
+        return False
+    lines = ["Your AI Boardroom recommendation", "", "Question: " + topic[:2000]]
+    for label, field in (("Recommendation", "recommendation"), ("Where the board agreed", "agreed"),
+                         ("Watch out for", "watch_out"), ("Next steps", "next_steps")):
+        value = summary.get(field)
+        if not value:
+            continue
+        lines.extend(["", label + ":"])
+        if isinstance(value, list):
+            lines.extend("- " + str(item)[:1500] for item in value[:10])
+        else:
+            lines.append(str(value)[:6000])
+    lines.extend(["", "Turn your recommendations into action:",
+                  os.getenv("FREE_CALL_URL", "https://cal.com/ointerface/15min"),
+                  "", "AI Boardroom by O'Interface"])
+    status = _send({"from": sender, "to": [email], "subject": "Your AI Boardroom recommendation",
+                    "text": "\n".join(lines)}, key)
+    if status not in (200, 201, 202):
+        return False
+    lead = {"from": sender, "to": [os.getenv("NOTIFY_EMAIL", "").strip() or DEFAULT_TO],
+            "subject": "AI Boardroom report requested",
+            "text": "A visitor requested their free report.\nEmail: " + email + "\nMeeting: " + sid
+                    + "\nDo not add this address to a mailing list without separate consent."}
+    threading.Thread(target=_send, args=(lead, key), daemon=True).start()
+    return True
