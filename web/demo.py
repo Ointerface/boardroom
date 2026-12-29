@@ -45,6 +45,7 @@ from web import settings as board_settings
 from web import ratings as rating_store
 from web import codes as code_store
 from web import notify
+from web import public_trial
 from web import knowledge as kb_lib
 
 # ---------------------------------------------------------------------------
@@ -165,12 +166,24 @@ def _login_blocked(ip: str) -> bool:
     return len(_login_failures[ip]) >= LOGIN_MAX_FAILURES
 
 
+def _public_guest():
+    return str(session.get("public_guest", "")) if not _is_authed() else ""
+
+
+def _guest_owns(meeting_id):
+    guest = _public_guest()
+    meeting = _sessions.get(str(meeting_id or ""), {})
+    return bool(guest and meeting.get("public_guest") == guest)
+
+
 @app.before_request
 def require_password():
     """Lock every route except health and login behind the beta password."""
-    if request.endpoint in ("health", "login", "static", "admin_login", "admin", "admin_logout", "request_access"):
+    if request.endpoint in ("health", "login", "static", "admin_login", "admin", "admin_logout", "request_access", "public_try"):
         return None
     if _is_authed():
+        return None
+    if os.getenv("PUBLIC_TRIAL_ENABLED", "1") != "0" and _public_guest() and request.endpoint in ("start_conversation", "stream", "stop_conversation", "rate_meeting", "beta_feedback", "email_report"):
         return None
     if request.path.startswith("/api/"):
         return jsonify({"error": "Please sign in with the beta password."}), 401
@@ -409,7 +422,7 @@ def admin():
         providers=_provider_status(),
         starters_text=board_settings.starters_to_text(current["starters"]),
         startup_starters_text=board_settings.starters_to_text(current.get("startup_starters", [])),
-        tracks=persona_lib.TRACKS,
+        tracks=[dict(t, name="Operations", audience="a small or medium business owner") if guest and t["id"] == "startup" else t for t in persona_lib.TRACKS],
         settings_json=json.dumps(current, separators=(",", ":")),
         csrf=_csrf_token(),
         message=message,
@@ -970,10 +983,26 @@ def _hero_lines(seats: list, _rounds: int) -> tuple:
     )
 
 
+@app.route("/try")
+def public_try():
+    """Limited public trial; never grant a beta or admin login."""
+    if os.getenv("PUBLIC_TRIAL_ENABLED", "1") == "0" and not _is_authed():
+        return redirect("/login")
+    if not _is_authed() and not _public_guest():
+        session.permanent = True
+        session["public_guest"] = uuid.uuid4().hex
+    response = app.make_response(index(public_page=True))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.route("/")
-def index():
+def index(public_page=False):
     """Serve the boardroom page."""
     current = board_settings.load()
+    guest = bool(_public_guest() and public_page)
+    if guest:
+        current = dict(current, rounds=min(current["rounds"], 2), free_seats=min(_free_seats(current), 3), default_seats=min(_start_seats(current), 3))
     seats = _active_seats(current)
     hero_title, hero_sub = _hero_lines(seats, current["rounds"])
     admin = _is_admin()
@@ -981,7 +1010,10 @@ def index():
     return render_template(
         "demo.html",
         unlimited=admin,
-        code_used=(code_store.used(code) if code else None),
+        public_page=public_page,
+        public_guest=guest,
+        report_email_enabled=guest and notify.enabled() and bool(os.getenv("NOTIFY_FROM", "").strip()),
+        code_used=(int(bool(session.get("public_used"))) if guest else (code_store.used(code) if code else None)),
         hero_title=hero_title,
         hero_sub=hero_sub,
         max_rounds=current["rounds"],
@@ -997,8 +1029,8 @@ def index():
         default_seats=_start_seats(current),
         free_seats=_free_seats(current),
         # Signed in to the admin page: no question limit, for Raj's own testing.
-        free_questions=(0 if admin else current.get("free_questions", 2)),
-        free_followups=current.get("free_followups", 1),
+        free_questions=(1 if guest else (0 if admin else current.get("free_questions", 2))),
+        free_followups=(0 if guest else current.get("free_followups", 1)),
         interest_url=_interest_url(current),
         min_seats=persona_lib.MIN_SEATS,
         max_seats=persona_lib.MAX_SEATS,
@@ -1029,7 +1061,14 @@ def start_conversation():
         return jsonify({"error": "Request body must be a JSON object."}), 400
 
     current = board_settings.load()
+    guest = _public_guest()
+    if guest:
+        current = dict(current, rounds=min(current["rounds"], 2), free_seats=min(_free_seats(current), 3), default_seats=min(_start_seats(current), 3))
+        if data.get("follow") or data.get("kbs") or data.get("kb"):
+            return jsonify({"error": "The free public trial supports one question without uploaded files."}), 400
     topic = str(data.get("topic", "") or "").strip()
+    if guest and len(topic) > 2000:
+        return jsonify({"error": "Please keep the public trial question under 2,000 characters."}), 400
     if not topic:
         return jsonify({"error": "Please type or say a question first."}), 400
     seats = _active_seats(current)
@@ -1061,6 +1100,13 @@ def start_conversation():
         if n is None:
             return jsonify({"error": "You've used your free questions. More questions are a paid option coming soon.", "limit": True}), 403
 
+    if guest:
+        try:
+            allowed = public_trial.reserve(os.getenv("DATA_DIR") or config.DATA_DIR, guest, client_ip, app.secret_key)
+        except (OSError, sqlite3.Error):
+            return jsonify({"error": "The public trial is temporarily unavailable. Please try again later."}), 503
+        if not allowed:
+            return jsonify({"error": "The free public trial limit has been reached. Book a free call to discuss your question.", "limit": True}), 403
     session_id = uuid.uuid4().hex[:12]
     event_queue = EventLog()
 
@@ -1070,7 +1116,8 @@ def start_conversation():
         "seats": board_seats,
         "topic": topic,
         "track": track_id,
-        "audience": persona_lib.track(track_id)["audience"],
+        "audience": ("a small or medium business owner evaluating operations and workflow improvements" if guest and track_id == "startup" else persona_lib.track(track_id)["audience"]),
+        "public_guest": guest,
         "rounds": current["rounds"],
         "event_queue": event_queue,
         "delay": current["delay"],
@@ -1080,6 +1127,10 @@ def start_conversation():
         "knowledge_name": kb_item["name"] if kb_item else "",
         "knowledge_sources": [{"name": item["name"], "text": item["text"], "clipped": item["clipped"]} for item in kb_items],
     }
+    if guest:
+        # Flask's signed cookie supplements the server-side ledger, not replaces it.
+        from flask import session as browser_session
+        browser_session["public_used"] = True
     _sessions[session_id] = session
 
     thread = threading.Thread(
@@ -1188,6 +1239,8 @@ def rate_meeting():
     data = request.get_json(force=True, silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be a JSON object."}), 400
+    if _public_guest() and not _guest_owns(data.get("session_id")):
+        return jsonify({"error": "Meeting not found."}), 404
     try:
         rating_store.add(data.get("session_id"), data.get("stars"), data.get("comment", ""), data.get("track", ""))
     except ValueError as e:
@@ -1207,6 +1260,8 @@ def beta_feedback():
     data = request.get_json(force=True, silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be a JSON object."}), 400
+    if _public_guest() and not _guest_owns(data.get("session_id")):
+        return jsonify({"error": "Meeting not found."}), 404
     try:
         rating_store.add_feedback(
             data.get("session_id"),
@@ -1228,11 +1283,50 @@ def beta_feedback():
 _feedback_hits: Dict[str, list] = defaultdict(list)
 
 
+_report_lock = threading.Lock()
+
+
+@app.route("/api/report-email", methods=["POST"])
+def email_report():
+    """Email only the actual recommendation from the signed guest's own meeting."""
+    import re
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Please enter your email."}), 400
+    sid = str(data.get("session_id") or "")
+    email = str(data.get("email") or "").strip()
+    if len(email) > 200 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        return jsonify({"error": "Please check your email address."}), 400
+    if not _guest_owns(sid):
+        return jsonify({"error": "Meeting not found."}), 404
+    meeting = _sessions.get(sid)
+    if not meeting:
+        return jsonify({"error": "Meeting not found."}), 404
+    events = meeting["event_queue"].wait_after(0, timeout=0)
+    summary = next((event.get("data") for event in reversed(events) if event.get("type") == "summary"), None)
+    if not isinstance(summary, dict):
+        return jsonify({"error": "Please wait for the recommendation first."}), 400
+    with _report_lock:
+        if meeting.get("report_sent") or meeting.get("report_sending") or meeting.get("report_attempts", 0) >= 3:
+            return jsonify({"error": "The report email limit has been reached. You can still share your recommendation."}), 429
+        meeting["report_sending"] = True
+        meeting["report_attempts"] = meeting.get("report_attempts", 0) + 1
+    try:
+        sent = notify.send_report(email, meeting["topic"], summary, sid)
+        if not sent:
+            return jsonify({"error": "Email delivery is unavailable right now. You can still share or copy your recommendation."}), 503
+        meeting["report_sent"] = True
+        return jsonify({"ok": True})
+    finally:
+        with _report_lock:
+            meeting["report_sending"] = False
+
+
 @app.route("/api/stream/<session_id>")
 def stream(session_id: str):
     """SSE endpoint — streams conversation events to the browser."""
     session = _sessions.get(session_id)
-    if not session:
+    if not session or (_public_guest() and not _guest_owns(session_id)):
         return jsonify({"error": "Session not found"}), 404
 
     eq = session["event_queue"]
@@ -1274,7 +1368,7 @@ def stream(session_id: str):
 def stop_conversation(session_id: str):
     """Request a running conversation to stop."""
     session = _sessions.get(session_id)
-    if not session:
+    if not session or (_public_guest() and not _guest_owns(session_id)):
         return jsonify({"error": "Session not found"}), 404
     session["stop_requested"] = True
     return jsonify({"status": "stopping"})
