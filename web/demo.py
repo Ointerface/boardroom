@@ -435,7 +435,7 @@ def admin():
         providers=_provider_status(),
         starters_text=board_settings.starters_to_text(current["starters"]),
         startup_starters_text=board_settings.starters_to_text(current.get("startup_starters", [])),
-        tracks=[dict(t, name="Operations", audience="a small or medium business owner") if guest and t["id"] == "startup" else t for t in persona_lib.TRACKS],
+        tracks=persona_lib.TRACKS,
         settings_json=json.dumps(current, separators=(",", ":")),
         csrf=_csrf_token(),
         message=message,
