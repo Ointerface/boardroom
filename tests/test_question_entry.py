@@ -113,3 +113,34 @@ def test_customize_board_targets_cards_and_keeps_single_start(monkeypatch, tmp_p
     assert "selection.scrollIntoView({ block: 'start'" in html
     assert "if (main) openLift(Number(main.dataset.seat), main)" in html
     assert "if (SEATS.length >= FREE_SEATS) openPaid('seats')" in html
+
+
+def test_change_board_and_debate_again_ui(monkeypatch, tmp_path):
+    monkeypatch.setenv("BOARDROOM_PASSWORD", "rematch-test-password")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("PUBLIC_TRIAL_ENABLED", "1")
+    monkeypatch.setitem(demo.app.config, "TESTING", True)
+    monkeypatch.setitem(demo.app.config, "SESSION_COOKIE_SECURE", False)
+    demo._login_failures.clear()
+    client = demo.app.test_client()
+    guest = client.get("/try").get_data(as_text=True)
+    assert "Sign in to debate again" in guest
+    assert 'id="rematch-btn"' not in guest
+    assert client.post("/login", data={"password": "rematch-test-password"}).status_code == 302
+    html = client.get("/").get_data(as_text=True)
+    assert "Change Your Board &amp; Debate Again" in html
+    assert 'id="rematch-row" hidden' in html
+    assert 'id="rematch-panel" hidden' in html
+    assert 'id="back-result"' in html
+    assert '<dialog class="lift" id="lift"' in html
+    assert 'id="advisor-options"' in html
+    assert 'id="lift-next"' not in html and 'id="lift-prev"' not in html
+    assert "option.disabled = taken;" in html
+    assert "option.setAttribute('aria-current', 'true')" in html
+    assert "box.hidden = !has;" in html
+    assert "sendTopic = lastDebateTopic;" in html
+    assert "kbs: KB.map(item => item.id)" in html
+    assert "if (!freeFollow && questionsLeft() <= 0)" in html

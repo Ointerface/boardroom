@@ -807,32 +807,29 @@ textarea#topic-input:focus { outline: none; border-color: #93c5fd; box-shadow: 0
 .seat-main .swap { margin-top: .6rem; padding: .55rem 1.1rem; min-height: 44px; font-size: 1.02rem; font-weight: 800; color: #0b1222; background: var(--c); border: none; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--c) 70%, transparent); }
 .seat-main .swap svg { width: 18px; height: 18px; }
 .seat-main:hover .swap, .seat-main:active .swap { background: var(--c); filter: brightness(1.08); }
-body.lifted { overflow: hidden; }
-.lift { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 1rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); background: rgba(3,7,18,0.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.lift[hidden] { display: none; }
-.lift-card { width: min(440px, 100%); background: #151d33; border: 2px solid var(--c, var(--accent)); border-radius: 26px; padding: 1.1rem 1.1rem 1.3rem; box-shadow: 0 40px 90px -30px rgba(0,0,0,0.9), 0 0 0 6px color-mix(in srgb, var(--c, #60a5fa) 18%, transparent); transform-origin: var(--ox, 50%) var(--oy, 50%); }
-.lift.in .lift-card { animation: liftUp .38s cubic-bezier(.2,.9,.3,1.15) both; }
-@keyframes liftUp { from { opacity: 0; transform: translateY(40px) scale(.72); } to { opacity: 1; transform: none; } }
-.lift-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .6rem; }
-.lift-top b { font-size: 1.1rem; color: #fff; }
-.lift-x { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.06); color: #fff; font-size: 1.1rem; cursor: pointer; }
-.lift-stage { display: flex; align-items: center; gap: .4rem; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.lift-arrow { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.07); color: #fff; font-size: 1.8rem; line-height: 1; cursor: pointer; }
-.lift-face { flex: 1; min-width: 0; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .45rem; text-align: center; padding: 1rem .6rem; border-radius: 20px; background: color-mix(in srgb, var(--c, #60a5fa) 14%, #0f172a); border: 1.5px solid color-mix(in srgb, var(--c, #60a5fa) 55%, transparent); }
-.lift-face .lf-icon { font-size: 3.4rem; line-height: 1.1; }
-.lift-face .lf-name { font-size: 1.45rem; font-weight: 800; color: #fff; line-height: 1.2; }
-.lift-face .lf-tag { font-size: 1.05rem; color: #e2e8f0; line-height: 1.4; }
-.lift-face .lf-now { font-size: .85rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-2); }
-.lift-face.from-r { animation: fromR .26s ease-out both; }
-.lift-face.from-l { animation: fromL .26s ease-out both; }
-@keyframes fromR { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
-@keyframes fromL { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
-.lift-count { text-align: center; margin-top: .7rem; color: var(--muted); font-size: .95rem; font-weight: 700; }
-.lift-hint { text-align: center; margin: .2rem 0 0; color: #cbd5e1; font-size: .98rem; }
-.lift .next-btn { margin-top: 1rem; }
-@media (prefers-reduced-motion: reduce) { .lift.in .lift-card, .lift-face.from-r, .lift-face.from-l { animation: none; } }
-.lift-face.taken { opacity: .55; filter: grayscale(.5); }
-#lift-pick:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+/* Compact advisor chooser: native modal, one tap to pick. */
+.lift { width:min(95%, 560px); max-height:min(86dvh, 680px); background:#151d33; color:#e2e8f0; border:1px solid #5379a6; border-radius:18px; padding:1rem; box-sizing:border-box; margin:auto; overflow:auto; overscroll-behavior:contain; }
+.lift::backdrop { background:rgba(3,7,18,.76); }
+.lift-top { display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.45rem; }
+.lift-top b { font-size:1.15rem; color:#fff; }
+.lift-x { flex:none; min-width:44px; min-height:44px; border-radius:10px; border:1px solid #5379a6; background:#203c61; color:#fff; font-weight:700; }
+.lift-hint { color:#b4c5dd; margin:0 0 .7rem; font-size:.98rem; }
+.advisor-options { display:grid; gap:.4rem; }
+.advisor-option { width:100%; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.65rem; text-align:left; padding:.7rem .8rem; min-height:54px; border:1px solid #405578; border-radius:12px; background:#172740; color:#f8fafc; }
+.advisor-option:not(:disabled):hover { background:#203c61; border-color:#93c5fd; }
+.advisor-option:focus-visible, .lift-x:focus-visible { outline:2px solid #93c5fd; outline-offset:2px; }
+.advisor-option[aria-current=true] { border-color:#93c5fd; background:#203c61; }
+.advisor-option:disabled { opacity:.65; cursor:default; }
+.advisor-option .advisor-icon { font-size:1.35rem; }
+.advisor-option .advisor-name { display:block; font-weight:750; }
+.advisor-option .advisor-detail { display:block; color:#b4c5dd; font-size:.88rem; line-height:1.3; }
+.advisor-option .advisor-state { font-size:.8rem; font-weight:700; color:#dbeafe; }
+.rematch-panel { margin:.75rem 0 1rem; padding:.9rem; background:#152842; border:1px solid #5379a6; border-radius:14px; }
+.rematch-panel[hidden], #rematch-row[hidden] { display:none !important; }
+.rematch-panel p, #rematch-row p { margin:.35rem 0 .65rem; color:#b4c5dd; line-height:1.4; }
+.rematch-panel button { min-height:44px; text-decoration:underline; text-underline-offset:3px; color:#93c5fd; background:none; border:0; font-weight:700; }
+#rematch-row .rematch-btn { background:#203c61; border:1.5px solid #93c5fd; color:#f8fafc; font-weight:800; }
+@media (max-width:420px) { .lift { padding:.75rem; } .advisor-option { gap:.45rem; padding:.65rem .55rem; } .advisor-option .advisor-state { max-width:5.2rem; } }
 
 /* ---------- Step 1 guide and the optional data step ---------- */
 .q-guide { margin: .2rem 0 1rem; padding: .9rem 1rem; border-radius: 16px; background: rgba(56,189,248,.08); border: 1.5px solid rgba(56,189,248,.35); }
@@ -1344,6 +1341,7 @@ body.lifted { overflow: hidden; }
             <button type="button" id="seat-plus" aria-label="One more board member">+</button>
           </div>
         </div>
+        <div class="rematch-panel" id="rematch-panel" hidden><b>Same question and data, fresh perspectives.</b><p>Choose different board members, then start a new debate. This uses another available question.</p><button type="button" id="back-result">Back to previous recommendation</button></div>
         <div class="board-selection" id="board-selection" tabindex="-1" role="region" aria-labelledby="board-selection-title">
           <h3 id="board-selection-title">Choose a member to replace.</h3>
           <div class="board-navigation" role="group" aria-label="Browse selected board members">
@@ -1444,12 +1442,15 @@ body.lifted { overflow: hidden; }
     <div id="score-slot"></div>
     <div id="reco-slot"></div>
     <div class="after" id="after">
+      <div class="rematch-row" id="rematch-row" hidden>
+        {% if public_guest %}<p>Want another perspective? Sign in to start a new debate after your one free trial.</p><a class="btn-ghost rematch-btn" href="/login">Sign in to debate again</a>
+        {% else %}<button class="btn-ghost rematch-btn" id="rematch-btn" type="button">Change Your Board &amp; Debate Again</button><p>Keep the same question and data, and choose new advisors for a different perspective.</p>{% endif %}
+      </div>
       <div class="rate"><b>Ready to put your strategy into action?</b><p>Speak with Raj about implementing the recommendations and deploying AI agents for your business.</p>
       <div class="row">
         <a class="btn-primary" id="free-call" href="{{ free_call_url }}" target="_blank" rel="noopener"><span aria-hidden="true">📅</span> <span>{{ "Book a free 15-minute consultation" if public_page else "Ask one of our Silicon Valley business consultants" }}</span></a>
       </div>
       </div>
-      <div class="rematch-row" {% if public_guest %}style="display:none"{% endif %}><button class="btn-ghost rematch-btn" id="rematch-btn" type="button">Get a different recommendation with different board members</button></div>
       {% if public_guest %}<div class="rate" id="public-report" hidden>
         <b>Keep your recommendations</b>
         {% if report_email_enabled %}<p>We can email you a copy of your report. O’Interface receives your email as a report request; no signup or mailing list is required.</p>
@@ -1508,19 +1509,11 @@ body.lifted { overflow: hidden; }
   · <form method="post" action="/logout"><button type="submit">Sign out</button></form>
 </footer>
 
-<div class="lift" id="lift" hidden role="dialog" aria-modal="true" aria-labelledby="lift-title">
-  <div class="lift-card" id="lift-card">
-    <div class="lift-top"><b id="lift-title">Change board member</b><button class="lift-x" id="lift-x" type="button" aria-label="Close">✕</button></div>
-    <div class="lift-stage" id="lift-stage">
-      <button class="lift-arrow" id="lift-prev" type="button" aria-label="Previous member">‹</button>
-      <div class="lift-face" id="lift-face" aria-live="polite"></div>
-      <button class="lift-arrow" id="lift-next" type="button" aria-label="Next member">›</button>
-    </div>
-    <div class="lift-count" id="lift-count"></div>
-    <p class="lift-hint">Swipe left or right to see other members</p>
-    <button class="next-btn" id="lift-pick" type="button">Pick this member</button>
-  </div>
-</div>
+<dialog class="lift" id="lift" aria-labelledby="lift-title" aria-describedby="lift-hint">
+  <div class="lift-top"><b id="lift-title">Change board member</b><button class="lift-x" id="lift-x" type="button" aria-label="Close">✕</button></div>
+  <p class="lift-hint" id="lift-hint">Pick any available advisor to replace this member.</p>
+  <div class="advisor-options" id="advisor-options"></div>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <script id="seats-data" type="application/json">{{ seats|tojson }}</script>
@@ -1828,108 +1821,59 @@ function setupRails() {
 }
 
 // ---------- Change member: the tapped card lifts up; swipe or tap the arrows, then pick ----------
-let lift = { seat: -1, list: [], idx: 0, from: null };
+let liftSeat = -1;
 function openLift(i, fromEl) {
   if (!BOARD[i]) return;
   closeDeck();
-  // All members are in the swipe list; ones already in another seat show as taken.
-  const list = Object.keys(PERSONAS);
-  lift = { seat: i, list: list, idx: Math.max(0, list.indexOf(BOARD[i].persona)), from: fromEl || null };
-  const box = $('lift'), card = $('lift-card');
-  if (fromEl && fromEl.getBoundingClientRect) {
-    const r = fromEl.getBoundingClientRect();
-    card.style.setProperty('--ox', Math.round(r.left + r.width / 2) + 'px');
-    card.style.setProperty('--oy', Math.round(r.top + r.height / 2) + 'px');
-  }
+  liftSeat = i;
   $('lift-title').textContent = 'Change board member ' + (i + 1);
-  paintLift(0);
-  box.hidden = false;
-  box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
-  document.body.classList.add('lifted');
-  playSound('tick');
-  try { $('lift-pick').focus({ preventScroll: true }); } catch (e) {}
-}
-function paintLift(dir) {
-  const id = lift.list[lift.idx];
-  const p = PERSONAS[id] || {};
-  const seat = SEATS[lift.seat] || {};
-  const current = BOARD[lift.seat] && BOARD[lift.seat].persona === id;
-  const takenAt = BOARD.findIndex((b, k) => k !== lift.seat && k < SEATS.length && b && b.persona === id);
-  const face = $('lift-face');
-  $('lift-card').style.setProperty('--c', p.color || '#f97316');
-  face.classList.toggle('taken', takenAt >= 0);
-  face.innerHTML = (current ? '<span class="lf-now">On your board now</span>' : (takenAt >= 0 ? '<span class="lf-now">Already on your board</span>' : '')) +
-    '<span class="lf-icon" aria-hidden="true">' + esc(p.icon || '') + '</span>' +
-    '<b class="lf-name">' + esc(p.name || '') + '</b>' +
-    (p.lean ? '<span class="lean-tag">' + esc(p.lean) + '</span>' : '') +
-    '<span class="ai-name" style="--ai:' + esc(seat.color || '#475569') + '">played by ' + esc(seat.name || '') + '</span>' +
-    '<span class="lf-tag">' + esc(p.tagline || '') + '</span>';
-  face.classList.remove('from-l', 'from-r');
-  if (dir) { void face.offsetWidth; face.classList.add(dir > 0 ? 'from-r' : 'from-l'); }
-  $('lift-count').textContent = 'Board member ' + (lift.idx + 1) + ' of ' + lift.list.length;
-  const pick = $('lift-pick');
-  pick.disabled = takenAt >= 0;
-  pick.textContent = current ? 'Keep ' + (p.name || 'this member') : (takenAt >= 0 ? 'Already on your board' : 'Pick ' + (p.name || 'this member'));
-}
-function moveLift(d) {
-  if (lift.seat < 0 || !lift.list.length) return;
-  lift.idx = (lift.idx + d + lift.list.length) % lift.list.length;
-  paintLift(d);
-  playSound('tick');
-}
-function closeLift(focusSeat) {
+  const list = $('advisor-options');
+  list.replaceChildren();
+  Object.entries(PERSONAS).sort((a,b) => a[1].name.localeCompare(b[1].name)).forEach(([id,p]) => {
+    const current = BOARD[i].persona === id;
+    const taken = BOARD.some((b,k) => k !== i && b && b.persona === id);
+    const option = document.createElement('button');
+    option.type = 'button'; option.className = 'advisor-option'; option.dataset.persona = id;
+    option.disabled = taken;
+    if (current) option.setAttribute('aria-current', 'true');
+    const icon = document.createElement('span'); icon.className = 'advisor-icon'; icon.setAttribute('aria-hidden','true'); icon.textContent = p.icon || '';
+    const text = document.createElement('span');
+    const name = document.createElement('span'); name.className = 'advisor-name'; name.textContent = p.name;
+    const detail = document.createElement('span'); detail.className = 'advisor-detail'; detail.textContent = [p.lean, p.tagline].filter(Boolean).join(' · ');
+    text.append(name, detail);
+    const state = document.createElement('span'); state.className = 'advisor-state'; state.textContent = current ? 'Current' : taken ? 'On board' : 'Choose';
+    option.append(icon, text, state);
+    list.append(option);
+  });
   const box = $('lift');
-  if (!box || box.hidden) return;
-  box.hidden = true;
-  box.classList.remove('in');
-  document.body.classList.remove('lifted');
-  const i = lift.seat;
-  lift.seat = -1;
-  if (focusSeat !== false) { const again = document.querySelector('[data-seat="' + i + '"]'); if (again) again.focus(); }
+  if (!box.open) box.showModal();
+  const current = list.querySelector('[aria-current="true"]');
+  if (current) current.focus({preventScroll:true});
+  playSound('tick');
 }
-function pickLift() {
-  const i = lift.seat;
-  if (i < 0 || !BOARD[i]) return;
-  const id = lift.list[lift.idx];
-  if (BOARD.some((b, k) => k !== i && k < SEATS.length && b && b.persona === id)) return;
-  const changed = BOARD[i].persona !== id;
-  BOARD[i].persona = id;
-  closeLift(false);
-  renderTable(changed ? [i] : null);
-  const again = document.querySelector('[data-seat="' + i + '"]');
-  if (again) again.focus();
-  if (changed) toast((PERSONAS[id] || {}).name + ' joined your board');
+function pickLift(id) {
+  const i = liftSeat;
+  if (i < 0 || !BOARD[i] || !PERSONAS[id]) return;
+  if (BOARD.some((b,k) => k !== i && b && b.persona === id)) return;
+  if (BOARD[i].persona !== id) {
+    BOARD[i].persona = id;
+    renderTable([i]);
+    toast(PERSONAS[id].name + ' joined your board');
+  }
+  $('lift').close();
 }
 function setupLift() {
   const box = $('lift');
   if (!box) return;
-  $('lift-prev').addEventListener('click', () => moveLift(-1));
-  $('lift-next').addEventListener('click', () => moveLift(1));
-  $('lift-pick').addEventListener('click', pickLift);
-  $('lift-x').addEventListener('click', () => closeLift());
-  box.addEventListener('click', (e) => { if (e.target === box) closeLift(); });
-  document.addEventListener('keydown', (e) => {
-    if (box.hidden) return;
-    if (e.key === 'Escape') closeLift();
-    else if (e.key === 'ArrowLeft') moveLift(-1);
-    else if (e.key === 'ArrowRight') moveLift(1);
+  $('advisor-options').addEventListener('click', e => {
+    const option = e.target.closest('[data-persona]');
+    if (option && !option.disabled) pickLift(option.dataset.persona);
   });
-  // Swipe left or right on the card.
-  const stage = $('lift-stage');
-  let x0 = null, y0 = null;
-  stage.addEventListener('touchstart', (e) => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
-  stage.addEventListener('touchend', (e) => {
-    if (x0 === null) return;
-    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
-    x0 = null;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) moveLift(dx < 0 ? 1 : -1);
-  }, { passive: true });
-  stage.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { x0 = e.clientX; y0 = e.clientY; } });
-  stage.addEventListener('pointerup', (e) => {
-    if (e.pointerType !== 'mouse' || x0 === null) return;
-    const dx = e.clientX - x0, dy = e.clientY - y0;
-    x0 = null;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) moveLift(dx < 0 ? 1 : -1);
+  $('lift-x').addEventListener('click', () => box.close());
+  box.addEventListener('close', () => {
+    const i = liftSeat; liftSeat = -1;
+    const card = document.querySelector('[data-seat="' + i + '"]');
+    if (card) card.focus();
   });
 }
 function closeDeck() { deckSeat = -1; customWalk = false; if ($('deck')) $('deck').hidden = true; }
@@ -2449,6 +2393,7 @@ function finish() {
   buildFolds();
   $('after').style.display = 'block';
   if ($('public-report')) $('public-report').hidden = !recoText;
+  $('rematch-row').hidden = !lastRecommendation;
   if ($('request-report')) $('request-report').href = 'mailto:raj@ointerface.com?subject=' + encodeURIComponent('AI Boardroom report request') + '&body=' + encodeURIComponent('Hi Raj, please send me a copy of my AI Boardroom recommendation.\n\n' + resultText());
   $('ask-again').classList.add('show');
 }
@@ -2523,7 +2468,10 @@ async function start(topicOverride, shownAs) {
   if (!freeFollow && questionsLeft() <= 0) { openPaid('questions'); return; }
   // Long questions are shrunk to a short brief first; the person checks it before the debate.
   let sendTopic = topic;
-  if (!fromFollow) {
+  if (!fromFollow && rematchActive) {
+    sendTopic = lastDebateTopic;
+    shownAs = lastDebateShown;
+  } else if (!fromFollow) {
     const ok = approvedBrief && approvedBrief.forTopic === topic ? approvedBrief : null;
     approvedBrief = null;
     if (ok) sendTopic = ok.text || topic;
@@ -2536,6 +2484,7 @@ async function start(topicOverride, shownAs) {
   const btn = $('start-btn');
   btn.disabled = true;
   btn.textContent = 'Starting';
+  if (rematchActive) $('back-result').disabled = true;
   try {
     const res = await fetch('/api/start', {
       method: 'POST',
@@ -2551,6 +2500,9 @@ async function start(topicOverride, shownAs) {
     if (freeFollow) followsUsed++;
     else { countQuestion(); if (!fromFollow) followsUsed = 0; }
     meetingBoard = BOARD.map(b => Object.assign({}, b));
+    lastDebateTopic = sendTopic;
+    lastDebateShown = shownAs || sendTopic;
+    clearRematch();
     closeDeck();
     renderLive();
     transcript = [];
@@ -2590,6 +2542,7 @@ async function start(topicOverride, shownAs) {
     btn.textContent = startLabel();
     followBtn.disabled = false;
     followBtn.textContent = 'Ask the board';
+    if ($('back-result')) $('back-result').disabled = false;
   }
 }
 
@@ -2695,6 +2648,8 @@ async function stopMeeting() {
 }
 
 // "Ask another question": back to an empty question box, same board ready.
+let lastDebateTopic = '', lastDebateShown = '';
+let rematchActive = false;
 let sameBoardReady = false;  // after a first meeting, the next question can start with the same board
 function askAnother() {
   sameBoardReady = !!$('step-2');
@@ -2707,6 +2662,7 @@ function askAnother() {
   toast('Ask your next question');
 }
 function reset(toQuestion) {
+  clearRematch();
   if (source) { closedByApp = true; source.close(); }
   streamSid = null; clearInterval(streamWatch); stopRecoWatch();
   $('ask-again').classList.remove('show');
@@ -2719,13 +2675,42 @@ function reset(toQuestion) {
   openStep($('step-2') ? 2 : 3, true);
 }
 
-// "Get a different recommendation with different board members": same question, back to step 2.
+// Keep the existing result intact while the user edits the board. Only a
+// successful explicit start replaces it. The original question and sources stay in memory.
+function clearRematch() {
+  rematchActive = false;
+  if ($('rematch-panel')) $('rematch-panel').hidden = true;
+  const head = document.querySelector('#step-1 .step-head');
+  if (head) head.disabled = false;
+}
 function differentBoard() {
-  reset(false);
+  if (PUBLIC_GUEST || !lastRecommendation || !lastDebateTopic || !meetingBoard.length) return;
+  rematchActive = true;
+  $('meeting').style.display = 'none';
+  $('setup').style.display = '';
+  $('hero').style.display = '';
+  $('rematch-panel').hidden = false;
   const s1 = $('step-1');
-  if (s1) s1.classList.add('done');
-  paintSteps();
-  toast('Same question. Pick different board members, then start.');
+  s1.classList.add('done');
+  const head = s1.querySelector('.step-head');
+  if (head) head.disabled = true;
+  openStep(2, false);
+  const panel = $('rematch-panel');
+  panel.style.scrollMarginTop = (document.querySelector('.topbar').getBoundingClientRect().height + 16) + 'px';
+  $('back-result').focus({preventScroll:true});
+  panel.scrollIntoView({block:'start', behavior:stillMotion() ? 'auto' : 'smooth'});
+}
+function backToResult() {
+  if (!rematchActive) return;
+  setSeatCount(meetingBoard.length);
+  BOARD = meetingBoard.map(b => Object.assign({},b));
+  renderTable();
+  clearRematch();
+  $('setup').style.display = 'none';
+  $('hero').style.display = 'none';
+  $('meeting').style.display = 'block';
+  $('rematch-btn').focus({preventScroll:true});
+  $('rematch-row').scrollIntoView({block:'center', behavior:stillMotion() ? 'auto' : 'smooth'});
 }
 
 // ---------- Three steps that fold open one at a time ----------
@@ -2779,7 +2764,7 @@ function paintChoice() {
     qb.classList.toggle('has-bar', !done.hidden || !!(mic && !mic.hidden));
   }
   fitBox(input);
-  box.hidden = !has || !choiceOpen;
+  box.hidden = !has;  // Start and Customize are ready immediately; Done only dismisses the keyboard.
   const list = $('choice-board');
   if (!list) return;
   const want = SEATS.map((_, i) => BOARD[i] && BOARD[i].persona).join('|');
@@ -3411,7 +3396,8 @@ function setupMic(input) {
   });
   $('stop-btn').addEventListener('click', stopMeeting);
   $('again-btn').addEventListener('click', askAnother);
-  $('rematch-btn').addEventListener('click', differentBoard);
+  if ($('rematch-btn')) $('rematch-btn').addEventListener('click', differentBoard);
+  if ($('back-result')) $('back-result').addEventListener('click', backToResult);
   document.querySelectorAll('#setup .step-head').forEach(h => h.addEventListener('click', () => {
     const st = h.closest('.step');
     if (!st || st.classList.contains('locked') || st.classList.contains('open')) return;
