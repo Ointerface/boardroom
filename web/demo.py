@@ -47,6 +47,7 @@ from web import codes as code_store
 from web import notify
 from web import public_trial
 from web import knowledge as kb_lib
+from web import pitch as pitch_lib
 
 # ---------------------------------------------------------------------------
 # App setup
@@ -717,7 +718,7 @@ def _parse_summary(text: str, question: str = "", today: Optional["datetime.date
 SUMMARY_WAIT_SECONDS = int(os.getenv("SUMMARY_WAIT_SECONDS", "60"))
 
 
-async def _write_summary(chair, transcript: str, event_queue: Queue, backups=()) -> None:
+async def _write_summary(chair, transcript: str, event_queue: Queue, backups=(), pitch=False) -> None:
     """The first board member writes the recommendation. If that AI is slow or
     fails, the next AI on the board writes it instead, so the meeting never hangs."""
     writers = [chair] + [a for a in backups if a is not chair]
@@ -729,10 +730,13 @@ async def _write_summary(chair, transcript: str, event_queue: Queue, backups=())
         if i:
             event_queue.put({"type": "summary_retry", "agent": agent.agent_name})
         try:
-            content, _tokens = await asyncio.wait_for(agent.summarize(transcript), timeout=SUMMARY_WAIT_SECONDS)
+            summarizer = agent.summarize_pitch if pitch else agent.summarize
+            content, _tokens = await asyncio.wait_for(summarizer(transcript), timeout=SUMMARY_WAIT_SECONDS)
             writer = agent
-            if content and content.strip():
+            if content and content.strip() and (not pitch or pitch_lib.parse_summary(content)):
                 break
+            if pitch:
+                content = None
         except Exception as exc:  # slow, overloaded or failed: try the next AI
             last_exc = exc
             content = None
@@ -743,7 +747,7 @@ async def _write_summary(chair, transcript: str, event_queue: Queue, backups=())
         )
         return
     chair = writer
-    data = _parse_summary(content, getattr(chair, "topic", "") or "")
+    data = pitch_lib.parse_summary(content) if pitch else _parse_summary(content, getattr(chair, "topic", "") or "")
     if data is None:
         data = {"recommendation": _strip_markers(content)[:1200], "agreed": [], "watch_out": "", "next_steps": []}
     event_queue.put({"type": "summary", "agent": chair.agent_name, "data": data})
@@ -806,7 +810,7 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
     for ag in agents:
         ag.panel = panel
         ag.total_rounds = rounds
-        ag.blind_meeting = len(agents) > 1
+        ag.blind_meeting = len(agents) > 1 and not (session.get("mode") == "pitch" and rounds == 1)
         ag.start_time = __import__("datetime").datetime.now()
 
     from dataclasses import asdict
@@ -823,8 +827,8 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
             break
         current = agents[turn % len(agents)]
         round_no = turn // len(agents) + 1
-        current.blind = round_no == 1 and len(agents) > 1
-        event_queue.put({"type": "thinking", "agent": current.agent_name, "round": round_no})
+        current.blind = round_no == 1 and current.blind_meeting
+        event_queue.put({"type": "thinking", "agent": current.agent_name, "round": round_no, "seat": turn % len(agents)})
         try:
             content, tokens, response_time = await current.generate_response()
         except Exception as exc:
@@ -859,7 +863,10 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
 
     if not stopped:
         await queue.mark_terminated("all_rounds_complete")
-        await _write_summary(agents[0], "\n\n".join(transcript), event_queue, backups=agents[1:])
+        if session.get("mode") == "pitch":
+            await _write_summary(agents[0], "\n\n".join(transcript), event_queue, backups=agents[1:], pitch=True)
+        else:
+            await _write_summary(agents[0], "\n\n".join(transcript), event_queue, backups=agents[1:])
 
     try:
         db_path.unlink(missing_ok=True)
@@ -1012,7 +1019,10 @@ def index(public_page=False):
     admin = _is_admin()
     code = _code_user() if not (admin or _password_authed()) else ""
     return render_template(
-        "demo.html",
+        "pitch.html" if request.args.get("mode") == "pitch" else "demo.html",
+        pitch_questions=pitch_lib.questionnaire(),
+        pitch_colors=pitch_lib.COLORS,
+        pitch_available=bool(seats and _free_seats(current) * current["rounds"] >= 4),
         unlimited=admin,
         public_page=public_page,
         public_guest=guest,
@@ -1070,23 +1080,30 @@ def start_conversation():
         current = dict(current, rounds=min(current["rounds"], 2), free_seats=min(_free_seats(current), 3), default_seats=min(_start_seats(current), 3))
         if data.get("follow") or data.get("kbs") or data.get("kb"):
             return jsonify({"error": "The free public trial supports one question without uploaded files."}), 400
+    is_pitch = data.get("mode") == "pitch"
     topic = str(data.get("topic", "") or "").strip()
-    if guest and len(topic) > 2000:
-        return jsonify({"error": "Please keep the public trial question under 2,000 characters."}), 400
-    if not topic:
-        return jsonify({"error": "Please type or say a question first."}), 400
+    if not is_pitch:
+        if guest and len(topic) > 2000:
+            return jsonify({"error": "Please keep the public trial question under 2,000 characters."}), 400
+        if not topic:
+            return jsonify({"error": "Please type or say a question first."}), 400
     seats = _active_seats(current)
     if not seats:
         return jsonify({"error": "The boardroom isn't set up yet. Please try again later."}), 503
-
-    if len(topic) > MAX_TOPIC:
+    if is_pitch:
+        if data.get("follow") or data.get("kbs") or data.get("kb"):
+            return jsonify({"error": "Pitch Coach uses only your pitch and optional profile."}), 400
+        try:
+            topic, board_seats, rounds = pitch_lib.meeting(data.get("pitch"), seats, _free_seats(current) * current["rounds"])
+        except (ValueError, TypeError) as exc:
+            return jsonify({"error": str(exc)}), 400
+    else:
         topic = topic[:MAX_TOPIC]
-
-    # The board: one persona and a strength (1 to 3) per seat, in seat order.
-    try:
-        board_seats = _board_seats(seats, data.get("board"), current)
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        rounds = current["rounds"]
+        try:
+            board_seats = _board_seats(seats, data.get("board"), current)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
 
     # Resolve all requested documents before spending a question or starting advisors.
     try:
@@ -1116,13 +1133,16 @@ def start_conversation():
 
     kb_item = kb_items[0] if len(kb_items) == 1 else None
     track_id = data.get("track") if data.get("track") in persona_lib.TRACK_IDS else current.get("default_track", persona_lib.DEFAULT_TRACK)
+    owner = _knowledge_owner() if is_pitch else None
     session = {
+        "mode": "pitch" if is_pitch else "business",
+        "owner": owner,
         "seats": board_seats,
         "topic": topic,
         "track": track_id,
         "audience": ("a small or medium business owner evaluating operations and workflow improvements" if guest and track_id == "startup" else persona_lib.track(track_id)["audience"]),
         "public_guest": guest,
-        "rounds": current["rounds"],
+        "rounds": rounds,
         "event_queue": event_queue,
         "delay": current["delay"],
         "stop_requested": False,
@@ -1330,7 +1350,7 @@ def email_report():
 def stream(session_id: str):
     """SSE endpoint — streams conversation events to the browser."""
     session = _sessions.get(session_id)
-    if not session or (_public_guest() and not _guest_owns(session_id)):
+    if not session or (_public_guest() and not _guest_owns(session_id)) or (session.get("mode") == "pitch" and session.get("owner") != _knowledge_owner()):
         return jsonify({"error": "Session not found"}), 404
 
     eq = session["event_queue"]
@@ -1372,7 +1392,7 @@ def stream(session_id: str):
 def stop_conversation(session_id: str):
     """Request a running conversation to stop."""
     session = _sessions.get(session_id)
-    if not session or (_public_guest() and not _guest_owns(session_id)):
+    if not session or (_public_guest() and not _guest_owns(session_id)) or (session.get("mode") == "pitch" and session.get("owner") != _knowledge_owner()):
         return jsonify({"error": "Session not found"}), 404
     session["stop_requested"] = True
     return jsonify({"status": "stopping"})
