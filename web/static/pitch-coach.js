@@ -1,0 +1,122 @@
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const config = JSON.parse($('pitch-config').textContent);
+  const colors = ['red', 'yellow', 'green', 'blue'];
+  let idx = 0, answers = [], scores = null, source = null, sessionId = null, busy = false, used = config.used;
+  function show(id) {
+    for (const section of ['intro','quiz','pitch-form','coaching']) $(section).hidden = id !== section;
+    const step = id === 'coaching' ? 3 : id === 'pitch-form' ? 2 : 1;
+    for (let n=1; n<=3; n++) $('step'+n).classList.toggle('active',step===n);
+  }
+  function question() {
+    show('quiz');
+    $('progress-label').textContent = `Question ${idx+1} of 20`;
+    $('progress').value = idx;
+    $('question').textContent = config.questions[idx].title;
+    $('choices').replaceChildren();
+    for (const choice of config.questions[idx].choices) {
+      const b = document.createElement('button');
+      b.type='button'; b.textContent=choice.label;
+      b.setAttribute('aria-pressed',String(answers[idx]===choice.color));
+      b.onclick=()=>{
+        answers[idx]=choice.color;
+        if(idx===19) {
+          scores = Object.fromEntries(colors.map(c=>[c,answers.filter(a=>a===c).length]));
+          answers=[]; prepare();
+        } else { idx++; question(); }
+      };
+      $('choices').append(b);
+    }
+    $('question').focus({preventScroll:true});
+  }
+  function quiz() { idx=0; answers=[]; scores=null; question(); }
+  function prepare() {
+    show('pitch-form');
+    $('profile-card').hidden = !scores;
+    if(scores) {
+      $('profile').replaceChildren();
+      const max = Math.max(...Object.values(scores));
+      const best=colors.filter(c=>scores[c]===max).map(c=>config.colors[c][0]);
+      $('profile-desc').textContent = 'You most often chose '+best.join(' and ')+'. This reflects your current preferences, which may change by situation.';
+      for(const c of colors) {
+        const item=document.createElement('div'); item.className=c;
+        const text=document.createElement('strong'); text.textContent=`${c[0].toUpperCase()+c.slice(1)} · ${config.colors[c][0]}: ${scores[c]*5}%`;
+        text.style.color='var(--color)';
+        const bar=document.createElement('div'); bar.className='bar'; const fill=document.createElement('span'); fill.style.width=(scores[c]*5)+'%'; bar.append(fill); item.append(text,bar); $('profile').append(item);
+      }
+    }
+    $('take-assessment').hidden=!!scores;
+  }
+  function skip(){answers=[]; scores=null; prepare();}
+  $('begin').onclick=quiz;
+  $('retake').onclick=quiz;
+  $('take-assessment').onclick=quiz;
+  $('skip-intro').onclick=skip;
+  $('skip-quiz').onclick=skip;
+  $('remove-profile').onclick=skip;
+  $('back-question').onclick=()=>{ if(idx>0){idx--;question();}else show('intro'); };
+  function count() {
+    if(used!==null) return used;
+    try{return Number(localStorage.getItem('boardroom_questions_used'))||0;}catch{return 0;}
+  }
+  function consume() { if(used!==null) used++; else try{localStorage.setItem('boardroom_questions_used',String(count()+1));}catch{} }
+  function formError(s) {$('form-error').textContent=s;$('form-error').hidden=false;}
+  function finish(message) {
+    if(source)source.close(); source=null; busy=false;
+    $('status').textContent=message; $('stop').hidden=true; $('edit-pitch').hidden=false; $('start').disabled=false;
+  }
+  async function copy(text,button) {
+    try {await navigator.clipboard.writeText(text);button.textContent='Copied';}
+    catch {const t=document.createElement('textarea');t.value=text;button.after(t);t.select();button.textContent='Select & copy';}
+  }
+  function report(data) {
+    $('report').hidden=false;$('result-title').textContent='Your pitch coaching';
+    $('refined').textContent=data.pitch;$('copy-main').onclick=()=>copy(data.pitch,$('copy-main'));
+    $('tips').replaceChildren();
+    for(const tip of data.coaching){const li=document.createElement('li');li.textContent=tip;$('tips').append(li);}
+    $('variants').replaceChildren();
+    for(const c of colors){
+      const card=document.createElement('div');card.className='variant '+c;
+      if($('style').value===c)card.classList.add('selected-variant');
+      const title=document.createElement('strong');title.textContent=c[0].toUpperCase()+c.slice(1)+' · '+config.colors[c][0];
+      const p=document.createElement('p');p.textContent=data.versions[c];const b=document.createElement('button');b.type='button';b.textContent='Copy';b.onclick=()=>copy(data.versions[c],b);card.append(title,p,b);$('variants').append(card);
+    }
+    $('next-step').textContent=data.next_step;
+  }
+  function events(ev) {
+    if(ev.type==='thinking') {
+      $('status').textContent='Advisors are reviewing your pitch…';
+      const c=colors[ev.seat];if(c){const p=$('advisor-'+c).querySelector('p');if(p.textContent==='Waiting to speak…')p.textContent='Thinking…';}
+    } else if(ev.type==='message') {
+      const m=ev.metadata||ev.meta||{};const c=colors[m.seat];if(c){const p=$('advisor-'+c).querySelector('p');const content=ev.content||ev.message||'';p.textContent=m.round>1?p.textContent+'\n\n'+content:content;}
+    } else if(ev.type==='summary_thinking'||ev.type==='summary_retry') $('status').textContent='Writing your refined pitch and four versions…';
+    else if(ev.type==='summary')report(ev.data);
+    else if(ev.type==='summary_error') { $('result-title').textContent='Advisor discussion';finish(ev.message); }
+    else if(ev.type==='error')finish(ev.message||'Something went wrong. Please try again.');
+    else if(ev.type==='done')finish($('report').hidden?'The discussion ended.':'Your pitch is ready. Practice it out loud!');
+  }
+  $('start').onclick=async()=>{
+    const text=$('pitch').value.trim();
+    $('form-error').hidden=true;
+    if(!text)return formError('Enter your elevator pitch first.');
+    if(!config.unlimited&&config.free>0&&count()>=config.free)return formError('You have used your free Boardroom questions.');
+    if(busy)return;
+    busy=true;$('start').disabled=true;
+    try {
+      const response=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'pitch',pitch:{text,audience:$('audience').value,style:$('style').value,scores}})});
+      const data=await response.json();
+      if(!response.ok)throw Error(data.error||'Unable to start.');
+      sessionId=data.session_id;consume();
+      show('coaching');$('result-title').textContent='Your advisors are working';$('report').hidden=true;$('stop').hidden=false;$('edit-pitch').hidden=true;
+      for(const c of colors)$('advisor-'+c).querySelector('p').textContent='Waiting to speak…';
+      $('status').textContent='Connecting to your advisors…';
+      source=new EventSource('/api/stream/'+encodeURIComponent(sessionId));
+      source.onmessage=event=>{try{events(JSON.parse(event.data));}catch{finish('The coaching response could not be displayed.');}};
+      source.onerror=()=>{$('status').textContent='Connection interrupted. Reconnecting…';};
+      $('result-title').focus({preventScroll:true});
+    } catch(e){formError(e.message);busy=false;$('start').disabled=false;}
+  };
+  $('stop').onclick=async()=>{try{await fetch('/api/stop/'+encodeURIComponent(sessionId),{method:'POST'});$('status').textContent='Stopping after the current advisor…';$('stop').disabled=true;}catch{$('status').textContent='Could not stop. Please try again.';} };
+  $('edit-pitch').onclick=()=>{$('stop').disabled=false;prepare();};
+})();
