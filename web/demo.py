@@ -209,6 +209,7 @@ def login():
             "login.html", error=error, configured=configured, contact_url=FREE_CALL_URL,
             hero_title=hero_title, hero_sub=hero_sub,
             upload_intent=request.args.get("source") == "data-upload",
+            assessment_intent=request.args.get("source") == "assessment",
         )
 
     if request.method == "POST":
@@ -250,8 +251,10 @@ def request_access():
     error = ""
     form = {"name": "", "email": "", "company": ""}
     status = 200
-    upload_intent = (request.form.get("source") if request.method == "POST"
-                     else request.args.get("source")) == "data-upload"
+    source = (request.form.get("source") if request.method == "POST"
+              else request.args.get("source"))
+    upload_intent = source == "data-upload"
+    assessment_intent = source == "assessment"
     if request.method == "POST":
         f = request.form
         form = {k: str(f.get(k, ""))[:200] for k in form}
@@ -282,7 +285,7 @@ def request_access():
                 if got["new"]:
                     # Only new codes: a repeat is the same person getting their code back.
                     notify.new_code(form["name"], form["email"], form["company"], got["code"],
-                                    upload_intent=upload_intent)
+                                    upload_intent=upload_intent, assessment_intent=assessment_intent)
                 session.clear()
                 session.permanent = True
                 session["code"] = got["code"]
@@ -290,11 +293,11 @@ def request_access():
                 return render_template(
                     "request.html", done=True, code=got["code"], returning=not got["new"],
                     free_questions=limit, left=(max(0, limit - got["used"]) if limit else None),
-                    hero_title=hero_title, hero_sub=hero_sub, upload_intent=upload_intent,
+                    hero_title=hero_title, hero_sub=hero_sub, upload_intent=upload_intent, assessment_intent=assessment_intent,
                 )
     return render_template(
         "request.html", done=False, error=error, form=form, csrf=_csrf_token(),
-        hero_title=hero_title, hero_sub=hero_sub, upload_intent=upload_intent,
+        hero_title=hero_title, hero_sub=hero_sub, upload_intent=upload_intent, assessment_intent=assessment_intent,
     ), status
 
 
@@ -1033,6 +1036,7 @@ def index(public_page=False):
         pitch_questions=pitch_lib.questionnaire(),
         pitch_colors=pitch_lib.COLORS,
         pitch_coaches=pitch_lib.COACHES,
+        pitch_profile_scope=(hmac.new(app.secret_key, ("pitch-profile:" + code).encode(), hashlib.sha256).hexdigest() if code else ("admin" if admin else ("shared" if _password_authed() else "guest"))),
         pitch_available=bool(seats and _free_seats(current) * current["rounds"] >= 4),
         unlimited=admin,
         public_page=public_page,

@@ -10,6 +10,45 @@
   }
   const coachName = c => config.coaches[c][selected[c] || $('coach-'+c).value][0];
   let idx = 0, answers = [], scores = null, source = null, sessionId = null, busy = false, used = config.used;
+  const profileKey = 'pitch_coach_profile_v1:' + config.profileScope;
+  const transferKey = 'pitch_coach_profile_transfer_v1';
+  let stored = null;
+  function validScores(value) {
+    return value && Object.keys(value).length===4 && colors.every(c=>Number.isInteger(value[c]) && value[c]>=0 && value[c]<=20) && colors.reduce((sum,c)=>sum+value[c],0)===20;
+  }
+  function decode(raw) {
+    try { const record=JSON.parse(raw); return record && record.version===1 && validScores(record.scores) ? record.scores : null; }
+    catch { return null; }
+  }
+  function saveProfile(value) {
+    try {
+      if(!value) localStorage.removeItem(profileKey);
+      else localStorage.setItem(profileKey,JSON.stringify({version:1,scores:value}));
+      return true;
+    } catch { return false; }
+  }
+  try { stored=decode(localStorage.getItem(profileKey)); } catch {}
+  let isSaved=!!stored;
+  // An explicit access request or sign-in from the result can preserve the
+  // result in this tab only. Never move it to another account automatically.
+  try {
+    const raw=sessionStorage.getItem(transferKey);
+    const transfer=JSON.parse(raw);
+    if(config.profileScope!=='guest' && raw) {
+      sessionStorage.removeItem(transferKey);
+      if(!stored && transfer.version===1 && transfer.expires>Date.now() && validScores(transfer.scores)) {
+        stored=transfer.scores; isSaved=saveProfile(stored);
+      }
+    }
+  } catch {}
+  scores=stored;
+  for(const id of ['request-profile-access','signin-profile']) {
+    if($(id)) $(id).addEventListener('click',()=>{
+      if(scores) {
+        try { sessionStorage.setItem(transferKey,JSON.stringify({version:1,scores,expires:Date.now()+15*60*1000})); } catch {}
+      }
+    });
+  }
   function show(id) {
     for (const section of ['quiz','pitch-form','coaching']) $(section).hidden = id !== section;
     $('coach-picker').hidden = id === 'coaching' || id === 'quiz';
@@ -30,18 +69,19 @@
         answers[idx]=choice.color;
         if(idx===19) {
           scores = Object.fromEntries(colors.map(c=>[c,answers.filter(a=>a===c).length]));
-          answers=[]; prepare();
+          answers=[]; stored=scores; isSaved=saveProfile(scores); prepare();
         } else { idx++; question(); }
       };
       $('choices').append(b);
     }
     $('question').focus({preventScroll:true});
   }
-  function quiz() { idx=0; answers=[]; scores=null; question(); }
+  function quiz() { idx=0; answers=[]; question(); }
   function prepare() {
     show('pitch-form');
     $('profile-card').hidden = !scores;
     if(scores) {
+      $('saved-status').textContent=isSaved?'Saved on this device. Retake the assessment or change your style anytime.':'Your result is available for this visit. Browser storage is unavailable.';
       $('profile').replaceChildren();
       const max = Math.max(...Object.values(scores));
       const best=colors.filter(c=>scores[c]===max).map(c=>config.colors[c][0]);
@@ -54,12 +94,20 @@
       }
     }
     $('assessment-option').hidden=!!scores;
+    $('restore-profile').hidden=!!scores||!stored;
   }
   function skip(){answers=[]; scores=null; prepare();}
+  function clearProfile(){
+    answers=[]; scores=null; stored=null; isSaved=false; saveProfile(null);
+    try{sessionStorage.removeItem(transferKey);}catch{}
+    prepare();
+  }
   $('retake').onclick=quiz;
   $('take-assessment').onclick=quiz;
   $('skip-quiz').onclick=skip;
-  $('remove-profile').onclick=skip;
+  $('remove-profile').onclick=clearProfile;
+  $('skip-profile').onclick=skip;
+  $('restore-profile').onclick=()=>{scores=stored;prepare();};
   $('back-question').onclick=()=>{ if(idx>0){idx--;question();}else prepare(); };
   function count() {
     if(used!==null) return used;
@@ -125,4 +173,5 @@
   };
   $('stop').onclick=async()=>{try{await fetch('/api/stop/'+encodeURIComponent(sessionId),{method:'POST'});$('status').textContent='Stopping after the current advisor…';$('stop').disabled=true;}catch{$('status').textContent='Could not stop. Please try again.';} };
   $('edit-pitch').onclick=()=>{$('stop').disabled=false;prepare();};
+  prepare();
 })();

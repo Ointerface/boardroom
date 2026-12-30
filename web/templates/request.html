@@ -48,15 +48,15 @@
 <body>
   <main class="box">
     <span class="brand">AI Boardroom · Free beta</span>
-    <h1>{{ hero_title }}</h1>
-    <p class="sub">{{ hero_sub }}</p>
+    <h1>{{ "AI Pitch Coach" if assessment_intent else hero_title }}</h1>
+    <p class="sub">{{ "Request optional beta access. Your assessment stays on this device and is not shared with O’Interface." if assessment_intent else hero_sub }}</p>
     {% if done and code %}
     <div class="done" role="status">
       <p class="ask">{{ 'Welcome back! Here is your personal code.' if returning else "You're in! Here is your personal code." }}</p>
       <div class="code" aria-label="Your personal code">{{ code }}</div>
       <p class="hint-line">Save it. Type it on the sign in page to use the boardroom on another phone or computer.</p>
       {% if left is not none %}<p class="sub">You have {{ left }} free question{{ '' if left == 1 else 's' }}.</p>{% endif %}
-      <a class="go" href="/?mode=business">Start my free board meeting</a>
+      <a class="go" href="{{ '/?mode=pitch' if assessment_intent else '/?mode=business' }}">{{ "Return to My Pitch" if assessment_intent else "Start my free board meeting" }}</a>
     </div>
     {% elif done and limited %}
     <div class="done" role="status">
@@ -74,7 +74,7 @@
     {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
     <form method="post" action="/request-access" novalidate>
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      {% if upload_intent %}<input type="hidden" name="source" value="data-upload">{% endif %}
+      {% if upload_intent %}<input type="hidden" name="source" value="data-upload">{% elif assessment_intent %}<input type="hidden" name="source" value="assessment"><p class="hint-line">Your contact details will be sent to O’Interface to request access. Your assessment is not included. Access codes do not sync your profile between devices.</p>{% endif %}
       <label for="name">Your name</label>
       <input id="name" name="name" data-voice autocomplete="name" maxlength="120" required value="{{ form.name }}">
       <label for="email">Email</label>
@@ -84,7 +84,7 @@
       <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
       <button type="submit">Get my free code</button>
     </form>
-    <p class="foot">Already have a password? <a href="/login{% if upload_intent %}?source=data-upload{% endif %}">Sign in</a></p>
+    <p class="foot">Already have a password? <a href="/login{% if upload_intent %}?source=data-upload{% elif assessment_intent %}?source=assessment{% endif %}">Sign in</a></p>
     {% endif %}
   </main>
 {% include "_voicebox.html" %}

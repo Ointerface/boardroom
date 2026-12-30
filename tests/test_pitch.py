@@ -228,3 +228,27 @@ def test_signed_in_default_pitch_and_upload_redirect(client):
     assert 'id="setup"' in client.get("/try").get_data(as_text=True)
     assert "AI Pitch Coach" in client.get("/try?mode=pitch").get_data(as_text=True)
     assert "location.hash" in client.get("/try").get_data(as_text=True)
+
+
+def test_profile_access_link_and_notification_uses_no_assessment_data(client, monkeypatch):
+    import re
+    page=client.get("/try?mode=pitch").text
+    assert "Carl Jung–Inspired Assessment (Optional)" in page
+    assert "Take it once. Your communication style is saved on this device." in page
+    assert 'href="/request-access?source=assessment"' in page
+    assert 'href="/login?source=assessment"' in page
+    assert "cross-device assessment syncing is not yet available" in page
+    assert 'href="/request-access?source=assessment"' in client.get("/login?source=assessment").text
+    form=client.get("/request-access?source=assessment").text
+    assert 'name="source" value="assessment"' in form
+    token=re.search(r'name="csrf" value="([^"]+)"',form).group(1)
+    sent=[]
+    monkeypatch.setattr(demo.code_store,"issue",lambda *args: {"new":True,"code":"ABCDEF-1234","used":0})
+    monkeypatch.setattr(demo.notify,"new_code",lambda *args,**kw:sent.append((args,kw)))
+    response=client.post("/request-access",data={"csrf":token,"name":"Test","email":"test@example.com","source":"assessment","scores":"private scores","pitch":"private pitch"})
+    assert "Return to My Pitch" in response.text
+    assert sent==[(("Test","test@example.com","","ABCDEF-1234"),{"upload_intent":False,"assessment_intent":True})]
+    payload=demo.notify.build_new_code_email("Test","test@example.com","","ABCDEF-1234",1797716946,assessment_intent=True)
+    assert payload["subject"].endswith("(Pitch Coach assessment)")
+    assert "Requested access after the AI Pitch Coach assessment" in payload["text"]
+    assert "private scores" not in payload["text"] and "private pitch" not in payload["text"]
