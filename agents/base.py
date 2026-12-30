@@ -559,7 +559,7 @@ class BaseAgent(ABC):
             '"versions":{"red":"results-focused pitch","yellow":"vision-focused pitch",'
             '"green":"trust-focused pitch","blue":"evidence-focused pitch"},'
             '"next_step":"one specific practice suggestion"}. '
-            "Each of the four versions should be about 30–50 words, distinct in emphasis, factually consistent."
+            "Write each color version for the specifically selected coach personality in that color, not just its generic lens. Each version should be about 30–50 words, distinctive and factually consistent."
         )
         try:
             return await self._call_api([{"role": "user", "content":

@@ -184,6 +184,11 @@ def require_password():
         return None
     if _is_authed():
         return None
+    # Bare domain is the public Pitch Coach landing. Explicit private business
+    # mode remains behind login, and the existing public /try is unchanged.
+    if (request.endpoint == "index" and request.args.get("mode", "pitch") == "pitch"
+            and os.getenv("PUBLIC_TRIAL_ENABLED", "1") != "0"):
+        return None
     if os.getenv("PUBLIC_TRIAL_ENABLED", "1") != "0" and _public_guest() and request.endpoint in ("start_conversation", "stream", "stop_conversation", "rate_meeting", "beta_feedback", "email_report"):
         return None
     if request.path.startswith("/api/"):
@@ -219,18 +224,18 @@ def login():
                 session.permanent = True
                 session["auth"] = _fingerprint(_password())
                 _login_failures.pop(ip, None)
-                return redirect("/")
+                return redirect("/?mode=business" if request.args.get("source") == "data-upload" else "/")
             if code_store.valid(attempt):
                 session.clear()
                 session.permanent = True
                 session["code"] = code_store.clean(attempt)
                 _login_failures.pop(ip, None)
-                return redirect("/")
+                return redirect("/?mode=business" if request.args.get("source") == "data-upload" else "/")
             _login_failures[ip].append(time.time())
             error = "That password or code didn't work. Please try again."
         return render_login(), 401
     if _is_authed():
-        return redirect("/")
+        return redirect("/?mode=business" if request.args.get("source") == "data-upload" else "/")
     return render_login()
 
 
@@ -285,7 +290,7 @@ def request_access():
                 return render_template(
                     "request.html", done=True, code=got["code"], returning=not got["new"],
                     free_questions=limit, left=(max(0, limit - got["used"]) if limit else None),
-                    hero_title=hero_title, hero_sub=hero_sub,
+                    hero_title=hero_title, hero_sub=hero_sub, upload_intent=upload_intent,
                 )
     return render_template(
         "request.html", done=False, error=error, form=form, csrf=_csrf_token(),
@@ -1009,7 +1014,12 @@ def public_try():
 
 @app.route("/")
 def index(public_page=False):
-    """Serve the boardroom page."""
+    """Serve Pitch Coach at the bare domain and keep /try for business questions."""
+    if not public_page and not _is_authed():
+        return redirect("/try?mode=pitch")
+    # Existing /try#q=... links from the marketing site must continue to use
+    # the original business-question interface unless mode=pitch is explicit.
+    mode = request.args.get("mode", "business" if public_page else "pitch")
     current = board_settings.load()
     guest = bool(_public_guest() and public_page)
     if guest:
@@ -1019,9 +1029,10 @@ def index(public_page=False):
     admin = _is_admin()
     code = _code_user() if not (admin or _password_authed()) else ""
     return render_template(
-        "pitch.html" if request.args.get("mode") == "pitch" else "demo.html",
+        "pitch.html" if mode == "pitch" else "demo.html",
         pitch_questions=pitch_lib.questionnaire(),
         pitch_colors=pitch_lib.COLORS,
+        pitch_coaches=pitch_lib.COACHES,
         pitch_available=bool(seats and _free_seats(current) * current["rounds"] >= 4),
         unlimited=admin,
         public_page=public_page,

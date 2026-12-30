@@ -56,7 +56,7 @@
       <div class="code" aria-label="Your personal code">{{ code }}</div>
       <p class="hint-line">Save it. Type it on the sign in page to use the boardroom on another phone or computer.</p>
       {% if left is not none %}<p class="sub">You have {{ left }} free question{{ '' if left == 1 else 's' }}.</p>{% endif %}
-      <a class="go" href="/">Start my free board meeting</a>
+      <a class="go" href="/?mode=business">Start my free board meeting</a>
     </div>
     {% elif done and limited %}
     <div class="done" role="status">
