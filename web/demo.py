@@ -15,6 +15,7 @@ import os
 # Ensure project root is importable
 # ---------------------------------------------------------------------------
 import sqlite3
+import subprocess
 import sys
 import threading
 import time
@@ -1036,6 +1037,7 @@ def index(public_page=False):
         pitch_questions=pitch_lib.questionnaire(),
         pitch_colors=pitch_lib.COLORS,
         pitch_coaches=pitch_lib.COACHES,
+        pitch_upload_csrf=_csrf_token() if mode == "pitch" and not guest else "",
         pitch_profile_scope=(hmac.new(app.secret_key, ("pitch-profile:" + code).encode(), hashlib.sha256).hexdigest() if code else ("admin" if admin else ("shared" if _password_authed() else "guest"))),
         pitch_available=bool(seats and _free_seats(current) * current["rounds"] >= 4),
         unlimited=admin,
@@ -1195,6 +1197,58 @@ def _knowledge_owner() -> str:
         owner = uuid.uuid4().hex
         session["knowledge_owner"] = owner
     return owner
+
+
+# At most two short-lived document readers per server (separate from AI quota).
+_pitch_extract_slots = threading.BoundedSemaphore(2)
+_pitch_extract_hits: Dict[str, list] = defaultdict(list)
+
+
+@app.route("/api/pitch/extract", methods=["POST"])
+def extract_pitch_file():
+    """Authenticated, CSRF-protected text extraction; no file or sample is retained."""
+    if not _is_authed():
+        return jsonify({"error": "Sign in to upload files."}), 401
+    if not _csrf_ok():
+        return jsonify({"error": "Your page expired. Refresh before uploading."}), 400
+    upload = request.files.get("file")
+    ext = Path(upload.filename or "").suffix.lower() if upload is not None else ""
+    if ext not in (".pdf", ".pptx"):
+        return jsonify({"error": "Use PDF or PowerPoint .pptx. Export older .ppt or Keynote as PDF."}), 400
+    data = upload.read(kb_lib.MAX_BYTES + 1)
+    if not data or len(data) > kb_lib.MAX_BYTES:
+        return jsonify({"error": "Choose a nonempty file up to 10 MB."}), 400
+    ip = request.remote_addr or "unknown"
+    now = time.time()
+    _pitch_extract_hits[ip] = [t for t in _pitch_extract_hits[ip] if now - t < 600]
+    if len(_pitch_extract_hits[ip]) >= 5:
+        return jsonify({"error": "Please wait before uploading another file."}), 429
+    if not _pitch_extract_slots.acquire(blocking=False):
+        return jsonify({"error": "File reader is busy. Please try again shortly."}), 429
+    _pitch_extract_hits[ip].append(now)
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "web.pitch_extract", ext], input=data,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=9,
+            cwd=PROJECT_ROOT, env={"PATH": os.getenv("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8"},
+        )
+        if result.returncode:
+            raise ValueError("Document reader exceeded limits")
+        body = json.loads(result.stdout)
+        if not isinstance(body, dict):
+            raise ValueError("Invalid extraction result")
+        if body.get("error"):
+            return jsonify({"error": str(body["error"])}), 400
+        text = body.get("text")
+        if not isinstance(text, str) or not text.strip() or len(text) > kb_lib.MAX_CHARS:
+            raise ValueError("Invalid extraction result")
+        response = jsonify({"text": text, "clipped": bool(body.get("clipped"))})
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    except (ValueError, OSError, subprocess.TimeoutExpired):
+        return jsonify({"error": "This document could not be safely read. Try a smaller exported PDF."}), 400
+    finally:
+        _pitch_extract_slots.release()
 
 
 @app.route("/api/kb", methods=["POST"])
