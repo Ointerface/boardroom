@@ -1,0 +1,56 @@
+'use strict';
+// Run locally: node --test tests/test_pitch_profile.js
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const vm=require('node:vm');
+const script=readFileSync('web/static/pitch-coach.js','utf8');
+const colors=['red','yellow','green','blue'];
+const key='pitch_coach_profile_v1:guest';
+const store=()=>{const values=new Map();return {getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k),values};};
+function boot(storage=store(),scope='guest',ss=store()){
+  const elements={};
+  const node=()=>({hidden:false,value:'',children:[],style:{},classList:{toggle(){},add(){}},focus(){},setAttribute(){},replaceChildren(){this.children=[];},append(...children){this.children.push(...children);},addEventListener(event,fn){this[event]=fn;}});
+  const get=id=>elements[id]??=(node());
+  const config={profileScope:scope,used:0,free:1,colors:Object.fromEntries(colors.map(c=>[c,[c,'description']])),coaches:Object.fromEntries(colors.map(c=>[c,{one:['One','role one'],two:['Two','role two']}]))};
+  config.questions=Array.from({length:20},()=>({title:'Test',choices:colors.map(color=>({color,label:color}))}));
+  for(const c of colors)get('coach-'+c).value='one';
+  get('pitch-config').textContent=JSON.stringify(config);
+  get('audience').value='investor';get('style').value='all';get('pitch').value='Test pitch';
+  let sent;
+  const document={getElementById:get,createElement:node};
+  const context={document,localStorage:storage,sessionStorage:ss,Date,fetch:async(path,opts)=>{sent=JSON.parse(opts.body);return {ok:true,json:async()=>({session_id:'mock'})};},EventSource:function(){},navigator:{}};
+  vm.runInNewContext(script,context);
+  return {get,storage,ss,sent:()=>sent,complete:(choice=0)=>{get('take-assessment').onclick();for(let i=0;i<20;i++)get('choices').children[choice].onclick();}};
+}
+test('save only totals, reload and retake; skip does not delete, clear permanently removes',async()=>{
+  const a=boot();a.complete();
+  assert.deepEqual(JSON.parse(a.storage.getItem(key)),{version:1,scores:{red:20,yellow:0,green:0,blue:0}});
+  const b=boot(a.storage);
+  assert.equal(b.get('profile-card').hidden,false);
+  assert.match(b.get('saved-status').textContent,/Saved on this device/);
+  b.get('retake').onclick();for(let i=0;i<20;i++)b.get('choices').children[1].onclick();
+  assert.equal(JSON.parse(a.storage.getItem(key)).scores.yellow,20);
+  b.get('skip-profile').onclick();assert.equal(b.get('profile-card').hidden,true);
+  b.get('coach-red').value='two';b.get('coach-red').onchange();
+  assert.equal(b.get('coach-brief-red').textContent,'role two');
+  await b.get('start').onclick();
+  assert.equal(b.sent().pitch.scores,null);assert.equal(b.sent().pitch.coaches.red,'two');
+  const c=boot(a.storage);c.get('remove-profile').onclick();
+  assert.equal(c.storage.getItem(key),null);assert.equal(boot(a.storage).get('profile-card').hidden,true);
+});
+test('malformed and older versions ignored, user may skip or retake',()=>{
+  for(const raw of ['{bad','{"version":0,"scores":{"red":20,"yellow":0,"blue":0,"green":0}}','{"version":1,"scores":{"red":99,"yellow":0,"blue":0,"green":0}}']){
+    const s=store();s.setItem(key,raw);const a=boot(s);
+    assert.equal(a.get('profile-card').hidden,true);a.get('take-assessment').onclick();a.get('skip-quiz').onclick();
+    assert.equal(a.get('profile-card').hidden,true);
+  }
+});
+test('account scopes isolated; explicit one-tab access handoff preserves result once',()=>{
+  const local=store(),session=store();const a=boot(local,'guest',session);a.complete();
+  assert.equal(boot(local,'account1',session).get('profile-card').hidden,true);
+  a.get('request-profile-access').click();
+  const b=boot(local,'account1',session);assert.equal(b.get('profile-card').hidden,false);
+  assert.equal(boot(local,'account2',session).get('profile-card').hidden,true);
+  assert.equal(boot(local,'account1',session).get('profile-card').hidden,false);
+});
