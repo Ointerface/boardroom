@@ -3,9 +3,16 @@
   const $ = id => document.getElementById(id);
   const config = JSON.parse($('pitch-config').textContent);
   const colors = ['red', 'yellow', 'green', 'blue'];
+  let selected = {};
+  for (const c of colors) {
+    const select = $('coach-'+c);
+    select.onchange=()=>{$('coach-brief-'+c).textContent=config.coaches[c][select.value][1];};
+  }
+  const coachName = c => config.coaches[c][selected[c] || $('coach-'+c).value][0];
   let idx = 0, answers = [], scores = null, source = null, sessionId = null, busy = false, used = config.used;
   function show(id) {
-    for (const section of ['intro','quiz','pitch-form','coaching']) $(section).hidden = id !== section;
+    for (const section of ['quiz','pitch-form','coaching']) $(section).hidden = id !== section;
+    $('coach-picker').hidden = id === 'coaching' || id === 'quiz';
     const step = id === 'coaching' ? 3 : id === 'pitch-form' ? 2 : 1;
     for (let n=1; n<=3; n++) $('step'+n).classList.toggle('active',step===n);
   }
@@ -38,7 +45,7 @@
       $('profile').replaceChildren();
       const max = Math.max(...Object.values(scores));
       const best=colors.filter(c=>scores[c]===max).map(c=>config.colors[c][0]);
-      $('profile-desc').textContent = 'You most often chose '+best.join(' and ')+'. This reflects your current preferences, which may change by situation.';
+      $('profile-desc').textContent = 'You most often chose '+(best.length===4?'all four equally':best.join(' and '))+'. This reflects your current preferences, which may change by situation.';
       for(const c of colors) {
         const item=document.createElement('div'); item.className=c;
         const text=document.createElement('strong'); text.textContent=`${c[0].toUpperCase()+c.slice(1)} · ${config.colors[c][0]}: ${scores[c]*5}%`;
@@ -46,16 +53,14 @@
         const bar=document.createElement('div'); bar.className='bar'; const fill=document.createElement('span'); fill.style.width=(scores[c]*5)+'%'; bar.append(fill); item.append(text,bar); $('profile').append(item);
       }
     }
-    $('take-assessment').hidden=!!scores;
+    $('assessment-option').hidden=!!scores;
   }
   function skip(){answers=[]; scores=null; prepare();}
-  $('begin').onclick=quiz;
   $('retake').onclick=quiz;
   $('take-assessment').onclick=quiz;
-  $('skip-intro').onclick=skip;
   $('skip-quiz').onclick=skip;
   $('remove-profile').onclick=skip;
-  $('back-question').onclick=()=>{ if(idx>0){idx--;question();}else show('intro'); };
+  $('back-question').onclick=()=>{ if(idx>0){idx--;question();}else prepare(); };
   function count() {
     if(used!==null) return used;
     try{return Number(localStorage.getItem('boardroom_questions_used'))||0;}catch{return 0;}
@@ -79,7 +84,7 @@
     for(const c of colors){
       const card=document.createElement('div');card.className='variant '+c;
       if($('style').value===c)card.classList.add('selected-variant');
-      const title=document.createElement('strong');title.textContent=c[0].toUpperCase()+c.slice(1)+' · '+config.colors[c][0];
+      const title=document.createElement('strong');title.textContent=c[0].toUpperCase()+c.slice(1)+' · '+coachName(c);
       const p=document.createElement('p');p.textContent=data.versions[c];const b=document.createElement('button');b.type='button';b.textContent='Copy';b.onclick=()=>copy(data.versions[c],b);card.append(title,p,b);$('variants').append(card);
     }
     $('next-step').textContent=data.next_step;
@@ -103,13 +108,14 @@
     if(!config.unlimited&&config.free>0&&count()>=config.free)return formError('You have used your free Boardroom questions.');
     if(busy)return;
     busy=true;$('start').disabled=true;
+    selected=Object.fromEntries(colors.map(c=>[c,$('coach-'+c).value]));
     try {
-      const response=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'pitch',pitch:{text,audience:$('audience').value,style:$('style').value,scores}})});
+      const response=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'pitch',pitch:{text,audience:$('audience').value,style:$('style').value,scores,coaches:selected}})});
       const data=await response.json();
       if(!response.ok)throw Error(data.error||'Unable to start.');
       sessionId=data.session_id;consume();
       show('coaching');$('result-title').textContent='Your advisors are working';$('report').hidden=true;$('stop').hidden=false;$('edit-pitch').hidden=true;
-      for(const c of colors)$('advisor-'+c).querySelector('p').textContent='Waiting to speak…';
+      for(const c of colors){$('advisor-label-'+c).textContent=c[0].toUpperCase()+c.slice(1)+' · '+coachName(c);$('advisor-'+c).querySelector('p').textContent='Waiting to speak…';}
       $('status').textContent='Connecting to your advisors…';
       source=new EventSource('/api/stream/'+encodeURIComponent(sessionId));
       source.onmessage=event=>{try{events(JSON.parse(event.data));}catch{finish('The coaching response could not be displayed.');}};

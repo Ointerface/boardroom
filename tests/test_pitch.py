@@ -144,11 +144,13 @@ def test_http_start_real_runner_sse_with_mock_agents(client, monkeypatch, tmp_pa
     monkeypatch.setattr(demo, "create_agent", FakeAgent)
     monkeypatch.setattr(demo.config, "DATA_DIR", str(tmp_path))
     client.get("/try?mode=pitch")
-    sid = client.post("/api/start", json=payload()).json["session_id"]
+    chosen={"red":"deal_maker","yellow":"storyteller","green":"partnership_builder","blue":"skeptical_investor"}
+    sid = client.post("/api/start", json=payload(coaches=chosen)).json["session_id"]
     meeting = demo._sessions[sid]
     meeting["delay"] = 0
     demo._run_conversation(sid, meeting)
-    assert [name.split(" · ")[0].lower() for name, _ in opened] == list(pitch.COLORS)
+    assert [name for name, _ in opened] == ["Red · Deal Maker","Yellow · Storyteller","Green · Partnership Builder","Blue · Skeptical Investor"]
+    assert "Partnership Builder recommendation" in summary_calls[0]
     assert all(not blind for _, blind in opened)
     assert len(summary_calls) == 1
     response = client.get(f"/api/stream/{sid}")
@@ -156,3 +158,50 @@ def test_http_start_real_runner_sse_with_mock_agents(client, monkeypatch, tmp_pa
     assert [e["metadata"]["seat"] for e in events if e["type"]=="message"] == [0,1,2,3]
     assert next(e for e in events if e["type"]=="summary")["data"] == raw
     assert events[-1]["type"] == "done"
+
+
+def test_default_coach_roles_and_custom_selection(client):
+    client.get("/try?mode=pitch")
+    default = client.post("/api/start", json=payload()).json["session_id"]
+    meeting = demo._sessions[default]
+    assert [s["role"] for s in meeting["seats"]] == [
+        "Red · Driver", "Yellow · Visionary", "Green · Connector", "Blue · Analyst"
+    ]
+    chosen = {"red":"deal_maker", "yellow":"storyteller", "green":"partnership_builder", "blue":"skeptical_investor"}
+    custom = client.post("/api/start", json=payload(coaches=chosen)).json["session_id"]
+    altered = demo._sessions[custom]
+    assert [s["role"] for s in altered["seats"]] == [
+        "Red · Deal Maker", "Yellow · Storyteller", "Green · Partnership Builder", "Blue · Skeptical Investor"
+    ]
+    assert "commercial value" in altered["seats"][0]["brief"]
+    assert "narrative" in altered["seats"][1]["brief"]
+    assert "collaborative pilot" in altered["seats"][2]["brief"]
+    assert "execution risk" in altered["seats"][3]["brief"]
+    assert "red: Deal Maker" in altered["topic"] and "blue: Skeptical Investor" in altered["topic"]
+    assert "Tailor each version to its selected coach" in altered["topic"]
+
+
+def test_coach_choices_rejected_before_quota(client, monkeypatch):
+    monkeypatch.setattr(demo.public_trial, "reserve", lambda *a: pytest.fail("invalid coaches consumed quota"))
+    client.get("/try?mode=pitch")
+    for selected in (
+        {"red":"analyst","yellow":"visionary","green":"connector","blue":"analyst"},
+        {"red":"driver"}, {"red":[],"yellow":"visionary","green":"connector","blue":"analyst"},
+    ):
+        assert client.post("/api/start",json=payload(coaches=selected)).status_code==400
+
+
+def test_coach_labels_and_dropdown_markup(client):
+    page=client.get("/try?mode=pitch").get_data(as_text=True)
+    assert "AI Pitch Coach" in page and "Inspired by Carl Jung" in page
+    assert 'id="pitch-form">' in page
+    for c,roles in pitch.COACHES.items():
+        assert page.count(f'id="coach-{c}"')==1
+        for key,(name,_) in roles.items():
+            assert f'<option value="{key}">{name}</option>' in page
+
+
+def test_max_pitch_keeps_all_text_with_custom_coaches():
+    chosen={"red":"deal_maker","yellow":"storyteller","green":"partnership_builder","blue":"skeptical_investor"}
+    topic,_,_=pitch.meeting(payload(text="x"*1400,coaches=chosen)["pitch"],[{"agent":"mock"}],6)
+    assert len(topic)<=2000 and topic.endswith("x"*1400)

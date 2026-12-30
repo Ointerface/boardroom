@@ -1022,6 +1022,7 @@ def index(public_page=False):
         "pitch.html" if request.args.get("mode") == "pitch" else "demo.html",
         pitch_questions=pitch_lib.questionnaire(),
         pitch_colors=pitch_lib.COLORS,
+        pitch_coaches=pitch_lib.COACHES,
         pitch_available=bool(seats and _free_seats(current) * current["rounds"] >= 4),
         unlimited=admin,
         public_page=public_page,
