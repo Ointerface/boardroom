@@ -840,7 +840,14 @@ body.lifted { overflow: hidden; }
 .q-guide-list { margin: 0; padding-left: 1.4rem; display: grid; gap: .3rem; font-size: 1.04rem; line-height: 1.4; color: #e2e8f0; }
 .q-guide-list b { color: #7dd3fc; }
 .kb-toggle { display: block; width: 100%; margin: .2rem 0 0; min-height: 48px; padding: .5rem 0; background: none; border: none; color: #cbd5e1; font: inherit; font-weight: 600; font-size: 1.02rem; text-align: left; cursor: pointer; }
-.kb-toggle u { color: #7dd3fc; text-underline-offset: 4px; }
+.kb-toggle { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem .9rem; margin: .65rem 0; border: 1.5px solid rgba(125,211,252,.45); border-radius: 12px; background: rgba(56,189,248,.07); color: #e0f2fe; }
+.kb-toggle:hover, .kb-toggle:focus-visible { border-color: #7dd3fc; background: rgba(56,189,248,.15); }
+.kb-toggle > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.kb-toggle small { display: block; margin-top: .25rem; font-weight: 400; font-size: .9rem; color: #cbd5e1; }
+.kb-toggle [aria-hidden] { color: #7dd3fc; flex: none; }
+.kb-access { display: flex; flex-wrap: wrap; gap: .65rem; }
+.kb-access a { display: inline-flex; align-items: center; min-height: 44px; padding: .55rem .8rem; border: 1px solid #7dd3fc; border-radius: 10px; color: #e0f2fe; font-weight: 700; }
+.kb-access a:hover { background: rgba(56,189,248,.15); }
 .kb[hidden] { display: none; }
 .kb { margin-top: .4rem; display: grid; gap: .6rem; padding: 1.05rem 1.1rem; border-radius: 18px; border: 2px dashed rgba(56,189,248,.55); background: rgba(56,189,248,.06); }
 .kb-title { font-size: 1.15rem; color: #f8fafc; }
@@ -1270,7 +1277,15 @@ body.lifted { overflow: hidden; }
           {% endfor %}
           {% endif %}
         </div>
-        <button class="kb-toggle" id="kb-toggle" {% if public_guest %}style="display:none"{% endif %} type="button" aria-expanded="false" aria-controls="kb">Advanced: <u id="kb-toggle-text">add your own data</u></button>
+        {% if public_guest %}
+        <button class="kb-toggle" id="kb-toggle" type="button" aria-expanded="false" aria-controls="kb"><span><b>Add Your Own Data (Optional)</b><small>Files, spreadsheets or Google links</small></span><span aria-hidden="true">＋</span></button>
+        <div class="kb" id="kb" hidden>
+          <span class="kb-line">Your free public trial does not require data. To add files or Google links, sign in with an access code.</span>
+          <div class="kb-access"><a href="/login">Sign in with your code</a><a href="/request-access">Get a free access code</a></div>
+          <span class="kb-note">Your question can be restored in this browser tab after signing in within an hour.</span>
+        </div>
+        {% else %}
+        <button class="kb-toggle" id="kb-toggle" type="button" aria-expanded="false" aria-controls="kb"><span><b>Add Your Own Data (Optional)</b><small id="kb-toggle-text">Files, spreadsheets or Google links</small></span><span aria-hidden="true">＋</span></button>
         <div class="kb" id="kb" hidden>
           <span class="kb-line">Add up to five files or Google links. The board will cite the sources it uses.</span>
           <div class="kb-pick" id="kb-pick">
@@ -1287,6 +1302,7 @@ body.lifted { overflow: hidden; }
           <div class="kb-note" id="kb-count"></div>
           <div class="kb-err" id="kb-err" role="alert"></div>
         </div>
+        {% endif %}
         <button class="next-btn" id="start-same" type="button" hidden>Start with the same board members</button>
         <div class="choice" id="choice" hidden>
           <button class="choice-btn go" id="go-start" type="button">
@@ -1310,6 +1326,7 @@ body.lifted { overflow: hidden; }
         <span class="step-words"><span class="step-kicker">Step 2</span><b class="step-name">Your board</b><span class="step-line">Review the selected members, customize your board, then start.</span><span class="step-sum" id="step-2-sum"></span></span>
       </button>
       <div class="step-body" id="step-2-body">
+        <button class="kb-toggle" id="kb-step2" type="button"><span><b>Add Your Own Data (Optional)</b><small id="kb-step2-text">Files, spreadsheets or Google links</small></span><span aria-hidden="true">←</span></button>
         <div class="seat-count">
           <span class="sc-label" id="seat-count-label">Number of board members</span><button class="qhelp" type="button" aria-label="About the board members" data-tip="These AI board members will debate your question. Tap a card to swap in a different member. Tap Intensity to make them gentler or tougher.">?</button>
           <div class="stepper" role="group" aria-labelledby="seat-count-label">
@@ -2926,8 +2943,10 @@ function kbShow(busy, msg) {
   });
   $('kb-count').textContent = KB.length + ' of 5 sources · ' +
     KB.reduce((sum, item) => sum + item.chars, 0).toLocaleString() + ' / 24,000 characters';
-  $('kb-toggle-text').textContent = KB.length === 1 ? 'using your data: ' + KB[0].name
-    : KB.length ? 'using ' + KB.length + ' sources' : 'add your own data';
+  const summary = KB.length === 1 ? '1 source added: ' + KB[0].name
+    : KB.length ? KB.length + ' sources added' : 'Files, spreadsheets or Google links';
+  $('kb-toggle-text').textContent = summary;
+  if ($('kb-step2-text')) $('kb-step2-text').textContent = summary;
 }
 async function kbSend(body, isFile) {
   if (isFile) KB.forEach(item => body.append('kbs', item.id));
@@ -2939,14 +2958,36 @@ async function kbSend(body, isFile) {
   if (!res.ok || !data.kb) throw new Error(data.error || 'That file could not be read. Please try another one.');
   KB.push({ id: data.kb, name: data.name, chars: data.chars || 0, clipped: !!data.clipped });
 }
+const KB_DRAFT_KEY = 'boardroom-data-question-v1';
+function setKbOpen(open) {
+  $('kb').hidden = !open;
+  $('kb-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+  $('kb-toggle').querySelector('[aria-hidden]').textContent = open ? '−' : '＋';
+}
+function showKbFromBoard() {
+  openStep(1, false);
+  setKbOpen(true);
+  const toggle = $('kb-toggle');
+  toggle.focus({preventScroll: true});
+  toggle.scrollIntoView({block: 'center', behavior: stillMotion() ? 'auto' : 'smooth'});
+}
 function setupKb() {
+  const toggle = $('kb-toggle');
+  if (!toggle) return;
+  toggle.addEventListener('click', () => setKbOpen($('kb').hidden));
+  if ($('kb-step2')) $('kb-step2').addEventListener('click', showKbFromBoard);
+  if (PUBLIC_GUEST) {
+    document.querySelectorAll('.kb-access a').forEach(a => a.addEventListener('click', () => {
+      try {
+        const question = $('topic-input').value.trim().slice(0, 2000);
+        sessionStorage.removeItem(KB_DRAFT_KEY);
+        if (question) sessionStorage.setItem(KB_DRAFT_KEY, JSON.stringify({question, track: TRACK, until: Date.now() + 3600000}));
+      } catch (e) { /* storage may be disabled */ }
+    }));
+    return;
+  }
   const file = $('kb-file'), url = $('kb-url');
   if (!file) return;
-  $('kb-toggle').addEventListener('click', () => {
-    const open = $('kb').hidden;
-    $('kb').hidden = !open;
-    $('kb-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
-  });
   file.addEventListener('change', async () => {
     const files = Array.from(file.files || []);
     file.value = '';
@@ -3576,6 +3617,19 @@ function setupMic(input) {
     setupLift();
   }
   paintSteps();
+  if (!PUBLIC_GUEST) {
+    try {
+      const raw = sessionStorage.getItem(KB_DRAFT_KEY);
+      sessionStorage.removeItem(KB_DRAFT_KEY);
+      const draft = raw && JSON.parse(raw);
+      if (!(PUBLIC_PAGE && location.hash) && draft && draft.until > Date.now() && typeof draft.question === 'string') {
+        setTrack(draft.track);
+        input.value = draft.question.slice(0, MAX_TOPIC);
+        input.dispatchEvent(new Event('input'));
+        showKbFromBoard();
+      }
+    } catch (e) { /* storage may be disabled */ }
+  }
   if (PUBLIC_PAGE && location.hash) {
     const args = new URLSearchParams(location.hash.slice(1));
     const question = (args.get('q') || '').trim().slice(0, PUBLIC_GUEST ? 2000 : MAX_TOPIC);

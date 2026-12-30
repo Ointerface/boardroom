@@ -1473,10 +1473,11 @@ class TestThreeSteps:
         page = client.get("/").get_data(as_text=True)
         for text in ("Step 1", "Step 2", "Start the debate", "Design the question you want answered",
                      "What's your question about?", "Growing my business", "Sales and marketing",
-                     "A strong question could include these parts", "Advanced: <u id=\"kb-toggle-text\">add your own data</u>", "Tap to speak your question", "See an example question",
+                     "A strong question could include these parts", "Add Your Own Data (Optional)", "Tap to speak your question", "See an example question",
                      "Number of board members", "Or choose a ready-made board", "Next: choose your board members", "Your board",
                      "Get a different recommendation with different board members"):
             assert text in page, text
+        assert 'id="kb-file"' in page and 'id="kb-step2"' in page
         assert 'class="step open" id="step-1"' in page and 'class="step locked" id="step-2"' in page
         for gone in ("Use our pick", "Build my own", "Can't think of a question?", "Step 3", 'id="next-2"'):
             assert gone not in page, gone
@@ -1528,12 +1529,20 @@ class TestBalancedBoard:
 
 
 class TestPublicConsultation:
-    def test_public_entry_does_not_unlock_beta_or_uploads(self, anon_client):
+    def test_public_entry_does_not_unlock_beta_or_uploads(self, anon_client, monkeypatch):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        monkeypatch.setenv("OPENAI_API_KEY", "y")
+        monkeypatch.setenv("GEMINI_API_KEY", "z")
         response = anon_client.get("/try")
         assert response.status_code == 200
         page = response.get_data(as_text=True)
         assert "Book a free 15-minute consultation" in page
         assert "One free public trial" in page
+        assert "Add Your Own Data (Optional)" in page
+        assert 'id="kb-step2"' in page
+        assert 'href="/login">Sign in with your code' in page
+        assert 'href="/request-access">Get a free access code' in page
+        assert 'id="kb-file"' not in page
         assert anon_client.get("/").status_code == 302
         assert anon_client.post("/api/kb", json={}).status_code == 401
         assert anon_client.post("/api/brief", json={"topic": "test"}).status_code == 401
