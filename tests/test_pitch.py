@@ -47,7 +47,9 @@ def test_entry_routes_preserve_business_question(client):
     assert "Your pitch. Four perspectives." in page
     assert "not an official personality assessment" in page
     assert "pitch-coach.js" in page
-    assert client.get("/").status_code == 302
+    assert client.get("/?mode=business").status_code == 302
+    assert client.get("/").headers["Location"] == "/try?mode=pitch"
+    assert "AI Pitch Coach" in client.get("/",follow_redirects=True).get_data(as_text=True)
 
 
 def test_pitch_uses_public_quota_and_budget(client, monkeypatch):
@@ -205,3 +207,24 @@ def test_max_pitch_keeps_all_text_with_custom_coaches():
     chosen={"red":"deal_maker","yellow":"storyteller","green":"partnership_builder","blue":"skeptical_investor"}
     topic,_,_=pitch.meeting(payload(text="x"*1400,coaches=chosen)["pitch"],[{"agent":"mock"}],6)
     assert len(topic)<=2000 and topic.endswith("x"*1400)
+
+
+def test_root_pitch_is_public_but_private_business_not_unlocked(client, monkeypatch):
+    first=client.get("/",follow_redirects=True)
+    assert first.status_code==200
+    assert "AI Pitch Coach" in first.get_data(as_text=True)
+    assert 'href="/try"' in first.get_data(as_text=True)
+    assert client.get("/?mode=business").headers["Location"]=="/login"
+    assert client.post("/api/kb",json={}).status_code==401
+    monkeypatch.setenv("PUBLIC_TRIAL_ENABLED","0")
+    assert client.get("/").headers["Location"]=="/login"
+    assert client.get("/try?mode=pitch").headers["Location"]=="/login"
+
+
+def test_signed_in_default_pitch_and_upload_redirect(client):
+    assert client.post("/login?source=data-upload",data={"password":"pitch-test-password"}).headers["Location"]=="/?mode=business"
+    assert "AI Pitch Coach" in client.get("/").get_data(as_text=True)
+    assert 'id="setup"' in client.get("/?mode=business").get_data(as_text=True)
+    assert 'id="setup"' in client.get("/try").get_data(as_text=True)
+    assert "AI Pitch Coach" in client.get("/try?mode=pitch").get_data(as_text=True)
+    assert "location.hash" in client.get("/try").get_data(as_text=True)
