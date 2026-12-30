@@ -149,7 +149,45 @@
     else if(ev.type==='error')finish(ev.message||'Something went wrong. Please try again.');
     else if(ev.type==='done')finish($('report').hidden?'The discussion ended.':'Your pitch is ready. Practice it out loud!');
   }
+  if(config.uploadCsrf && $('choose-pitch-file')) {
+    const fileInput=$('pitch-file'), status=$('upload-status');
+    let uploadGeneration=0;
+    $('choose-pitch-file').onclick=()=>fileInput.click();
+    $('clear-extracted').onclick=()=>{
+      uploadGeneration++;fileInput.value='';$('extracted-text').value='';$('file-preview').hidden=true;status.hidden=true;
+    };
+    fileInput.onchange=async()=>{
+      const file=fileInput.files && fileInput.files[0];
+      if(!file)return;
+      const generation=++uploadGeneration;
+      $('file-preview').hidden=true;$('extracted-text').value='';
+      status.hidden=false;status.textContent='Reading file text…';
+      if(file.size>10*1024*1024 || !/\.(pdf|pptx)$/i.test(file.name)){status.textContent='Choose a PDF or PowerPoint .pptx up to 10 MB.';fileInput.value='';return;}
+      const form=new FormData();form.append('csrf',config.uploadCsrf);form.append('file',file);
+      try{
+        const response=await fetch('/api/pitch/extract',{method:'POST',body:form});
+        const data=await response.json();
+        if(generation!==uploadGeneration)return;
+        if(!response.ok)throw Error(data.error||'Could not read file.');
+        $('extracted-text').value=data.text;
+        $('extract-note').textContent=(data.clipped?'The file text was shortened. ':'')+'Review below or select the most relevant text. Your final pitch is limited to 1,400 characters and can be edited before you submit.';
+        $('file-preview').hidden=false;status.textContent='Text extracted. Nothing has been sent to the AI coaches.';
+      }catch(e){if(generation===uploadGeneration)status.textContent=e.message;}
+      finally{if(generation===uploadGeneration)fileInput.value='';}
+    };
+    $('use-extracted').onclick=()=>{
+      const field=$('extracted-text'), pitch=$('pitch');
+      const text=(field.selectionEnd>field.selectionStart?field.value.slice(field.selectionStart,field.selectionEnd):field.value).trim();
+      if(!text)return;
+      // Never overwrite a typed or dictated pitch without a deliberate choice.
+      if(pitch.value.trim()&&!window.confirm('Replace your current pitch with this extracted text?'))return;
+      pitch.value=text.slice(0,1400);
+      if(text.length>1400){status.hidden=false;status.textContent='The selected text was shortened to 1,400 characters. Edit it before coaching.';}
+      pitch.focus();
+    };
+  }
   $('start').onclick=async()=>{
+    if(typeof window!=='undefined' && typeof window.vbStop==='function')window.vbStop();
     const text=$('pitch').value.trim();
     $('form-error').hidden=true;
     if(!text)return formError('Enter your elevator pitch first.');

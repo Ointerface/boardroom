@@ -8,18 +8,21 @@ const script=readFileSync('web/static/pitch-coach.js','utf8');
 const colors=['red','yellow','green','blue'];
 const key='pitch_coach_profile_v1:guest';
 const store=()=>{const values=new Map();return {getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k),values};};
-function boot(storage=store(),scope='guest',ss=store()){
+function boot(storage=store(),scope='guest',ss=store(),upload=false){
   const elements={};
   const node=()=>({hidden:false,value:'',children:[],style:{},classList:{toggle(){},add(){}},focus(){},setAttribute(){},replaceChildren(){this.children=[];},append(...children){this.children.push(...children);},addEventListener(event,fn){this[event]=fn;}});
   const get=id=>elements[id]??=(node());
-  const config={profileScope:scope,used:0,free:1,colors:Object.fromEntries(colors.map(c=>[c,[c,'description']])),coaches:Object.fromEntries(colors.map(c=>[c,{one:['One','role one'],two:['Two','role two']}]))};
+  const config={uploadCsrf:upload?'mock-csrf':'',profileScope:scope,used:0,free:1,colors:Object.fromEntries(colors.map(c=>[c,[c,'description']])),coaches:Object.fromEntries(colors.map(c=>[c,{one:['One','role one'],two:['Two','role two']}]))};
   config.questions=Array.from({length:20},()=>({title:'Test',choices:colors.map(color=>({color,label:color}))}));
   for(const c of colors)get('coach-'+c).value='one';
   get('pitch-config').textContent=JSON.stringify(config);
   get('audience').value='investor';get('style').value='all';get('pitch').value='Test pitch';
   let sent;
   const document={getElementById:get,createElement:node};
-  const context={document,localStorage:storage,sessionStorage:ss,Date,fetch:async(path,opts)=>{sent=JSON.parse(opts.body);return {ok:true,json:async()=>({session_id:'mock'})};},EventSource:function(){},navigator:{}};
+  const context={document,localStorage:storage,sessionStorage:ss,Date,FormData:class{append(){}},window:{confirm:()=>true},fetch:async(path,opts)=>{
+    if(path==='/api/pitch/extract')return {ok:true,json:async()=>({text:'A sample extracted pitch',clipped:false})};
+    sent=JSON.parse(opts.body);return {ok:true,json:async()=>({session_id:'mock'})};
+  },EventSource:function(){},navigator:{}};
   vm.runInNewContext(script,context);
   return {get,storage,ss,sent:()=>sent,complete:(choice=0)=>{get('take-assessment').onclick();for(let i=0;i<20;i++)get('choices').children[choice].onclick();}};
 }
@@ -53,4 +56,22 @@ test('account scopes isolated; explicit one-tab access handoff preserves result 
   const b=boot(local,'account1',session);assert.equal(b.get('profile-card').hidden,false);
   assert.equal(boot(local,'account2',session).get('profile-card').hidden,true);
   assert.equal(boot(local,'account1',session).get('profile-card').hidden,false);
+});
+
+test('file preview does not submit or change pitch until user chooses extracted text',async()=>{
+  const a=boot(store(),'account',store(),true);
+  a.get('pitch-file').files=[{size:120,name:'pitch.pptx'}];
+  await a.get('pitch-file').onchange();
+  assert.equal(a.get('pitch').value,'Test pitch');
+  assert.equal(a.get('file-preview').hidden,false);
+  assert.equal(a.get('extracted-text').value,'A sample extracted pitch');
+  assert.equal(a.sent(),undefined);
+  a.get('use-extracted').onclick();
+  assert.equal(a.get('pitch').value,'A sample extracted pitch');
+  a.get('pitch').value='My reviewed editable pitch';
+  await a.get('start').onclick();
+  assert.equal(a.sent().pitch.text,'My reviewed editable pitch');
+  a.get('clear-extracted').onclick();
+  assert.equal(a.get('extracted-text').value,'');
+  assert.equal(a.get('file-preview').hidden,true);
 });
