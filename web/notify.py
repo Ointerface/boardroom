@@ -46,7 +46,7 @@ def _when(t: float) -> str:
         return time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(t))
 
 
-def build_new_code_email(name: Any, email: Any, company: Any, code: str, t: float) -> Dict[str, Any]:
+def build_new_code_email(name: Any, email: Any, company: Any, code: str, t: float, *, upload_intent: bool = False) -> Dict[str, Any]:
     who = _one_line(name, 120) or "Someone"
     lines = [
         "Someone just got a new AI Boardroom beta code.",
@@ -59,10 +59,12 @@ def build_new_code_email(name: Any, email: Any, company: Any, code: str, t: floa
         "",
         "It's also on the Codes and Beta requests tabs of your Sheet.",
     ]
+    if upload_intent:
+        lines.insert(5, "Interest: Requested access from Add Your Own Data")
     return {
         "from": os.getenv("NOTIFY_FROM", "").strip() or DEFAULT_FROM,
         "to": [os.getenv("NOTIFY_EMAIL", "").strip() or DEFAULT_TO],
-        "subject": "New AI Boardroom beta code: " + who,
+        "subject": "New AI Boardroom beta code: " + who + (" (Data upload)" if upload_intent else ""),
         "text": "\n".join(lines),
     }
 
@@ -91,12 +93,12 @@ def _send(payload: Dict[str, Any], key: str) -> Optional[int]:
     return status
 
 
-def new_code(name: Any, email: Any, company: Any, code: str, t: Optional[float] = None) -> bool:
+def new_code(name: Any, email: Any, company: Any, code: str, t: Optional[float] = None, *, upload_intent: bool = False) -> bool:
     """Start the alert email in the background. Returns False when email alerts are off."""
     key = os.getenv("RESEND_API_KEY", "").strip()
     if not key:
         return False
-    payload = build_new_code_email(name, email, company, code, t or time.time())
+    payload = build_new_code_email(name, email, company, code, t or time.time(), upload_intent=upload_intent)
     threading.Thread(target=_send, args=(payload, key), daemon=True).start()
     return True
 
