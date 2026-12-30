@@ -255,3 +255,11 @@ def test_profile_access_link_and_notification_uses_no_assessment_data(client, mo
     assert payload["subject"].endswith("(Pitch Coach assessment)")
     assert "Requested access after the AI Pitch Coach assessment" in payload["text"]
     assert "private scores" not in payload["text"] and "private pitch" not in payload["text"]
+
+
+def test_jung_reference_is_optional_external_link(client):
+    page=client.get("/try?mode=pitch").text
+    assert 'href="https://iaap.org/resources/academic-resources/collected-works-abstracts/volume-6-psychological-types/" target="_blank" rel="noopener noreferrer"' in page
+    assert "Learn more about Carl Jung’s psychological types" in page
+    assert "not an official personality assessment, clinically validated diagnosis" in page
+    assert "Take the Assessment" in page and 'id="pitch-form">' in page
