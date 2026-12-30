@@ -153,7 +153,7 @@
     const text=$('pitch').value.trim();
     $('form-error').hidden=true;
     if(!text)return formError('Enter your elevator pitch first.');
-    if(!config.unlimited&&config.free>0&&count()>=config.free)return formError('You have used your free Boardroom questions.');
+    if(!config.unlimited&&config.free>0&&count()>=config.free)return formError('You have used your free coaching sessions.');
     if(busy)return;
     busy=true;$('start').disabled=true;
     selected=Object.fromEntries(colors.map(c=>[c,$('coach-'+c).value]));

@@ -1206,8 +1206,8 @@ class TestBetaRequests:
         monkeypatch.setenv("OPENAI_API_KEY", "secret-b")
         monkeypatch.setenv("GEMINI_API_KEY", "secret-c")
         page = anon_client.get("/login").get_data(as_text=True)
-        assert "Why rely on one AI for your most important business decisions?" in page
-        assert "Claude, Gemini and ChatGPT different advisor roles" in page
+        assert "AI Pitch Coach" in page and "Your pitch. Four perspectives." in page
+        assert "investor, customer or partner meeting" in page
         assert 'class="box public-entry"' in page and 'class="hero-sub"' in page
         assert 'name="password"' in page and "Get your free code" in page
         assert "secret-" not in page
@@ -1223,8 +1223,8 @@ class TestBetaRequests:
         r = anon_client.get("/request-access")
         assert r.status_code == 200
         page = r.get_data(as_text=True)
-        assert "Why rely on one AI for your most important business decisions?" in page
-        assert "Claude, Gemini and ChatGPT different advisor roles" in page
+        assert "AI Pitch Coach" in page
+        assert "investor, customer or partner meeting" in page
         assert 'name="company"' in page and 'name="website"' in page
 
     def test_request_is_saved_and_listed_in_admin(self, anon_client, monkeypatch, tmp_path):
@@ -1287,7 +1287,7 @@ class TestPersonalCodes:
         page = r.get_data(as_text=True)
         code = re.search(r'class="code"[^>]*>([A-Z0-9-]+)<', page).group(1)
         assert re.match(r"^[A-Z0-9]{6}-[A-Z0-9]{4}$", code)
-        assert "2 free questions" in page
+        assert "2 free sessions" in page
         assert anon_client.get("/?mode=business").status_code == 200
         again = self._ask(anon_client, " PAT@example.com ").get_data(as_text=True)
         assert code in again and "Welcome back" in again
