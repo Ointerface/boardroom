@@ -1385,6 +1385,27 @@ class TestNewCodeEmail:
         assert self._ask(anon_client, "pat@example.com").status_code == 200
         assert len(self.sent) == 1
 
+    def test_upload_signup_alerts_raj_once_without_question_or_data(self, anon_client, monkeypatch):
+        import re
+        monkeypatch.setenv("RESEND_API_KEY", "re_test_key")
+        self._capture(monkeypatch)
+        login = anon_client.get("/login?source=data-upload").text
+        assert 'href="/request-access?source=data-upload"' in login
+        login_error = anon_client.post("/login?source=data-upload", data={"password": "bad"}).text
+        assert 'href="/request-access?source=data-upload"' in login_error
+        form = anon_client.get("/request-access?source=data-upload").text
+        assert 'name="source" value="data-upload"' in form
+        token = re.search(r'name="csrf" value="([^"]+)"', form).group(1)
+        data = {"csrf": token, "name": "New User", "email": "new@example.com",
+                "company": "Acme", "source": "data-upload", "question": "Private question"}
+        assert anon_client.post("/request-access", data=data).status_code == 200
+        payload, _ = self.sent[0]
+        assert payload["subject"].endswith("(Data upload)")
+        assert "Requested access from Add Your Own Data" in payload["text"]
+        assert "Private question" not in payload["text"]
+        assert self._ask(anon_client, "new@example.com").status_code == 200
+        assert len(self.sent) == 1
+
     def test_no_key_means_no_email_and_the_code_still_works(self, anon_client, monkeypatch):
         monkeypatch.delenv("RESEND_API_KEY", raising=False)
         self._capture(monkeypatch)
@@ -1538,10 +1559,12 @@ class TestPublicConsultation:
         page = response.get_data(as_text=True)
         assert "Book a free 15-minute consultation" in page
         assert "One free public trial" in page
-        assert "Add Your Own Data (Optional)" in page
+        assert page.count("Sign In to Add Your Own Data (Free)") == 2
         assert 'id="kb-step2"' in page
-        assert 'href="/login">Sign in with your code' in page
-        assert 'href="/request-access">Get a free access code' in page
+        assert 'href="/login?source=data-upload">Sign in with your code' in page
+        assert 'href="/request-access?source=data-upload">Get a free access code' in page
+        assert page.index('id="q-bar"') < page.index('id="public-question-note"')
+        assert "#q-box .q-bar { position:static;" in page
         assert 'id="kb-file"' not in page
         assert anon_client.get("/").status_code == 302
         assert anon_client.post("/api/kb", json={}).status_code == 401

@@ -1020,6 +1020,15 @@ body.lifted { overflow: hidden; }
   #step-1 .q-example-tools .ex-toggle { font-size:.88rem; }
 }
 @media (prefers-reduced-motion: reduce) { #step-1 .q-box:has(textarea#topic-input.need) { animation:none; } }
+/* Keep the privacy note outside the framed input, and let its controls take
+   up real layout space on narrow screens, even with larger text settings. */
+.public-question-note { margin:.5rem 0 .65rem; overflow-wrap:break-word; }
+@media (max-width:640px) {
+  #q-box.has-bar textarea#topic-input { padding-bottom:.85rem; scroll-padding-bottom:.85rem; min-height:145px; }
+  #q-box .q-bar { position:static; margin:.65rem; flex:none; min-width:0; }
+  #q-box:not(.has-bar) .q-bar { display:none; }
+  #q-box #done-q { min-width:0; height:auto; white-space:normal; overflow-wrap:anywhere; line-height:1.2; padding:.5rem .4rem; font-size:clamp(.85rem,3.8vw,1.06rem); }
+}
 
 
 /* A restrained electric-blue glow identifies enabled debate-start actions only. */
@@ -1240,7 +1249,6 @@ body.lifted { overflow: hidden; }
               <button class="ex-toggle" id="ex-toggle" type="button" aria-expanded="false" aria-controls="ex-list"><u>See an example question</u></button>
             </div>
             <textarea id="topic-input" {% if public_guest %}maxlength="2000"{% endif %} placeholder="Type your question here…"></textarea>
-            {% if public_guest %}<p class="kb-note">One free public trial. Please do not include confidential or personal information; your question is sent to AI providers.</p>{% endif %}
             <div class="q-bar" id="q-bar">
               <button id="mic-btn" class="mic-btn" type="button" hidden aria-label="Speak your question" aria-pressed="false">
                 <span class="rec-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></span>
@@ -1266,6 +1274,7 @@ body.lifted { overflow: hidden; }
             </div>
           </div>
         </div>
+        {% if public_guest %}<p class="kb-note public-question-note" id="public-question-note">One free public trial. Please do not include confidential or personal information; your question is sent to AI providers.</p>{% endif %}
         <div class="mic-status" id="mic-status" aria-live="polite"></div>
         <div class="ex-list" id="ex-list" hidden>
           <p class="example-question" id="question-example">Example: I run a bakery with 4 staff and $40,000 in monthly sales. Should I add weekday lunch delivery this spring? I can spend up to $5,000 and need to decide by March 1.</p>
@@ -1278,10 +1287,10 @@ body.lifted { overflow: hidden; }
           {% endif %}
         </div>
         {% if public_guest %}
-        <button class="kb-toggle" id="kb-toggle" type="button" aria-expanded="false" aria-controls="kb"><span><b>Add Your Own Data (Optional)</b><small>Files, spreadsheets or Google links</small></span><span aria-hidden="true">＋</span></button>
+        <button class="kb-toggle" id="kb-toggle" type="button" aria-expanded="false" aria-controls="kb"><span><b>Sign In to Add Your Own Data (Free)</b><small>Files, spreadsheets or Google links</small></span><span aria-hidden="true">＋</span></button>
         <div class="kb" id="kb" hidden>
           <span class="kb-line">Your free public trial does not require data. To add files or Google links, sign in with an access code.</span>
-          <div class="kb-access"><a href="/login">Sign in with your code</a><a href="/request-access">Get a free access code</a></div>
+          <div class="kb-access"><a href="/login?source=data-upload">Sign in with your code</a><a href="/request-access?source=data-upload">Get a free access code</a></div>
           <span class="kb-note">Your question can be restored in this browser tab after signing in within an hour.</span>
         </div>
         {% else %}
@@ -1326,7 +1335,7 @@ body.lifted { overflow: hidden; }
         <span class="step-words"><span class="step-kicker">Step 2</span><b class="step-name">Your board</b><span class="step-line">Review the selected members, customize your board, then start.</span><span class="step-sum" id="step-2-sum"></span></span>
       </button>
       <div class="step-body" id="step-2-body">
-        <button class="kb-toggle" id="kb-step2" type="button"><span><b>Add Your Own Data (Optional)</b><small id="kb-step2-text">Files, spreadsheets or Google links</small></span><span aria-hidden="true">←</span></button>
+        <button class="kb-toggle" id="kb-step2" type="button"><span><b>{{ 'Sign In to Add Your Own Data (Free)' if public_guest else 'Add Your Own Data (Optional)' }}</b><small id="kb-step2-text">Files, spreadsheets or Google links</small></span><span aria-hidden="true">←</span></button>
         <div class="seat-count">
           <span class="sc-label" id="seat-count-label">Number of board members</span><button class="qhelp" type="button" aria-label="About the board members" data-tip="These AI board members will debate your question. Tap a card to swap in a different member. Tap Intensity to make them gentler or tougher.">?</button>
           <div class="stepper" role="group" aria-labelledby="seat-count-label">
