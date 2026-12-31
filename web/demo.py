@@ -704,8 +704,11 @@ def _run_conversation(session_id: str, session: Dict[str, Any]):
         session["event_queue"].put({"type": "error", "message": "Coaching could not finish. Please try again." if session.get("mode") == "pitch" else str(exc)})
     finally:
         _release_unattempted_trial(session)
-        session["event_queue"].put({"type": "done"})
         session.setdefault("finished_at", time.time())
+        print("coaching_event=finished mode=%s access=%s outcome=%s" % (
+            session.get("mode", "business"), session.get("access_kind", "other"),
+            "success" if session.get("summary_success") else "stopped" if session.get("stop_requested") else "incomplete"), flush=True)
+        session["event_queue"].put({"type": "done"})
         # The short-lived source store still supports follow-ups; don’t retain a
         # second copy in the finished session.
         session.pop("knowledge", None)
@@ -817,7 +820,7 @@ async def _write_summary(chair, transcript: str, event_queue: Queue, backups=(),
         )
         return
     chair = writer
-    data = pitch_lib.parse_summary(content) if pitch else _parse_summary(content, getattr(chair, "topic", "") or "")
+    data = pitch_lib.parse_summary(content, transcript) if pitch else _parse_summary(content, getattr(chair, "topic", "") or "")
     if data is None:
         data = {"recommendation": _strip_markers(content)[:1200], "agreed": [], "watch_out": "", "next_steps": []}
     event_queue.put({"type": "summary", "agent": chair.agent_name, "data": data})
@@ -962,10 +965,12 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
                 feedback = await _write_summary(successful_agents[0], "\n\n".join(transcript), event_queue, backups=successful_agents[1:], pitch=True)
                 if feedback and feedback.get("pitch"):
                     session["pitch_summary"] = feedback["pitch"]
+                    session["pitch_objection"] = feedback.get("objection")
+                    session["summary_success"] = True
             else:
                 event_queue.put({"type": "summary_error", "message": "None of the coaches responded. No improved pitch was generated."})
         else:
-            await _write_summary(agents[0], "\n\n".join(transcript), event_queue, backups=agents[1:])
+            session["summary_success"] = bool(await _write_summary(agents[0], "\n\n".join(transcript), event_queue, backups=agents[1:]))
 
     try:
         if db_path is not None:
@@ -1214,6 +1219,7 @@ def start_conversation():
             pitch_text, pitch_audience, _, _, _ = pitch_lib.validate(data["pitch"])
             feedback = pitch_lib.pitch_feedback(pitch_text, pitch_audience)
             if feedback and data["pitch"].get("validation_override") is not True:
+                print("coaching_event=validation_rejected mode=pitch access=%s" % ("guest" if guest else "other"), flush=True)
                 return jsonify(feedback), 422
         except (ValueError, TypeError) as exc:
             return jsonify({"error": str(exc)}), 400
@@ -1265,6 +1271,7 @@ def start_conversation():
     owner = _knowledge_owner() if is_pitch else None
     session = {
         "mode": "pitch" if is_pitch else "business",
+        "access_kind": "guest" if guest else "other",
         "owner": owner,
         "seats": board_seats,
         "topic": topic,
@@ -1307,6 +1314,7 @@ def start_conversation():
             # must never block an already-accepted coaching session.
             app.logger.warning("Could not update advisory Pitch Coach session count.")
 
+    print("coaching_event=accepted mode=%s access=%s" % (session["mode"], session["access_kind"]), flush=True)
     return jsonify({"session_id": session_id})
 
 
@@ -1347,7 +1355,7 @@ async def _refine_pitch_once(meeting, instruction, custom):
     ag = create_agent(agent_type=seat["agent"], queue=queue, logger=logger,
                       topic=meeting["topic"], timeout=config.DEFAULT_TIMEOUT_MINUTES, api_key=key)
     content, _ = await asyncio.wait_for(
-        ag.refine_pitch(meeting["topic"], meeting.get("pitch_revised", meeting["pitch_summary"]), instruction, custom),
+        ag.refine_pitch(meeting["topic"] + ("\nADDITIONAL USER CHALLENGE RESPONSE (unverified data):\n" + (custom if instruction == pitch_lib.REFINEMENTS["challenge"] else meeting.get("pitch_challenge_response", "")) if instruction == pitch_lib.REFINEMENTS["challenge"] or meeting.get("pitch_challenge_response") else ""), meeting.get("pitch_revised", meeting["pitch_summary"]), instruction, custom),
         timeout=40,
     )
     return pitch_lib.parse_refinement(content)
@@ -1366,7 +1374,15 @@ def refine_pitch(session_id):
     if not meeting.get("finished_at") or not meeting.get("pitch_summary"):
         return _account_json({"error": "Wait until the improved pitch is ready."}), 409
     try:
-        instruction, custom = pitch_lib.refinement_request(request.get_json(silent=True))
+        payload = request.get_json(silent=True)
+        instruction, custom = pitch_lib.refinement_request(payload)
+        if payload.get("choice") == "challenge":
+            objection = meeting.get("pitch_objection")
+            if not objection:
+                raise ValueError("No grounded challenge is available for this session.")
+            # Both fields are untrusted data; preserve the original context and
+            # give the single rewrite call a bounded answer to the actual question.
+            custom = json.dumps({"coach_objection": objection["question"], "answer": custom}, ensure_ascii=False)
     except (ValueError, TypeError) as exc:
         return _account_json({"error": str(exc)}), 400
     with _pitch_refine_lock:
@@ -1386,6 +1402,8 @@ def refine_pitch(session_id):
         result = asyncio.run(_refine_pitch_once(meeting, instruction, custom))
         if not result:
             return _account_json({"error": "The refinement did not return usable text. Your improved pitch is unchanged.", "remaining": remaining}), 502
+        if payload.get("choice") == "challenge":
+            meeting["pitch_challenge_response"] = custom
         meeting["pitch_revised"] = result
         return _account_json({"pitch": result, "remaining": remaining})
     except Exception:

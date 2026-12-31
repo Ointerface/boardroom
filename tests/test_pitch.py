@@ -45,7 +45,7 @@ def test_entry_routes_preserve_business_question(client):
     assert '/try?mode=pitch' in page
     assert 'id="setup"' in page
     page = client.get("/try?mode=pitch").get_data(as_text=True)
-    assert "Make Your Pitch Work for Your Audience." in page
+    assert "Will your pitch convince your next customer, investor or partner?" in page
     assert "not an official personality assessment" in page
     assert "pitch-coach.js" in page
     assert client.get("/?mode=business").status_code == 302
@@ -347,7 +347,7 @@ def test_pitch_first_default_flow_and_optional_advanced_controls(client):
     page=client.get("/try?mode=pitch").text
     assert page.index('id="pitch"') < page.index('id="audience"') < page.index('id="audience-context"') < page.index('id="start"') < page.index('id="advanced-options"') < page.index('id="coach-picker"')
     assert '<details id="advanced-options" class="advanced-options">' in page
-    assert "Improve My Pitch" in page and "Make Your Pitch Work for Your Audience" in page
+    assert "Start Pitch Challenge (Free)" in page and "Will your pitch convince your next customer, investor or partner?" in page
     assert page.index('id="original-pitch"') < page.index('id="advisor-details"') < page.index('id="refined"') < page.index('id="result-details"')
     assert "not an official personality assessment" in page
 
@@ -551,3 +551,48 @@ def test_ces_clinic_configured_dedicated_url_or_safe_fallback(client, monkeypatc
     assert "Request My CES Pitch Clinic" not in html
     assert "Choose an available appointment and pay securely through Stripe" in html
     assert demo.POWER_HOUR_URL.endswith("/ai-power-hour-video")
+
+
+def test_evidence_requires_real_coach_transcript_and_absence_is_optional():
+    raw={"pitch":"A pitch","coaching":["Tip"],"versions":{c:"A version" for c in pitch.COLORS},"next_step":"Practice",
+         "objection":{"question":"What proof do you have?","quote":"The audience will ask for evidence."},
+         "strengths":[{"point":"Clear product","quote":"The offered product is clear."},
+                      {"point":"Invented metric","quote":"The sales rose by 70 percent."}],
+         "improvement":{"point":"Give evidence","quote":"The audience will ask for evidence."}}
+    output=pitch.parse_summary(json.dumps(raw), "The offered product is clear. The audience will ask for evidence.")
+    assert output["objection"]==raw["objection"]
+    assert output["strengths"]==raw["strengths"][:1]
+    assert output["improvement"]==raw["improvement"]
+    empty=pitch.parse_summary(json.dumps(raw),"A different actual coach response.")
+    assert not set(empty)&{"objection","strengths","improvement"}
+
+
+def test_challenge_answer_uses_existing_refinement_attempt(client, monkeypatch):
+    import time
+    client.get("/try?mode=pitch")
+    with client.session_transaction() as session:
+        token=session["csrf"]
+    sid=client.post("/api/start",json=payload()).json["session_id"]
+    meeting=demo._sessions[sid]
+    meeting.update(pitch_summary="Initial pitch",finished_at=time.time())
+    url=f"/api/pitch/refine/{sid}"
+    headers={"X-Pitch-CSRF":token}
+    assert client.post(url,json={"choice":"challenge","custom":"We can show a pilot."},headers=headers).status_code==400
+    meeting["pitch_objection"]={"question":"What proof do you have?","quote":"The audience will ask for evidence."}
+    calls=[]
+    async def fake(m,instruction,custom):
+        calls.append((instruction,custom))
+        return "A revised pitch."
+    monkeypatch.setattr(demo,"_refine_pitch_once",fake)
+    assert client.post(url,json={"choice":"challenge","custom":"x"*301},headers=headers).status_code==400
+    result=client.post(url,json={"choice":"challenge","custom":"We can show a pilot."},headers=headers)
+    assert result.status_code==200 and result.json["remaining"]==4 and len(calls)==1
+    assert json.loads(calls[0][1])=={"coach_objection":"What proof do you have?","answer":"We can show a pilot."}
+    assert meeting["pitch_summary"]=="Initial pitch" and meeting["pitch_challenge_response"]==calls[0][1]
+    assert len(demo._sessions)==1
+
+
+def test_distributor_audience():
+    data=payload()["pitch"]
+    data["audience"]="distributor"
+    assert pitch.validate(data)[1]=="distributor"
