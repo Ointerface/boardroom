@@ -135,9 +135,9 @@ def test_actual_slide_order_and_no_links_or_macros():
 def test_audience_options_and_voice_markup(signed):
     c, _, _=signed
     page=c.get("/").text
-    for value,label in [("red","Results and ROI"),("yellow","Vision and possibilities"),("green","Trust and relationships"),("blue","Facts and evidence"),("all","Not sure (show me all four)")]:
+    for value,label in [("red","Results and ROI"),("yellow","Vision and possibilities"),("green","Trust and relationships"),("blue","Facts and evidence"),("all","Not sure — consider all four")]:
         assert f'<option value="{value}">{label}</option>' in page
-    assert "What matters most to your audience?" in page
+    assert "What matters to them?" in page
     assert 'data-voice id="pitch"' in page and "Speak instead of typing" in page
     assert 'id="file-preview" hidden' in page
     assert "Keynote files to PDF" in page

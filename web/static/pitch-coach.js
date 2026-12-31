@@ -8,6 +8,8 @@
     const select = $('coach-'+c);
     select.onchange=()=>{$('coach-brief-'+c).textContent=config.coaches[c][select.value][1];};
   }
+  const examples={investor:'e.g., a hardware investor looking for early customer traction',customer:'e.g., a buyer who needs lower costs and faster setup',partner:'e.g., a partner looking for complementary products',other:'e.g., their priorities, challenges or decision criteria'};
+  if($('audience'))$('audience').onchange=()=>{if($('audience-context'))$('audience-context').placeholder=examples[$('audience').value]||examples.other;};
   const coachName = c => config.coaches[c][selected[c] || $('coach-'+c).value][0];
   let idx = 0, answers = [], scores = null, source = null, sessionId = null, busy = false, used = config.used;
   const profileKey = 'pitch_coach_profile_v1:' + config.profileScope;
@@ -53,9 +55,8 @@
   }
   function show(id) {
     for (const section of ['quiz','pitch-form','coaching']) $(section).hidden = id !== section;
-    $('coach-picker').hidden = id === 'coaching' || id === 'quiz';
-    const step = id === 'coaching' ? 3 : id === 'pitch-form' ? 2 : 1;
-    for (let n=1; n<=3; n++) $('step'+n).classList.toggle('active',step===n);
+    if($('pitch-intro'))$('pitch-intro').hidden=id!=='pitch-form';
+
   }
   function question() {
     show('quiz');
@@ -74,16 +75,18 @@
           answers=[]; accountProfile=false;
           if(!(typeof window !== "undefined" ? window.pitchAccount : null)?.isSignedIn())stored=scores;
           isSaved=saveProfile(scores); prepare();
+          $('profile-heading')?.focus({preventScroll:false});
         } else { idx++; question(); }
       };
       $('choices').append(b);
     }
-    $('question').focus({preventScroll:true});
+    $('question').focus({preventScroll:false});
   }
-  function quiz() { idx=0; answers=[]; question(); }
+  function quiz() { idx=0; answers=[]; if($('advanced-options'))$('advanced-options').open=true; question(); }
   function prepare() {
     show('pitch-form');
     $('profile-card').hidden = !scores;
+    if($('personalization-state'))$('personalization-state').textContent=scores?' · Your saved style is active':'';
     if(scores) {
       $('saved-status').textContent=accountProfile?'Saved in your verified account. You can clear or retake it anytime.':isSaved?'Saved on this device. Retake the assessment or change your style anytime.':'Your result is available for this visit. Browser storage is unavailable.';
       $('profile').replaceChildren();
@@ -184,7 +187,7 @@
     catch {const t=document.createElement('textarea');t.value=text;button.after(t);t.select();button.textContent='Select & copy';}
   }
   function report(data) {
-    $('report').hidden=false;$('result-title').textContent='Your pitch coaching';
+    $('report').hidden=false;$('result-title').textContent='Your improved pitch';
     $('refined').textContent=data.pitch;$('copy-main').onclick=()=>copy(data.pitch,$('copy-main'));
     $('tips').replaceChildren();
     for(const tip of data.coaching){const li=document.createElement('li');li.textContent=tip;$('tips').append(li);}
@@ -205,9 +208,9 @@
       const m=ev.metadata||ev.meta||{};const c=colors[m.seat];if(c){const p=$('advisor-'+c).querySelector('p');const content=ev.content||ev.message||'';p.textContent=m.round>1?p.textContent+'\n\n'+content:content;}
     } else if(ev.type==='summary_thinking'||ev.type==='summary_retry') $('status').textContent='Writing your refined pitch and four versions…';
     else if(ev.type==='summary')report(ev.data);
-    else if(ev.type==='summary_error') { $('result-title').textContent='Advisor discussion';finish(ev.message); }
-    else if(ev.type==='error')finish(ev.message||'Something went wrong. Please try again.');
-    else if(ev.type==='done')finish($('report').hidden?'The discussion ended.':'Your pitch is ready. Practice it out loud!');
+    else if(ev.type==='summary_error') { $('result-title').textContent='Coach feedback';if($('advisor-details'))$('advisor-details').open=true;finish(ev.message); }
+    else if(ev.type==='error'){if($('report').hidden&&$('advisor-details'))$('advisor-details').open=true;finish(ev.message||'Something went wrong. Please try again.');}
+    else if(ev.type==='done'){if($('report').hidden&&$('advisor-details'))$('advisor-details').open=true;finish($('report').hidden?'The discussion ended.':'Your pitch is ready. Practice it out loud!');}
   }
   if(config.uploadCsrf && $('choose-pitch-file')) {
     const fileInput=$('pitch-file'), status=$('upload-status');
@@ -251,6 +254,8 @@
     const text=$('pitch').value.trim();
     $('form-error').hidden=true;if($('trial-help'))$('trial-help').hidden=true;
     if(!text)return formError('Enter your elevator pitch first.');
+    const audienceContext=($('audience-context')?.value||'').trim();
+    if(audienceContext.length>200)return formError('Please keep optional audience details under 200 characters.');
     // Guest eligibility is always determined by the server ledger, not an old
     // browser flag or a prior unsuccessful response. Never block before asking.
     if(!config.publicGuest&&!config.unlimited&&config.free>0&&count()>=config.free)return formError('You have reached the free limit for this browser or access code.',true);
@@ -260,7 +265,7 @@
     try {
       const token=await (typeof window !== "undefined" ? window.pitchAccount : null)?.token();
       const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;
-      const response=await fetch('/api/start',{method:'POST',headers,body:JSON.stringify({mode:'pitch',pitch:{text,audience:$('audience').value,style:$('style').value,scores,coaches:selected}})});
+      const response=await fetch('/api/start',{method:'POST',headers,body:JSON.stringify({mode:'pitch',pitch:{text,audience:$('audience').value,audience_context:audienceContext,style:$('style').value,scores,coaches:selected}})});
       const data=await response.json();
       if(!response.ok){
         let message=data.error||'Unable to start.';
@@ -268,16 +273,16 @@
         formError(message,!!data.limit);busy=false;$('start').disabled=false;return;
       }
       sessionId=data.session_id;consume();
-      show('coaching');$('result-title').textContent='Your advisors are working';$('report').hidden=true;$('stop').hidden=false;$('edit-pitch').hidden=true;
+      show('coaching');$('result-title').textContent='Reviewing your pitch…';$('report').hidden=true;if($('result-details'))$('result-details').open=false;if($('advisor-details'))$('advisor-details').open=false;$('stop').hidden=false;$('edit-pitch').hidden=true;
       for(const c of colors){$('advisor-label-'+c).textContent=c[0].toUpperCase()+c.slice(1)+' · '+coachName(c);$('advisor-'+c).querySelector('p').textContent='Waiting to speak…';}
       $('status').textContent='Connecting to your advisors…';
       source=new EventSource('/api/stream/'+encodeURIComponent(sessionId));
       source.onmessage=event=>{try{events(JSON.parse(event.data));}catch{finish('The coaching response could not be displayed.');}};
       source.onerror=()=>{$('status').textContent='Connection interrupted. Reconnecting…';};
-      $('result-title').focus({preventScroll:true});
+      $('result-title').focus({preventScroll:false});
     } catch(e){formError(e.message);busy=false;$('start').disabled=false;}
   };
   $('stop').onclick=async()=>{try{await fetch('/api/stop/'+encodeURIComponent(sessionId),{method:'POST'});$('status').textContent='Stopping after the current advisor…';$('stop').disabled=true;}catch{$('status').textContent='Could not stop. Please try again.';} };
-  $('edit-pitch').onclick=()=>{$('stop').disabled=false;prepare();};
+  $('edit-pitch').onclick=()=>{$('stop').disabled=false;prepare();$('pitch').focus({preventScroll:false});};
   prepare();
 })();
