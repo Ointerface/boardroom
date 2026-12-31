@@ -195,7 +195,7 @@ def test_coach_choices_rejected_before_quota(client, monkeypatch):
 
 def test_coach_labels_and_dropdown_markup(client):
     page=client.get("/try?mode=pitch").get_data(as_text=True)
-    assert "AI Pitch Coach" in page and "Inspired by Carl Jung" in page
+    assert "AI Pitch Coach" in page and 'Inspired by Carl <span class="jung-attribution">Jung' in page
     assert 'id="pitch-form">' in page
     for c,roles in pitch.COACHES.items():
         assert page.count(f'id="coach-{c}"')==1
@@ -280,5 +280,8 @@ def test_jung_asterisk_links_are_accessible_and_preserve_reference(client):
     page=client.get("/try?mode=pitch").text
     link='href="https://en.wikipedia.org/wiki/Psychological_Types" target="_blank" rel="noopener noreferrer" aria-label="Learn about Carl Jung’s psychological types">*</a>'
     assert page.count(link)==2
+    assert ".jung-attribution{white-space:nowrap}" in page
+    assert f'<span class="jung-attribution">Jung<a class="jung-asterisk" {link}</span>' in page
+    assert f'<span class="jung-attribution">Jung–inspired<a class="jung-asterisk" {link}</span>' in page
     assert 'Learn more about Carl Jung’s psychological types' in page
     assert 'not an official personality assessment' in page
