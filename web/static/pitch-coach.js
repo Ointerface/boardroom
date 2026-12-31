@@ -309,7 +309,7 @@
       const mic=await navigator.mediaDevices.getUserMedia({audio:true});
       if(gen!==practiceGeneration){mic.getTracks().forEach(t=>t.stop());return;}
       practiceStream=mic;
-      const mime=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported?.(t));
+      const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(t=>MediaRecorder.isTypeSupported?.(t));
       const rec=mime?new MediaRecorder(mic,{mimeType:mime}):new MediaRecorder(mic);
       practiceRecorder=rec; const chunks=[];
       rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
@@ -327,6 +327,7 @@
       practiceTimer=setTimeout(()=>{if(gen===practiceGeneration&&rec.state==='recording')rec.stop();},90000);
     }catch(err){if(gen===practiceGeneration){clearPractice();$('record-status').textContent='Could not access your microphone. Allow access in your browser settings, or practice aloud.';}}
   };
+  $('practice-audio').addEventListener('error',()=>{if(practiceUrl&&!$('practice-audio').hidden)$('record-status').textContent='This browser could not play the recording. Try recording again or use another browser.';});
   window.addEventListener?.('pagehide',clearPractice);
   if(config.uploadCsrf && $('choose-pitch-file')) {
     const fileInput=$('pitch-file'), status=$('upload-status');
