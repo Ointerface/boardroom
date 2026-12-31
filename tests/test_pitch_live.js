@@ -6,7 +6,7 @@ const vm=require('node:vm');
 const source=readFileSync('web/static/pitch-coach.js','utf8');
 function boot() {
   const colors=['red','yellow','green','blue'], els={}, listeners={}, requests=[], streams=[];
-  const node=()=>({hidden:false,value:'',textContent:'',children:[],style:{},dataset:{},classList:{toggle(){},add(){}},focus(){},setAttribute(k,v){this[k]=v;},replaceChildren(){this.children=[];},append(...children){this.children.push(...children);},addEventListener(k,f){this[k]=f;},querySelectorAll(){return []},pause(){},removeAttribute(){},load(){}});
+  const node=()=>({hidden:false,value:'',textContent:'',children:[],style:{},dataset:{},classList:{toggle(){},add(){}},focus(){this.focused=true;},scrollIntoView(){this.scrolled=true;},setAttribute(k,v){this[k]=v;},replaceChildren(){this.children=[];},append(...children){this.children.push(...children);},addEventListener(k,f){this[k]=f;},querySelectorAll(){return []},pause(){},removeAttribute(){},load(){}});
   const get=id=>els[id]??=node();
   const config={accountEnabled:false,uploadCsrf:'csrf',profileScope:'guest',publicGuest:true,used:0,free:1,colors:Object.fromEntries(colors.map(c=>[c,[c,'description']])),coaches:Object.fromEntries(colors.map(c=>[c,{one:['One','role']}]))};
   for(const c of colors)get('coach-'+c).value='one';
@@ -40,8 +40,17 @@ test('draft validation, genuine incoming coach cards, bounded iterative refineme
   assert.equal(a.get('pitch').value,draft);
   assert.equal(a.get('validation-feedback').hidden,false);
   assert.equal(a.streams.length,0);
+  assert.equal(a.get('start').textContent,'Edit My Pitch');
   await a.get('start').onclick();
-  assert.equal(a.get('original-text').textContent,draft);
+  assert.equal(a.requests.length,1);
+  assert.equal(a.get('pitch').focused,true);
+  assert.equal(a.get('pitch').scrolled,true);
+  assert.equal(a.get('pitch').value,draft);
+  const edited=draft+' Could we run a pilot?';a.get('pitch').value=edited;a.get('pitch').input();
+  assert.equal(a.get('start').textContent,'Improve My Pitch →');
+  await a.get('start').onclick();
+  assert.equal(a.get('original-text').textContent,edited);
+  assert.equal(a.requests[1][1].pitch.validation_override,false);
   assert.equal(a.get('pitch-wait').hidden,false);
   assert.equal(a.get('advisor-details').open,true);
   const stream=a.streams[0];
@@ -76,4 +85,15 @@ test('draft validation, genuine incoming coach cards, bounded iterative refineme
   a.leave();
   assert.equal(a.counts().tracksStopped,2);
   assert.equal(a.requests.length,requestCount);
+});
+
+test('explicit continue anyway starts unchanged draft with advisory override',async()=>{
+  const a=boot(),draft=a.get('pitch').value;
+  await a.get('start').onclick();
+  assert.equal(a.get('start').textContent,'Edit My Pitch');
+  await a.get('continue-anyway').onclick();
+  assert.equal(a.requests.length,2);
+  assert.equal(a.requests[1][1].pitch.validation_override,true);
+  assert.equal(a.requests[1][1].pitch.text,draft);
+  assert.equal(a.get('original-text').textContent,draft);
 });

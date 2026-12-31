@@ -362,14 +362,34 @@
       // Never overwrite a typed or dictated pitch without a deliberate choice.
       if(pitch.value.trim()&&!window.confirm('Replace your current pitch with this extracted text?'))return;
       pitch.value=text.slice(0,1400);
+      if(validationDraft!==null && pitch.value.trim()!==validationDraft)clearValidation();
       if(text.length>1400){status.hidden=false;status.textContent='The selected text was shortened to 1,400 characters. Edit it before coaching.';}
       pitch.focus();
     };
   }
-  $('start').onclick=async()=>{
+  let validationDraft=null;
+  function clearValidation() {
+    validationDraft=null;$('validation-feedback').hidden=true;$('form-error').hidden=true;
+    $('start').textContent='Improve My Pitch →';
+  }
+  function editValidationDraft() {
+    const field=$('pitch');
+    field.focus({preventScroll:true});
+    field.scrollIntoView?.({block:'center',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  }
+  $('pitch').addEventListener('input',()=>{if(validationDraft!==null && $('pitch').value.trim()!==validationDraft)clearValidation();});
+  $('start').onclick=()=>{
+    if(validationDraft!==null && $('pitch').value.trim()===validationDraft){editValidationDraft();return;}
+    return startPitch(false);
+  };
+  $('continue-anyway').onclick=()=>{
+    if(validationDraft!==null && $('pitch').value.trim()===validationDraft)return startPitch(true);
+  };
+  async function startPitch(override) {
+    if(busy)return;
     if(typeof window!=='undefined' && typeof window.vbStop==='function')window.vbStop();
     const text=$('pitch').value.trim();
-    $('form-error').hidden=true;$('validation-feedback').hidden=true;if($('trial-help'))$('trial-help').hidden=true;
+    clearValidation();if($('trial-help'))$('trial-help').hidden=true;
     if(!text)return formError('Enter your elevator pitch first.');
     const audienceContext=($('audience-context')?.value||'').trim();
     if(audienceContext.length>200)return formError('Please keep optional audience details under 200 characters.');
@@ -382,13 +402,13 @@
     try {
       const token=await (typeof window !== "undefined" ? window.pitchAccount : null)?.token();
       const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;
-      const response=await fetch('/api/start',{method:'POST',headers,body:JSON.stringify({mode:'pitch',pitch:{text,audience:$('audience').value,audience_context:audienceContext,style:$('style').value,scores,coaches:selected}})});
+      const response=await fetch('/api/start',{method:'POST',headers,body:JSON.stringify({mode:'pitch',pitch:{text,audience:$('audience').value,audience_context:audienceContext,style:$('style').value,scores,coaches:selected,validation_override:override}})});
       const data=await response.json();
       if(!response.ok){
         let message=data.error||'Unable to start.';
         if(data.limit&&data.retry_at){try{message+=' Available again: '+new Date(data.retry_at*1000).toLocaleString()+'.';}catch{}}
         formError(message,!!data.limit);
-        if(response.status===422&&data.guidance){$('validation-guidance').textContent=data.guidance;$('validation-example').textContent=data.example||'';$('validation-feedback').hidden=false;$('pitch').focus();}
+        if(response.status===422&&data.guidance){validationDraft=text;$('validation-guidance').textContent=data.guidance;$('validation-example').textContent=data.example||'';$('validation-feedback').hidden=false;$('start').textContent='Edit My Pitch';$('start').focus({preventScroll:true});}
         busy=false;$('start').disabled=false;return;
       }
       clearPractice();sessionId=data.session_id;consume();afterId=-1;streamFailures=0;refinementsLeft=5;refining=false;
@@ -399,7 +419,7 @@
       connectStream();
       $('result-title').focus({preventScroll:false});
     } catch(e){formError(e.message);busy=false;$('start').disabled=false;}
-  };
+  }
   $('stop').onclick=async()=>{try{await fetch('/api/stop/'+encodeURIComponent(sessionId),{method:'POST'});$('status').textContent='Stopping after the current advisor…';$('stop').disabled=true;}catch{$('status').textContent='Could not stop. Please try again.';} };
   $('edit-pitch').onclick=()=>{clearPractice();if(typeof window.vbStop==='function')window.vbStop();$('stop').disabled=false;sessionId=null;prepare();$('pitch').focus({preventScroll:false});};
   prepare();
