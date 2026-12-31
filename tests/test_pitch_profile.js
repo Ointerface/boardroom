@@ -100,7 +100,7 @@ test('verified profile saves only on explicit action; signing out clears account
 });
 
 test('stale guest cookie does not stop the server request; reason shown without sign-in',async()=>{
-  const a=boot(store(),'guest',store(),false,null,1,{ok:false,json:async()=>({error:'Someone on your network started a trial.',limit:true,retry_at:200000})});
+  const a=boot(store(),'guest',store(),false,null,1,{ok:false,json:async()=>({error:'Your network has reached the limit of five free trials.',limit:true,retry_at:200000})});
   await a.get('start').onclick();assert.equal(a.sent().mode,'pitch');
-  assert.match(a.get('form-error').textContent,/Someone on your network/);assert.equal(a.get('trial-help').hidden,false);
+  assert.match(a.get('form-error').textContent,/Your network has reached the limit of five free trials/);assert.equal(a.get('trial-help').hidden,false);
 });

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 DAILY_CAP = 20
 GUEST_WINDOW = 30 * 86400
 IP_WINDOW = 86400
+IP_CAP = 5
 
 
 def digest(secret, value):
@@ -46,9 +47,15 @@ def reserve_with_reason(data_dir, guest, ip, secret, now=None):
         guest_row = db.execute("SELECT MAX(at) FROM trials WHERE guest = ?", (gid,)).fetchone()[0]
         if guest_row is not None:
             return Reservation(False, "guest", guest_row + GUEST_WINDOW + 1)
-        ip_row = db.execute("SELECT MAX(at) FROM trials WHERE ip = ? AND at >= ?", (net, now - IP_WINDOW)).fetchone()[0]
+        # The fifth-most-recent active reservation determines when there will
+        # be fewer than five active trials on this network, even if old data
+        # contains more than the current cap. The write lock covers the check.
+        ip_row = db.execute(
+            "SELECT at FROM trials WHERE ip = ? AND at >= ? ORDER BY at DESC LIMIT 1 OFFSET ?",
+            (net, now - IP_WINDOW, IP_CAP - 1),
+        ).fetchone()
         if ip_row is not None:
-            return Reservation(False, "network", ip_row + IP_WINDOW + 1)
+            return Reservation(False, "network", ip_row[0] + IP_WINDOW + 1)
         if db.execute("SELECT COUNT(*) FROM trials WHERE day = ?", (day,)).fetchone()[0] >= DAILY_CAP:
             return Reservation(False, "daily", (day + 1) * 86400)
         row = db.execute("INSERT INTO trials VALUES (?, ?, ?, ?)", (gid, net, now, day))

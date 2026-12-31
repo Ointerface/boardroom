@@ -300,13 +300,22 @@ def test_stale_cookie_does_not_block_fresh_server_eligible_guest(client, monkeyp
     assert client.post("/api/start",json=payload()).status_code==200
     second=client.post("/api/start",json=payload())
     assert second.status_code==403 and second.json["reason"]=="guest"
+    for _ in range(4):
+        other=demo.app.test_client()
+        other.get("/try?mode=pitch")
+        # Simulate a new minute: the independent request rate limiter is
+        # unchanged and its elapsed window must not mask the network quota.
+        demo._rate_limits.clear()
+        assert other.post("/api/start",json=payload()).status_code==200
     other=demo.app.test_client()
     other.get("/try?mode=pitch")
+    demo._rate_limits.clear()
     network=other.post("/api/start",json=payload())
     assert network.status_code==403 and network.json["reason"]=="network"
+    assert "five free trials" in network.json["error"]
 
 
-@pytest.mark.parametrize("reason,phrase",[("guest","already started"),("network","Someone on your network"),("daily","shared free AI trial capacity")])
+@pytest.mark.parametrize("reason,phrase",[("guest","already started"),("network","Your network has reached the limit of five free trials"),("daily","shared free AI trial capacity")])
 def test_guest_denial_explains_reason_and_reset(client,monkeypatch,reason,phrase):
     monkeypatch.setattr(demo.public_trial,"reserve_with_reason",lambda *a: demo.public_trial.Reservation(False,reason,200000))
     client.get("/try?mode=pitch")
