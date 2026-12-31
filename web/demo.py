@@ -1185,7 +1185,7 @@ def start_conversation():
             if is_pitch:
                 messages = {
                     "guest": "This browser has already started a free AI coaching or business-question trial. Your trial refreshes after 30 days.",
-                    "network": "Someone on your network has already started a free trial in the past 24 hours. Please try again when that limit resets.",
+                    "network": "Your network has reached the limit of five free trials in the past 24 hours. Please try again when a network trial becomes available.",
                     "daily": "Today's shared free AI trial capacity has been reached. Please try again tomorrow (UTC).",
                 }
                 return jsonify({"error": messages.get(reservation.reason, "The free trial is currently unavailable. Please try again later."), "limit": True, "reason": reservation.reason, "retry_at": reservation.retry_at}), 403
