@@ -174,7 +174,7 @@
     try{return Number(localStorage.getItem('boardroom_questions_used'))||0;}catch{return 0;}
   }
   function consume() { if(used!==null) used++; else try{localStorage.setItem('boardroom_questions_used',String(count()+1));}catch{} }
-  function formError(s) {$('form-error').textContent=s;$('form-error').hidden=false;}
+  function formError(s,limit=false) {$('form-error').textContent=s;$('form-error').hidden=false;if($('trial-help'))$('trial-help').hidden=!limit;}
   function finish(message) {
     if(source)source.close(); source=null; busy=false;
     $('status').textContent=message; $('stop').hidden=true; $('edit-pitch').hidden=false; $('start').disabled=false;
@@ -249,9 +249,11 @@
   $('start').onclick=async()=>{
     if(typeof window!=='undefined' && typeof window.vbStop==='function')window.vbStop();
     const text=$('pitch').value.trim();
-    $('form-error').hidden=true;
+    $('form-error').hidden=true;if($('trial-help'))$('trial-help').hidden=true;
     if(!text)return formError('Enter your elevator pitch first.');
-    if(!config.unlimited&&config.free>0&&count()>=config.free)return formError('You have used your free coaching sessions.');
+    // Guest eligibility is always determined by the server ledger, not an old
+    // browser flag or a prior unsuccessful response. Never block before asking.
+    if(!config.publicGuest&&!config.unlimited&&config.free>0&&count()>=config.free)return formError('You have reached the free limit for this browser or access code.',true);
     if(busy)return;
     busy=true;$('start').disabled=true;
     selected=Object.fromEntries(colors.map(c=>[c,$('coach-'+c).value]));
@@ -260,7 +262,11 @@
       const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;
       const response=await fetch('/api/start',{method:'POST',headers,body:JSON.stringify({mode:'pitch',pitch:{text,audience:$('audience').value,style:$('style').value,scores,coaches:selected}})});
       const data=await response.json();
-      if(!response.ok)throw Error(data.error||'Unable to start.');
+      if(!response.ok){
+        let message=data.error||'Unable to start.';
+        if(data.limit&&data.retry_at){try{message+=' Available again: '+new Date(data.retry_at*1000).toLocaleString()+'.';}catch{}}
+        formError(message,!!data.limit);busy=false;$('start').disabled=false;return;
+      }
       sessionId=data.session_id;consume();
       show('coaching');$('result-title').textContent='Your advisors are working';$('report').hidden=true;$('stop').hidden=false;$('edit-pitch').hidden=true;
       for(const c of colors){$('advisor-label-'+c).textContent=c[0].toUpperCase()+c.slice(1)+' · '+coachName(c);$('advisor-'+c).querySelector('p').textContent='Waiting to speak…';}

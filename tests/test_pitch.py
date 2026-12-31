@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from web import demo, pitch
+from web.public_trial import reserve_with_reason as real_reserve
 
 
 @pytest.fixture
@@ -16,7 +17,7 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setenv("OPENAI_API_KEY", "fake")
     monkeypatch.setenv("GEMINI_API_KEY", "fake")
     monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: SimpleNamespace(start=lambda: None))
-    monkeypatch.setattr(demo.public_trial, "reserve", lambda *a: True)
+    monkeypatch.setattr(demo.public_trial, "reserve_with_reason", lambda *a: demo.public_trial.Reservation(True))
     demo._sessions.clear()
     demo._rate_limits.clear()
     demo.app.config.update(TESTING=True, SESSION_COOKIE_SECURE=False)
@@ -54,7 +55,7 @@ def test_entry_routes_preserve_business_question(client):
 
 def test_pitch_uses_public_quota_and_budget(client, monkeypatch):
     calls = []
-    monkeypatch.setattr(demo.public_trial, "reserve", lambda *a: calls.append(a) or len(calls) == 1)
+    monkeypatch.setattr(demo.public_trial, "reserve_with_reason", lambda *a: calls.append(a) or demo.public_trial.Reservation(len(calls) == 1, "guest"))
     client.get("/try?mode=pitch")
     response = client.post("/api/start", json=payload())
     assert response.status_code == 200, response.json
@@ -75,14 +76,14 @@ def test_pitch_uses_public_quota_and_budget(client, monkeypatch):
     {"scores": {"red": 20}}, {"scores": {"red": True, "green": 5, "blue": 5, "yellow": 9}},
 ])
 def test_invalid_does_not_consume_quota(client, monkeypatch, bad):
-    monkeypatch.setattr(demo.public_trial, "reserve", lambda *a: pytest.fail("spent quota on invalid pitch"))
+    monkeypatch.setattr(demo.public_trial, "reserve_with_reason", lambda *a: pytest.fail("spent quota on invalid pitch"))
     client.get("/try?mode=pitch")
     assert client.post("/api/start", json=payload(**bad)).status_code == 400
 
 
 def test_limit_requires_four_turns(client, monkeypatch):
     monkeypatch.setenv("BOARDROOM_SETTINGS", json.dumps({"rounds": 1,"free_seats": 3}))
-    monkeypatch.setattr(demo.public_trial, "reserve", lambda *a: pytest.fail("spent quota for over-budget board"))
+    monkeypatch.setattr(demo.public_trial, "reserve_with_reason", lambda *a: pytest.fail("spent quota for over-budget board"))
     client.get("/try?mode=pitch")
     assert client.post("/api/start", json=payload()).status_code == 400
 
@@ -184,7 +185,7 @@ def test_default_coach_roles_and_custom_selection(client):
 
 
 def test_coach_choices_rejected_before_quota(client, monkeypatch):
-    monkeypatch.setattr(demo.public_trial, "reserve", lambda *a: pytest.fail("invalid coaches consumed quota"))
+    monkeypatch.setattr(demo.public_trial, "reserve_with_reason", lambda *a: pytest.fail("invalid coaches consumed quota"))
     client.get("/try?mode=pitch")
     for selected in (
         {"red":"analyst","yellow":"visionary","green":"connector","blue":"analyst"},
@@ -285,3 +286,50 @@ def test_jung_asterisk_links_are_accessible_and_preserve_reference(client):
     assert f'<span class="jung-attribution">Jung–inspired<a class="jung-asterisk" {link}</span>' in page
     assert 'Learn more about Carl Jung’s psychological types' in page
     assert 'not an official personality assessment' in page
+
+
+def test_stale_cookie_does_not_block_fresh_server_eligible_guest(client, monkeypatch, tmp_path):
+    # A fresh actual ledger decision must override the stale UI flag.
+    monkeypatch.setattr(demo.public_trial,"reserve_with_reason",real_reserve)
+    monkeypatch.setenv("DATA_DIR",str(tmp_path))
+    client.get("/try?mode=pitch")
+    with client.session_transaction() as cookie:
+        cookie["public_used"] = True
+    page=client.get("/try?mode=pitch").text
+    assert '"publicGuest": true' in page
+    assert client.post("/api/start",json=payload()).status_code==200
+    second=client.post("/api/start",json=payload())
+    assert second.status_code==403 and second.json["reason"]=="guest"
+    other=demo.app.test_client()
+    other.get("/try?mode=pitch")
+    network=other.post("/api/start",json=payload())
+    assert network.status_code==403 and network.json["reason"]=="network"
+
+
+@pytest.mark.parametrize("reason,phrase",[("guest","already started"),("network","Someone on your network"),("daily","shared free AI trial capacity")])
+def test_guest_denial_explains_reason_and_reset(client,monkeypatch,reason,phrase):
+    monkeypatch.setattr(demo.public_trial,"reserve_with_reason",lambda *a: demo.public_trial.Reservation(False,reason,200000))
+    client.get("/try?mode=pitch")
+    response=client.post("/api/start",json=payload())
+    assert response.status_code==403 and phrase in response.json["error"]
+    assert response.json["reason"]==reason and response.json["retry_at"]==200000
+    assert not demo._sessions
+
+
+def test_pre_provider_failure_releases_only_unattempted_trial(client,monkeypatch):
+    receipt=(1,"guest_hash","network_hash",100)
+    monkeypatch.setattr(demo.public_trial,"reserve_with_reason",lambda *a:demo.public_trial.Reservation(True,receipt=receipt))
+    released=[]
+    monkeypatch.setattr(demo.public_trial,"release_before_attempt",lambda path,r: released.append(r))
+    def fail_start(): raise RuntimeError("thread unavailable")
+    monkeypatch.setattr(demo.threading,"Thread",lambda *a,**k:SimpleNamespace(start=fail_start))
+    client.get("/try?mode=pitch")
+    r=client.post("/api/start",json=payload())
+    assert r.status_code==503 and released==[receipt]
+    assert not demo._sessions
+    meeting={"trial_receipt":receipt,"trial_data_dir":"/tmp","model_attempted":True}
+    demo._release_unattempted_trial(meeting)
+    assert released==[receipt]
+    meeting={"trial_receipt":receipt,"trial_data_dir":"/tmp"}
+    demo._release_unattempted_trial(meeting)
+    assert released==[receipt,receipt]
