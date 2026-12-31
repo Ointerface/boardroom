@@ -529,10 +529,14 @@ def test_ces_clinic_request_and_seasonal_expiry(client, monkeypatch):
     assert "no reservation or charge is made" in html
     assert 'id="trial-help" hidden' in html and 'id="refine-booking" hidden' in html
     assert 'id="result-clinic-title"' in html and 'id="quota-clinic-title"' in html
+    assert html.count('class="ces-coach-link" href="https://www.ointerface.com/#about" target="_blank" rel="noopener noreferrer"') == 2
+    assert html.count('Meet Your Coach · Raj Oswal') == 4
+    assert html.index('class="ces-clinic-cta"') < html.index('class="ces-coach-link"')
     assert "CES Pitch Clinic" not in client.get("/try").text
     monkeypatch.setattr(demo,"_ces_pitch_clinic",lambda:helper(datetime.date(2027,1,9)))
     expired=client.get("/try?mode=pitch").text
     assert "CES Pitch Clinic" not in expired and "Book a free call with O’Interface" in expired
+    assert 'class="ces-coach-link"' not in expired
 
 
 def test_ces_clinic_configured_dedicated_url_or_safe_fallback(client, monkeypatch):
@@ -548,6 +552,7 @@ def test_ces_clinic_configured_dedicated_url_or_safe_fallback(client, monkeypatc
     monkeypatch.setattr(demo,"_ces_pitch_clinic",lambda:helper(datetime.date(2027,1,4)))
     html=client.get("/try?mode=pitch").text
     assert "Book &amp; Pay $250" in html and url in html
+    assert html.count('class="ces-coach-link" href="https://www.ointerface.com/#about"') == 2
     assert "Request My CES Pitch Clinic" not in html
     assert "Choose an available appointment and pay securely through Stripe" in html
     assert demo.POWER_HOUR_URL.endswith("/ai-power-hour-video")
