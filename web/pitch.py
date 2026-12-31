@@ -81,7 +81,7 @@ def validate(data):
     if not isinstance(text, str) or not text.strip() or len(text.strip()) > 1400:
         raise ValueError("Please enter a pitch of 1–1,400 characters.")
     role, style = data.get("audience"), data.get("style")
-    if role not in ("investor", "customer", "partner", "other"):
+    if role not in ("investor", "customer", "distributor", "partner", "other"):
         raise ValueError("Choose whom you are meeting.")
     if style not in ("all", *COLORS):
         raise ValueError("Choose a communication preference or All four.")
@@ -122,7 +122,7 @@ def meeting(data, available, budget):
     return topic, seats, rounds
 
 
-def parse_summary(content):
+def parse_summary(content, transcript=""):
     try:
         raw = json.loads(re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", content, flags=re.I))
         if not isinstance(raw, dict):
@@ -139,7 +139,36 @@ def parse_summary(content):
         versions = {key: clean(versions.get(key), 1000) for key in COLORS}
         if not pitch or not next_step or not coaching or not all(coaching) or not all(versions.values()):
             return None
-        return {"pitch": pitch, "coaching": coaching, "versions": versions, "next_step": next_step}
+        result = {"pitch": pitch, "coaching": coaching, "versions": versions, "next_step": next_step}
+        # Optional evidence must be genuinely present in a coach response, not
+        # synthesized as an unsupported attribution. Missing fields never cause
+        # another paid summary attempt or prevent a usable improved pitch.
+        normalized = " ".join(transcript.split())
+        def grounded(item, label):
+            if not isinstance(item, dict):
+                return None
+            text = clean(item.get(label), 240)
+            quote = clean(item.get("quote"), 300)
+            q = " ".join(quote.split())
+            if not text or len(q) < 12 or q not in normalized:
+                return None
+            return {label: text, "quote": quote}
+        objection = grounded(raw.get("objection"), "question")
+        if objection:
+            result["objection"] = objection
+        strengths = raw.get("strengths")
+        if isinstance(strengths, list):
+            checked = []
+            for item in strengths[:3]:
+                value = grounded(item, "point")
+                if value and not any(v["quote"] == value["quote"] or v["point"] == value["point"] for v in checked):
+                    checked.append(value)
+            if checked:
+                result["strengths"] = checked
+        improvement = grounded(raw.get("improvement"), "point")
+        if improvement:
+            result["improvement"] = improvement
+        return result
     except (ValueError, TypeError):
         return None
 
@@ -162,6 +191,7 @@ def pitch_feedback(text, audience):
     examples = {
         "investor": "We help [customer] solve [problem] with [product]. Could we discuss [next step]?",
         "customer": "We help [type of customer] solve [their problem] with [solution]. Could we [next step]?",
+        "distributor": "We offer [product] for [market]. Our distribution proposition is [benefit]. Could we [next step]?",
         "partner": "We offer [product] to [audience]. Together, we could [mutual benefit]. Could we [next step]?",
         "other": "I help [audience] with [problem] using [solution]. Could we [next step]?",
     }
@@ -177,6 +207,7 @@ REFINEMENTS = {
     "detail": "Add useful detail only from the supplied original facts. Do not invent details.",
     "shorter": "Make it a concise, natural 15–30 second spoken pitch.",
     "conversational": "Make it warmer and more conversational, as if speaking to a person.",
+    "challenge": "Address the verified coach objection using the user’s answer as additional unverified user-supplied facts. Preserve the original pitch and do not invent proof, claims or commitments. If the answer is inadequate, acknowledge the gap honestly or use a placeholder.",
     "custom": "Apply the user's requested delivery or wording preference only; keep the original facts.",
 }
 
@@ -186,9 +217,9 @@ def refinement_request(data):
         raise ValueError("Choose a refinement option.")
     choice = data["choice"]
     custom = data.get("custom", "")
-    if not isinstance(custom, str) or len(custom.strip()) > 300 or (choice == "custom" and not custom.strip()):
+    if not isinstance(custom, str) or len(custom.strip()) > 300 or (choice in ("custom", "challenge") and not custom.strip()):
         raise ValueError("Enter a custom instruction of 1–300 characters.")
-    if choice != "custom" and custom.strip():
+    if choice not in ("custom", "challenge") and custom.strip():
         raise ValueError("Custom instructions require the Custom option.")
     return REFINEMENTS[choice], custom.strip()
 
