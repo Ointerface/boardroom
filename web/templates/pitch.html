@@ -1,5 +1,32 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Pitch Coach | O’Interface</title>
+<script id="pitch-handoff">
+/* One-time handoff from the public homepage. Fragments never go to the
+   server; clear this one before loading any other resources or scripts. */
+(() => {
+  'use strict';
+  const hash = location.hash;
+  if (!hash) return;
+  const clean = location.pathname + location.search;
+  try { history.replaceState(null, '', clean); }
+  catch { location.replace(clean); return; }
+  if (!hash.startsWith('#pitch=') || hash.length > 7 + 1400 * 9) return;
+  const encoded = hash.slice(7);
+  if (!encoded) return;
+  let text;
+  try {
+    text = decodeURIComponent(encoded);
+    if (encodeURIComponent(text) !== encoded) return;
+  } catch { return; }
+  if (!text.trim() || text.length > 1400) return;
+  document.addEventListener('DOMContentLoaded', () => {
+    const field = document.getElementById('pitch');
+    // Never silently overwrite typing and never start coaching.
+    if (field && !field.value) field.value = text;
+    text = '';
+  }, { once: true });
+})();
+</script>
 <style>
 :root{color-scheme:dark;--bg:#0c1420;--card:#152335;--line:#344b60;--text:#f3f7fd;--muted:#adbed1;--accent:#7ed5f3;--red:#f1868b;--yellow:#eac475;--green:#8bceb0;--blue:#8fb6ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,sans-serif}header{border-bottom:1px solid var(--line);padding:16px max(20px,calc((100vw - 950px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}header img{height:34px;vertical-align:middle;margin-right:8px}header nav{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:flex-end}header a,.link{color:var(--accent);text-decoration:none}main{max-width:950px;margin:auto;padding:42px 18px 65px}h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.1;margin:8px 0 16px;letter-spacing:-.04em}h2{font-size:1.5rem;line-height:1.25;margin:0 0 14px}p{margin:0 0 16px;color:var(--muted)}.eyebrow{letter-spacing:.15em;font-weight:700;color:var(--accent);font-size:.75rem;text-transform:uppercase}.lead{font-size:1.12rem;max-width:700px}.lenses,.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:22px 0}.lens,.advisor{border:1px solid var(--line);border-top:3px solid var(--color);background:#142231;border-radius:11px;padding:13px}.lens strong,.advisor strong{color:var(--color)}.red{--color:var(--red)}.yellow{--color:var(--yellow)}.green{--color:var(--green)}.blue{--color:var(--blue)}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,32px);margin-top:20px}.steps{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0}.steps span{padding:5px 12px;border:1px solid var(--line);border-radius:99px;color:var(--muted);font-size:.9rem}.steps .active{background:#203a50;color:var(--accent);border-color:#6797b7}button,select,textarea{font:inherit;font-size:1rem}button{cursor:pointer;border:1px solid #4b657d;border-radius:9px;background:#182b3e;color:var(--text);padding:13px 16px;min-height:46px;font-weight:650}button:hover,button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button:disabled{opacity:.5;cursor:not-allowed}.primary{background:linear-gradient(105deg,#80d9f2,#71a6f5);color:#08121d;border:0}.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:18px}.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}.choices button{text-align:left}.choices button[aria-pressed=true]{border:2px solid var(--accent);background:#26445d}progress{width:100%;height:9px;margin:10px 0 20px;accent-color:var(--accent)}.small{font-size:.86rem;color:var(--muted)}label{display:block;font-weight:650;margin:14px 0 7px}select,textarea{width:100%;padding:12px;border:1px solid #52758f;background:#0c1624;color:var(--text);border-radius:9px}textarea{resize:vertical;min-height:145px;box-shadow:0 0 14px #7ed5f31b}select{min-height:46px}.profile{display:grid;grid-template-columns:1fr 1fr;gap:14px}.bar{border-radius:4px;background:#233648;height:7px;margin-top:5px;overflow:hidden}.bar span{display:block;background:var(--color);height:100%}.report{white-space:pre-wrap;overflow-wrap:anywhere}.variant{border-left:3px solid var(--color);padding:15px;margin:12px 0;background:#101d2c;border-radius:8px}.variant strong{color:var(--color)}.variant p{color:var(--text);margin:10px 0}.selected-variant{outline:2px solid var(--color)}.advisor{grid-column:span 2}.advisor p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}.error{color:#ffafaf}footer{color:var(--muted);font-size:.85rem;margin-top:28px}a:focus-visible{outline:2px solid var(--accent)}[hidden]{display:none!important}@media(max-width:600px){header{padding:12px 16px;font-size:.85rem}header img{height:28px}main{padding-top:26px}.lenses{grid-template-columns:1fr 1fr}.choices{grid-template-columns:1fr}.advisor{grid-column:span 4}.actions .primary{width:100%}.steps span{font-size:.8rem;padding:4px 8px}}
 /* Generous touch targets and native dropdowns. One color stays in each seat. */

@@ -263,3 +263,13 @@ def test_jung_reference_is_optional_external_link(client):
     assert "Learn more about Carl Jung’s psychological types" in page
     assert "not an official personality assessment, clinically validated diagnosis" in page
     assert "Take the Assessment" in page and 'id="pitch-form">' in page
+
+
+
+def test_homepage_pitch_handoff_is_only_on_pitch_mode(client):
+    pitch_page=client.get("/try?mode=pitch").text
+    assert '<script id="pitch-handoff">' in pitch_page
+    assert pitch_page.index('id="pitch-handoff"') < pitch_page.index('<style>')
+    assert "history.replaceState(null, '', clean)" in pitch_page
+    assert "field.value = text" in pitch_page
+    assert "pitch-handoff" not in client.get("/try").text
