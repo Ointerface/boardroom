@@ -141,3 +141,63 @@ def parse_summary(content):
         return {"pitch": pitch, "coaching": coaching, "versions": versions, "next_step": next_step}
     except (ValueError, TypeError):
         return None
+
+
+# Conservative preflight: help obvious goals and fragments without spending a
+# trial or making an extra provider request. Ambiguous but substantive drafts
+# are deliberately accepted so a short, unconventional pitch isn't penalized.
+def pitch_feedback(text, audience):
+    compact = " ".join(text.strip().split())
+    words = re.findall(r"\b[\w'-]+\b", compact)
+    # A goal directed at the coach, rather than words directed at the audience.
+    goal = re.match(r"(?i)^\s*(?:please\s+)?(?:i (?:want|need|would like|am trying|am looking) to (?:pitch|sell|raise|get|find|meet|convince|present|introduce|improve|practice|create|write|make)|i (?:want|need|would like) (?:an? |my |the |some )?(?:pitch|elevator pitch|help|investment|funding|investors|customers)|help me (?:pitch|sell|raise|write|create|improve|prepare|practice|convince|present)|(?:write|create|improve|give me|make me|draft) (?:an? |my |the )?(?:pitch|elevator pitch)|how (?:do|can|should) i (?:pitch|sell|raise|convince|introduce|present))\b", compact)
+    # A subsequent actual offer/problem/benefit makes even a goal-led draft useful.
+    offer = re.search(r"(?i)\b(?:we|i|our (?:company|product|service|team)|my (?:company|product|service|team))\s+(?:help|build|make|provide|offer|sell|deliver|develop|create|run|have|are|is|specialize|work|partner|design|connect|solve|reduce|enable|support)\b", compact)
+    unclear = len(words) < 3 or (len(words) <= 8 and len(set(w.casefold() for w in words)) < 3)
+    if not goal and not unclear:
+        return None
+    if goal and offer:
+        return None
+    examples = {
+        "investor": "We help [customer] solve [problem] with [product]. Our opportunity is [what makes it valuable]. I'm looking for [specific next step].",
+        "customer": "We help [type of customer] solve [their problem] with [product or service]. The benefit is [real outcome]. Could we [specific next step]?",
+        "partner": "We offer [product or service] to [audience]. Together, we could [mutual benefit]. Would you be open to [specific next step]?",
+        "other": "I help [audience] with [problem] using [product or service]. What makes it valuable is [real benefit]. I'd like to [specific next step].",
+    }
+    return {
+        "error": "That sounds like your goal, rather than the pitch itself." if goal else "Your draft is a little too unclear to coach yet.",
+        "guidance": "A pitch is what you would actually say to the person: what you do, who it helps, why it matters, and what you'd like them to do next. Try again using your own facts.",
+        "example": examples.get(audience, examples["other"]),
+    }
+
+
+REFINEMENTS = {
+    "simpler": "Use simpler, everyday words. Remove jargon; preserve the meaning.",
+    "detail": "Add useful detail only from the supplied original facts. Do not invent details.",
+    "shorter": "Make it a concise, natural 15–30 second spoken pitch.",
+    "conversational": "Make it warmer and more conversational, as if speaking to a person.",
+    "custom": "Apply the user's requested delivery or wording preference only; keep the original facts.",
+}
+
+
+def refinement_request(data):
+    if not isinstance(data, dict) or not isinstance(data.get("choice"), str) or data["choice"] not in REFINEMENTS:
+        raise ValueError("Choose a refinement option.")
+    choice = data["choice"]
+    custom = data.get("custom", "")
+    if not isinstance(custom, str) or len(custom.strip()) > 300 or (choice == "custom" and not custom.strip()):
+        raise ValueError("Enter a custom instruction of 1–300 characters.")
+    if choice != "custom" and custom.strip():
+        raise ValueError("Custom instructions require the Custom option.")
+    return REFINEMENTS[choice], custom.strip()
+
+
+def parse_refinement(content):
+    try:
+        raw = json.loads(re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", content, flags=re.I))
+        if not isinstance(raw, dict) or not isinstance(raw.get("pitch"), str):
+            return None
+        value = raw["pitch"].strip()
+        return value if 1 <= len(value) <= 1500 else None
+    except (TypeError, ValueError):
+        return None

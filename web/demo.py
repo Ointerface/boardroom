@@ -194,7 +194,7 @@ def require_password():
     if (request.endpoint == "index" and request.args.get("mode", "pitch") == "pitch"
             and os.getenv("PUBLIC_TRIAL_ENABLED", "1") != "0"):
         return None
-    if os.getenv("PUBLIC_TRIAL_ENABLED", "1") != "0" and _public_guest() and request.endpoint in ("start_conversation", "stream", "stop_conversation", "rate_meeting", "beta_feedback", "email_report", "extract_pitch_file"):
+    if os.getenv("PUBLIC_TRIAL_ENABLED", "1") != "0" and _public_guest() and request.endpoint in ("start_conversation", "stream", "stop_conversation", "rate_meeting", "beta_feedback", "email_report", "extract_pitch_file", "refine_pitch"):
         return None
     if request.path.startswith("/api/"):
         return jsonify({"error": "Please sign in with the beta password."}), 401
@@ -656,7 +656,7 @@ def _run_conversation(session_id: str, session: Dict[str, Any]):
     try:
         loop.run_until_complete(_async_conversation(session_id, session))
     except Exception as exc:
-        session["event_queue"].put({"type": "error", "message": str(exc)})
+        session["event_queue"].put({"type": "error", "message": "Coaching could not finish. Please try again." if session.get("mode") == "pitch" else str(exc)})
     finally:
         _release_unattempted_trial(session)
         session["event_queue"].put({"type": "done"})
@@ -743,7 +743,7 @@ def _parse_summary(text: str, question: str = "", today: Optional["datetime.date
 SUMMARY_WAIT_SECONDS = int(os.getenv("SUMMARY_WAIT_SECONDS", "60"))
 
 
-async def _write_summary(chair, transcript: str, event_queue: Queue, backups=(), pitch=False) -> None:
+async def _write_summary(chair, transcript: str, event_queue: Queue, backups=(), pitch=False) -> Optional[Dict]:
     """The first board member writes the recommendation. If that AI is slow or
     fails, the next AI on the board writes it instead, so the meeting never hangs."""
     writers = [chair] + [a for a in backups if a is not chair]
@@ -776,6 +776,7 @@ async def _write_summary(chair, transcript: str, event_queue: Queue, backups=(),
     if data is None:
         data = {"recommendation": _strip_markers(content)[:1200], "agreed": [], "watch_out": "", "next_steps": []}
     event_queue.put({"type": "summary", "agent": chair.agent_name, "data": data})
+    return data
 
 
 def _strip_markers(text: str) -> str:
@@ -825,6 +826,7 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
                 api_key=key,
             )
             ag.role, ag.role_brief = seat["role"], seat["brief"]
+            ag.pitch_mode = is_pitch
             ag.contrarian = seat.get("contrarian", "")
             ag.audience = session.get("audience") or ""
             ag.knowledge = session.get("knowledge") or ""
@@ -852,6 +854,7 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
     from agents.base import TurnMetadata
 
     transcript = []
+    successful_agents = []
     total_turns = rounds * len(agents)
     stopped = False
     for turn in range(total_turns):
@@ -869,11 +872,20 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
             session["model_attempted"] = True
             content, tokens, response_time = await current.generate_response()
         except Exception as exc:
+            if is_pitch:
+                event_queue.put({"type": "coach_error", "seat": turn % len(agents), "agent": current.agent_name, "round": round_no, "message": "This coach could not respond. The other coaches can continue."})
+                continue
             event_queue.put({"type": "error", "message": f"{current.agent_name} couldn't answer just now. Please try again."})
             logger.warning("agent error %s: %s", type(exc).__name__, str(exc)[:300])
             stopped = True
             break
-        content = _strip_markers(content) or "(no reply)"
+        content = _strip_markers(content)
+        if is_pitch and not content:
+            event_queue.put({"type": "coach_error", "seat": turn % len(agents), "agent": current.agent_name, "round": round_no, "message": "This coach returned no feedback. The other coaches can continue."})
+            continue
+        content = content or "(no reply)"
+        if is_pitch and current not in successful_agents:
+            successful_agents.append(current)
         content = persona_lib.with_closing(content, seats[agents.index(current)].get("closing", ""))
         current.recent_responses.append(content)
         meta = TurnMetadata(
@@ -901,7 +913,12 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
     if not stopped:
         await queue.mark_terminated("all_rounds_complete")
         if session.get("mode") == "pitch":
-            await _write_summary(agents[0], "\n\n".join(transcript), event_queue, backups=agents[1:], pitch=True)
+            if transcript:
+                feedback = await _write_summary(successful_agents[0], "\n\n".join(transcript), event_queue, backups=successful_agents[1:], pitch=True)
+                if feedback and feedback.get("pitch"):
+                    session["pitch_summary"] = feedback["pitch"]
+            else:
+                event_queue.put({"type": "summary_error", "message": "None of the coaches responded. No improved pitch was generated."})
         else:
             await _write_summary(agents[0], "\n\n".join(transcript), event_queue, backups=agents[1:])
 
@@ -1148,6 +1165,10 @@ def start_conversation():
             return jsonify({"error": "Pitch Coach uses only your pitch and optional profile."}), 400
         try:
             topic, board_seats, rounds = pitch_lib.meeting(data.get("pitch"), seats, _free_seats(current) * current["rounds"])
+            pitch_text, pitch_audience, _, _, _ = pitch_lib.validate(data["pitch"])
+            feedback = pitch_lib.pitch_feedback(pitch_text, pitch_audience)
+            if feedback:
+                return jsonify(feedback), 422
         except (ValueError, TypeError) as exc:
             return jsonify({"error": str(exc)}), 400
     else:
@@ -1255,6 +1276,78 @@ def _knowledge_owner() -> str:
         owner = uuid.uuid4().hex
         session["knowledge_owner"] = owner
     return owner
+
+
+# Refinements can only use a completed, owner-bound Pitch Coach result.
+# At most five attempted provider requests per meeting (one at a time),
+# including failures, and two concurrent requests across the server. Existing
+# per-IP limits still apply; each attempt is a single rewrite, not another debate.
+PITCH_REFINE_LIMIT = 5
+_pitch_refine_lock = threading.Lock()
+_pitch_refine_slots = threading.BoundedSemaphore(2)
+
+
+async def _refine_pitch_once(meeting, instruction, custom):
+    import logging
+
+    logger = logging.getLogger("private_pitch_refine")
+    logger.handlers = [logging.NullHandler()]
+    logger.propagate = False
+    seat = meeting["seats"][0]
+    key = _env_key(seat["agent"])
+    if not key:
+        raise ValueError("Coach unavailable")
+    queue = SQLiteQueue(":memory:", logger)
+    ag = create_agent(agent_type=seat["agent"], queue=queue, logger=logger,
+                      topic=meeting["topic"], timeout=config.DEFAULT_TIMEOUT_MINUTES, api_key=key)
+    content, _ = await asyncio.wait_for(
+        ag.refine_pitch(meeting["topic"], meeting.get("pitch_revised", meeting["pitch_summary"]), instruction, custom),
+        timeout=40,
+    )
+    return pitch_lib.parse_refinement(content)
+
+
+@app.route("/api/pitch/refine/<session_id>", methods=["POST"])
+def refine_pitch(session_id):
+    csrf = str(session.get("csrf", ""))
+    if not csrf or not hmac.compare_digest(str(request.headers.get("X-Pitch-CSRF", "")), csrf):
+        return _account_json({"error": "Refresh the page before refining."}), 403
+    _cleanup_stale_sessions()
+    meeting = _sessions.get(session_id)
+    if (not meeting or meeting.get("mode") != "pitch" or meeting.get("owner") != _knowledge_owner()
+            or (_public_guest() and not _guest_owns(session_id))):
+        return _account_json({"error": "Coaching session not found or expired."}), 404
+    if not meeting.get("finished_at") or not meeting.get("pitch_summary"):
+        return _account_json({"error": "Wait until the improved pitch is ready."}), 409
+    try:
+        instruction, custom = pitch_lib.refinement_request(request.get_json(silent=True))
+    except (ValueError, TypeError) as exc:
+        return _account_json({"error": str(exc)}), 400
+    with _pitch_refine_lock:
+        remaining = PITCH_REFINE_LIMIT - meeting.get("refine_attempts", 0)
+        if remaining <= 0:
+            return _account_json({"error": "You have used all five refinements for this coaching session. Your latest pitch is still available to copy or practice.", "remaining": 0}), 409
+        if meeting.get("refine_busy"):
+            return _account_json({"error": "A refinement is already in progress.", "remaining": remaining}), 409
+        if not _check_rate_limit(request.remote_addr or "unknown"):
+            return _account_json({"error": "Please wait before refining your pitch."}), 429
+        if not _pitch_refine_slots.acquire(blocking=False):
+            return _account_json({"error": "Coaches are busy. Please try again shortly."}), 503
+        meeting["refine_busy"] = True
+        meeting["refine_attempts"] = meeting.get("refine_attempts", 0) + 1
+        remaining -= 1
+    try:
+        result = asyncio.run(_refine_pitch_once(meeting, instruction, custom))
+        if not result:
+            return _account_json({"error": "The refinement did not return usable text. Your improved pitch is unchanged.", "remaining": remaining}), 502
+        meeting["pitch_revised"] = result
+        return _account_json({"pitch": result, "remaining": remaining})
+    except Exception:
+        return _account_json({"error": "The coach could not refine your pitch. Your improved pitch is unchanged.", "remaining": remaining}), 502
+    finally:
+        with _pitch_refine_lock:
+            meeting["refine_busy"] = False
+            _pitch_refine_slots.release()
 
 
 # At most two short-lived document readers per server (separate from AI quota).

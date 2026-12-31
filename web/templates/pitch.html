@@ -53,8 +53,23 @@ main{padding-top:32px}h1{font-size:clamp(2rem,4.3vw,2.72rem)}.simple-fields{disp
 #advanced-options .lenses{margin:12px 0 22px}.refined-pitch{font-size:1.18rem;line-height:1.65;padding:18px;background:#0d1c2b;border-left:4px solid var(--accent);border-radius:9px;color:var(--text)}.practice-heading{font-size:1.14rem;margin:22px 0 6px}#start{min-width:min(100%,270px)}#report #copy-main{min-width:180px}
 @media(max-width:720px){.simple-fields{grid-template-columns:1fr;gap:22px}.simple-fields .audience-column{border-top:1px solid var(--line);padding-top:20px}.trial-notice{margin-top:9px}}
 @media(max-width:600px){main{padding-top:22px}.step-heading{font-size:1.28rem}.refined-pitch{font-size:1.08rem;padding:15px}.upload-compact button{width:auto}.lead{font-size:1.1rem}#start{width:100%}#report #copy-main{width:100%}}
+/* Live coaching, refinement and local rehearsal. */
+header nav a{white-space:nowrap;min-height:32px;display:inline-flex;align-items:center}
+@media(max-width:600px){header{align-items:flex-start;flex-wrap:wrap}header nav{justify-content:flex-start;gap:5px 16px;width:100%}}
+.pitch-wait{display:flex;align-items:center;gap:1.4rem;padding:18px 12px;margin:14px 0 22px;border:1px solid var(--line);border-radius:15px;background:#101d2c}
+.cube-scene{width:78px;height:78px;flex:none;perspective:440px;display:grid;place-items:center}
+.pitch-cube{position:relative;width:44px;height:44px;transform-style:preserve-3d;animation:pitch-cube-spin 5s linear infinite;transform:rotateX(-23deg) rotateY(36deg)}
+.pitch-cube span{position:absolute;inset:0;border:1px solid #fff7;border-radius:4px;box-shadow:inset 0 0 10px #fff3;opacity:.95}
+.pitch-cube span:nth-child(1){background:#ef626c;transform:translateZ(22px)}.pitch-cube span:nth-child(2){background:#ffc553;transform:rotateY(90deg) translateZ(22px)}.pitch-cube span:nth-child(3){background:#6adba5;transform:rotateY(180deg) translateZ(22px)}.pitch-cube span:nth-child(4){background:#5e9afa;transform:rotateY(-90deg) translateZ(22px)}.pitch-cube span:nth-child(5){background:#a592ef;transform:rotateX(90deg) translateZ(22px)}.pitch-cube span:nth-child(6){background:#66d9ef;transform:rotateX(-90deg) translateZ(22px)}
+@keyframes pitch-cube-spin{from{transform:rotateX(-23deg) rotateY(36deg)}to{transform:rotateX(-23deg) rotateY(396deg)}}
+@media(prefers-reduced-motion:reduce){.pitch-cube{animation:none}}
+.pitch-wait p{margin:4px 0 0}.original-pitch{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:14px 0}.original-pitch summary{font-weight:750;cursor:pointer;color:#d5e5f8}.original-pitch p{margin:10px 0;color:var(--text);max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#advisor-details{margin:14px 0 24px}#advisor-details summary{font-size:1.05rem}.advisor-status{font-size:.86rem;color:#c1d4e6;margin:6px 0 0}.advisor p{font-size:1rem}.advisor[data-state="thinking"]{outline:1px solid var(--color)}.advisor[data-state="error"]{border-style:dashed}
+#validation-feedback{padding:12px 15px;border:1px solid #bc9657;background:#2b251b;border-radius:10px;margin:12px 0}#validation-feedback p{margin:5px 0;color:#f4e3c5}#validation-example{font-style:italic}
+.refinement-panel,.practice-panel{margin:22px 0;padding:16px;border:1px solid var(--line);border-radius:13px;background:#101d2c}.refinement-panel h3,.practice-panel h3{margin:0 0 8px;font-size:1.18rem}.refinement-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.refinement-actions button{font-size:1rem;padding:10px;min-height:48px}.refinement-actions button:disabled{opacity:.55}.custom-refine textarea{min-height:85px}.custom-refine p{margin:5px 0}.practice-panel audio{width:100%;margin-top:14px}.record-practice{background:#a62138;color:#fff;border:1px solid #ff8d9b;display:inline-flex;align-items:center;gap:10px}.record-practice .record-dot{background:#fff;width:13px;height:13px;border-radius:50%}.record-practice[aria-pressed=true]{background:#ca3349}.record-practice[aria-pressed=true] .record-dot{border-radius:2px}.practice-panel .small{margin:8px 0}.pitch-version-label{font-weight:750;color:var(--accent);margin:10px 0 2px}
+@media(max-width:420px){.refinement-actions{grid-template-columns:1fr}.pitch-wait{gap:12px}.cube-scene{width:60px;height:60px}.refinement-panel,.practice-panel{padding:12px}}
 </style></head>
-<body><header><a href="/"><img src="{{ url_for('static',filename='ointerface-logo.png') }}" alt=""> AI Pitch Coach</a><nav aria-label="AI tools"><a href="{{ '/try' if public_guest else '/?mode=business' }}">Business Questions →</a></nav></header>
+<body><header><a href="/"><img src="{{ url_for('static',filename='ointerface-logo.png') }}" alt=""> AI Pitch Coach</a><nav aria-label="AI tools"><a href="https://ointerface.com/about" target="_blank" rel="noopener noreferrer">About Raj ↗</a><a href="https://ointerface.com" target="_blank" rel="noopener noreferrer">About O’Interface ↗</a><a href="{{ '/try' if public_guest else '/?mode=business' }}">Business Questions →</a></nav></header>
 <main>
 <section id="pitch-intro" aria-label="AI Pitch Coach introduction"><div class="eyebrow">AI Pitch Coach</div>
 <h1>Make Your Pitch Work for Your Audience.</h1>
@@ -78,7 +93,7 @@ main{padding-top:32px}h1{font-size:clamp(2rem,4.3vw,2.72rem)}.simple-fields{disp
 <textarea id="audience-context" maxlength="200" rows="2" placeholder="e.g., a hardware investor looking for early customer traction"></textarea>
 </div></div>
 <p class="small trial-notice">AI receives your pitch, audience details and any assessment you use. Avoid confidential information. One free trial is shared with Business Questions.</p>
-<p class="error" id="form-error" role="alert" hidden></p><p id="trial-help" class="small" hidden>Need more coaching? <a class="link" href="{{ free_call_url }}" target="_blank" rel="noopener noreferrer">Book a free call with O’Interface</a>.</p>
+<p class="error" id="form-error" role="alert" hidden></p><div id="validation-feedback" hidden><p id="validation-guidance"></p><p><strong>Example structure (fill in your own facts):</strong></p><p id="validation-example"></p></div><p id="trial-help" class="small" hidden>Need more coaching? <a class="link" href="{{ free_call_url }}" target="_blank" rel="noopener noreferrer">Book a free call with O’Interface</a>.</p>
 <div class="actions"><button class="primary" id="start" {% if not pitch_available %}disabled{% endif %}>Improve My Pitch →</button></div>
 {% if not pitch_available %}<p class="small">Pitch Coach needs four advisor turns. Coaching is not available with the current settings.</p>{% endif %}
 
@@ -96,17 +111,22 @@ main{padding-top:32px}h1{font-size:clamp(2rem,4.3vw,2.72rem)}.simple-fields{disp
 </section>
 <section class="card" id="coaching" hidden>
 <h2 id="result-title" tabindex="-1">Reviewing your pitch…</h2><p role="status" id="status"></p>
+<details class="original-pitch" id="original-pitch" open><summary>Original pitch being evaluated</summary><p id="original-text"></p></details>
+<div id="pitch-wait" class="pitch-wait" hidden><div class="cube-scene" aria-hidden="true"><div class="pitch-cube"><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><strong>Your coaches are working</strong><p class="small">Watch their actual feedback appear below as each responds.</p></div></div>
+<details id="advisor-details" class="advanced-options" open><summary>Live coach dialogue</summary>
+<div class="grid" id="advisors">{% for c,(name,brief) in pitch_colors.items() %}<div class="advisor {{ c }}" id="advisor-{{ c }}"><strong id="advisor-label-{{ c }}">{{ c|title }} · {{ (pitch_coaches[c].values()|list)[0][0] }}</strong><div class="advisor-status" id="advisor-status-{{ c }}" role="status">Waiting to speak…</div><p id="advisor-text-{{ c }}"></p></div>{% endfor %}</div>
+</details>
 <div id="report" hidden><p class="small">A 30–60 second version to practice aloud.</p>
-<p class="report refined-pitch" id="refined"></p><button type="button" class="primary" id="copy-main">Copy Pitch</button>
+<p class="pitch-version-label">Improved pitch generated from your coaches’ feedback</p><p class="report refined-pitch" id="refined"></p><button type="button" class="primary" id="copy-main">Copy Pitch</button>
+<section class="refinement-panel" id="refinement-panel"><h3>Make it sound more like you</h3><p class="small">Up to five refinements are included while this coaching session is active. Each builds on your latest version. Your original pitch and coach feedback stay unchanged.</p><div class="refinement-actions" id="refinement-actions"><button type="button" data-refine="simpler">Simpler words</button><button type="button" data-refine="detail">More detail</button><button type="button" data-refine="shorter">Shorter pitch</button><button type="button" data-refine="conversational">More conversational</button><button type="button" id="custom-refine-toggle" aria-expanded="false" aria-controls="custom-refine">Custom text or voice</button></div><div class="custom-refine" id="custom-refine" hidden><label for="refine-custom-text">How would you like it changed?</label><textarea id="refine-custom-text" data-voice maxlength="300" placeholder="e.g., Make the opening more confident."></textarea><p class="small">Type or dictate the change, then apply it.</p><button type="button" id="apply-custom">Apply custom refinement</button></div><p id="refine-status" class="small" role="status"></p><div id="revised-box" hidden><p class="pitch-version-label">Refined version</p><p class="report refined-pitch" id="revised"></p><button type="button" class="primary" id="copy-revised">Copy Refined Pitch</button></div></section>
+<section class="practice-panel"><h3>Practice your pitch aloud</h3><p class="small">Record, listen and try again. Your recording stays in this page, never uploaded or saved to your account.</p><button type="button" id="record-practice" class="record-practice" aria-pressed="false"><span class="record-dot" aria-hidden="true"></span><span id="record-label">Record my pitch</span></button><p id="record-status" role="status" class="small">Up to 90 seconds per recording.</p><audio id="practice-audio" controls hidden></audio></section>
 <h3 class="practice-heading">Next step</h3><p id="next-step"></p>
 <details id="result-details" class="advanced-options"><summary>See coaching tips and alternative pitches</summary><h3>Coaching tips</h3><ul id="tips"></ul><h3>Four ways to say it</h3><p class="small">Choose the version that best fits your audience.</p><div id="variants"></div></details>
 {% if pitch_firebase_config %}<button type="button" id="save-result-profile" hidden>Save My Assessment Across Devices</button><p id="result-save-status" role="status" class="small"></p>{% endif %}
 </div>
 <div class="actions"><button id="stop">Stop</button><button id="edit-pitch" hidden>Edit My Pitch</button></div>
 
-<details id="advisor-details" class="advanced-options"><summary>See how the four coaches reviewed your pitch</summary>
-<div class="grid" id="advisors">{% for c,(name,brief) in pitch_colors.items() %}<div class="advisor {{ c }}" id="advisor-{{ c }}"><strong id="advisor-label-{{ c }}">{{ c|title }} · {{ (pitch_coaches[c].values()|list)[0][0] }}</strong><p>Waiting to speak…</p></div>{% endfor %}</div>
-</details>
+
 </section>
 {% if pitch_firebase_config %}<details id="pitch-account-details" class="account-footer"><summary id="pitch-account-summary">Already have an assessment? Sign in</summary>{% include "_pitch_account.html" %}<button type="button" id="save-footer-profile" hidden>Save My Assessment to My Account</button></details>{% endif %}
 <footer>O’Interface AI Pitch Coach · AI-generated coaching may be imperfect. Verify claims before using your pitch.{% if public_guest %}<p style="margin-top:12px"><a href="/login" class="link">Legacy beta access</a></p>{% endif %}</footer></main>
