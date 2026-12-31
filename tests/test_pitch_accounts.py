@@ -179,3 +179,12 @@ def test_guest_coaching_count_only_with_valid_verified_token(config, monkeypatch
     assert client.post("/api/start",json=p,headers={"Authorization":"Bearer verified"}).status_code==200
     assert count.call_count==1
     demo._sessions.clear();demo._rate_limits.clear()
+
+def test_account_controls_follow_coaching_and_header_has_no_sign_in(config):
+    page = demo.app.test_client().get("/try?mode=pitch").get_data(as_text=True)
+    header = page.split("<header>",1)[1].split("</header>",1)[0]
+    assert "My Account" not in header and "Beta Access" not in header and "/login" not in header
+    assert page.index('id="coach-picker"') < page.index('id="pitch-form"') < page.index('id="coaching"') < page.index('id="pitch-account-details"')
+    assert "Already have an assessment? Sign in" in page and "Legacy beta access" in page
+    admin = demo.app.test_client().get("/pitch-admin").get_data(as_text=True)
+    assert "Administrator Sign-In" in admin and "Continue with Google" in admin
