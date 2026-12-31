@@ -273,3 +273,12 @@ def test_homepage_pitch_handoff_is_only_on_pitch_mode(client):
     assert "history.replaceState(null, '', clean)" in pitch_page
     assert "field.value = text" in pitch_page
     assert "pitch-handoff" not in client.get("/try").text
+
+
+
+def test_jung_asterisk_links_are_accessible_and_preserve_reference(client):
+    page=client.get("/try?mode=pitch").text
+    link='href="https://en.wikipedia.org/wiki/Psychological_Types" target="_blank" rel="noopener noreferrer" aria-label="Learn about Carl Jung’s psychological types">*</a>'
+    assert page.count(link)==2
+    assert 'Learn more about Carl Jung’s psychological types' in page
+    assert 'not an official personality assessment' in page
