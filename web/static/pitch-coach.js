@@ -101,13 +101,24 @@
     $('restore-profile').hidden=!!scores||!stored||!!(typeof window !== "undefined" ? window.pitchAccount : null)?.isSignedIn();
     const signed=!!(typeof window !== "undefined" ? window.pitchAccount : null)?.isSignedIn();
     if(config.accountEnabled) {
-      if($('pitch-upload-gate'))$('pitch-upload-gate').hidden=signed;
-      if($('pitch-upload-controls'))$('pitch-upload-controls').hidden=!signed && !!$('pitch-upload-gate');
       $('remove-profile').textContent=signed?'Stop Using This Assessment':'Clear Saved Assessment';
     }
-    if(config.accountEnabled && $('save-account-profile')) $('save-account-profile').hidden=!signed||!scores||accountProfile;
-    if(config.accountEnabled && $('clear-account-profile')) $('clear-account-profile').hidden=!signed||!window.pitchAccount.savedScores();
-    if(config.accountEnabled && $('load-account-profile')) $('load-account-profile').hidden=!signed||!window.pitchAccount.savedScores()||!!scores;
+    refreshAccountActions();
+  }
+  function refreshAccountActions() {
+    if(!config.accountEnabled)return;
+    const signed=!!window.pitchAccount?.isSignedIn();
+    for(const id of ['save-account-profile','save-result-profile']) if($(id)) $(id).hidden=!scores||accountProfile;
+    if($('save-footer-profile'))$('save-footer-profile').hidden=!signed||!scores||accountProfile;
+    if($('clear-account-profile'))$('clear-account-profile').hidden=!signed||!window.pitchAccount.savedScores();
+    if($('load-account-profile'))$('load-account-profile').hidden=!signed||!window.pitchAccount.savedScores()||!!scores;
+    if($('pitch-account-summary'))$('pitch-account-summary').textContent=signed?'Manage your saved assessment':'Already have an assessment? Sign in';
+  }
+  function promptAccount() {
+    const details=$('pitch-account-details');
+    if(details)details.open=true;
+    const target=$('pitch-google');
+    if(target){target.scrollIntoView?.({block:'center',behavior:'smooth'});target.focus({preventScroll:true});}
   }
   function skip(){answers=[]; scores=null;accountProfile=false;prepare();}
   function clearProfile(){
@@ -124,11 +135,20 @@
   $('skip-profile').onclick=skip;
   $('restore-profile').onclick=()=>{scores=stored;prepare();};
   if(config.accountEnabled && $('save-account-profile')) {
-    const accountStatus=message=>{$('saved-status').textContent=message;};
-    $('save-account-profile').onclick=async()=>{
-      try{await window.pitchAccount.saveScores(scores);accountProfile=true;prepare();}
-      catch(e){accountStatus(e.safeMessage||'Could not save your assessment. Please try again.');}
+    const accountStatus=message=>{
+      for(const id of ['saved-status','result-save-status','pitch-account-status'])if($(id))$(id).textContent=message;
     };
+    const saveAssessment=async()=>{
+      if(!scores||accountProfile)return;
+      if(!window.pitchAccount?.isSignedIn()){promptAccount();return;}
+      try{
+        await window.pitchAccount.saveScores(scores);accountProfile=true;
+        if($('coaching').hidden&&$('quiz').hidden)prepare();
+        else refreshAccountActions();
+        accountStatus('Assessment saved securely to your account.');
+      }catch(e){accountStatus(e.safeMessage||'Could not save your assessment. Please try again.');}
+    };
+    for(const id of ['save-account-profile','save-result-profile','save-footer-profile'])if($(id))$(id).onclick=saveAssessment;
     $('load-account-profile').onclick=()=>{
       const value=window.pitchAccount.savedScores();
       if(validScores(value)){scores=value;accountProfile=true;prepare();}
@@ -140,13 +160,11 @@
     };
     document.addEventListener('pitch-account-changed',event=>{
       const signed=event.detail.signedIn;
-      if($('pitch-upload-gate'))$('pitch-upload-gate').hidden=signed;
-      if($('pitch-upload-controls'))$('pitch-upload-controls').hidden=!signed && !!$('pitch-upload-gate');
       // A different account never inherits a previous account's result.
       if(!signed && wasSignedIn){scores=stored;accountProfile=false;isSaved=!!stored;answers=[];}
       wasSignedIn=signed;
       // Preserve initial guest result for explicit opt-in, not automatic saving.
-      if(!$('coaching').hidden || !$('quiz').hidden) return;
+      if(!$('coaching').hidden || !$('quiz').hidden){refreshAccountActions();return;}
       prepare();
     });
   }
@@ -177,7 +195,7 @@
       const title=document.createElement('strong');title.textContent=c[0].toUpperCase()+c.slice(1)+' · '+coachName(c);
       const p=document.createElement('p');p.textContent=data.versions[c];const b=document.createElement('button');b.type='button';b.textContent='Copy';b.onclick=()=>copy(data.versions[c],b);card.append(title,p,b);$('variants').append(card);
     }
-    $('next-step').textContent=data.next_step;
+    $('next-step').textContent=data.next_step;refreshAccountActions();
   }
   function events(ev) {
     if(ev.type==='thinking') {
@@ -207,8 +225,7 @@
       if(file.size>10*1024*1024 || !/\.(pdf|pptx)$/i.test(file.name)){status.textContent='Choose a PDF or PowerPoint .pptx up to 10 MB.';fileInput.value='';return;}
       const form=new FormData();form.append('csrf',config.uploadCsrf);form.append('file',file);
       try{
-        const token=await (typeof window !== "undefined" ? window.pitchAccount : null)?.token();
-        const response=await fetch('/api/pitch/extract',{method:'POST',body:form,headers:token?{'Authorization':'Bearer '+token}:{}});
+        const response=await fetch('/api/pitch/extract',{method:'POST',body:form});
         const data=await response.json();
         if(generation!==uploadGeneration)return;
         if(!response.ok)throw Error(data.error||'Could not read file.');

@@ -44,3 +44,5 @@ test('length boundary exactly 1400 accepted',()=>{
   const text='x'.repeat(1400);
   assert.equal(execute('#pitch='+encodeURIComponent(text)).input,text);
 });
+
+test('known safe guest upload anchor remains available for browser navigation',()=>{const result=execute('#pitch-upload');assert.equal(result.cleared,false);assert.equal(result.input,'');});

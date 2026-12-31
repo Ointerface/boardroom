@@ -60,7 +60,7 @@ test('account scopes isolated; explicit one-tab access handoff preserves result 
 });
 
 test('file preview does not submit or change pitch until user chooses extracted text',async()=>{
-  const a=boot(store(),'account',store(),true);
+  const a=boot(store(),'guest',store(),true);
   a.get('pitch-file').files=[{size:120,name:'pitch.pptx'}];
   await a.get('pitch-file').onchange();
   assert.equal(a.get('pitch').value,'Test pitch');
@@ -82,6 +82,9 @@ test('verified profile saves only on explicit action; signing out clears account
   const account={isSignedIn:()=>signed,savedScores:()=>saved,token:async()=>signed?'verified':null,
     saveScores:async scores=>{calls++;saved=scores;return{scores};},clearScores:async()=>{saved=null;return{};}};
   const a=boot(local,'guest',store(),true,account);a.complete();
+  assert.equal(a.get('save-account-profile').hidden,false);
+  await a.get('save-account-profile').onclick();
+  assert.equal(a.get('pitch-account-details').open,true);assert.equal(calls,0);
   assert.equal(calls,0);assert.equal(JSON.parse(local.getItem(key)).scores.red,20);
   signed=true;a.notify(true,false);
   assert.equal(a.get('save-account-profile').hidden,false);

@@ -194,7 +194,7 @@ def require_password():
     if (request.endpoint == "index" and request.args.get("mode", "pitch") == "pitch"
             and os.getenv("PUBLIC_TRIAL_ENABLED", "1") != "0"):
         return None
-    if os.getenv("PUBLIC_TRIAL_ENABLED", "1") != "0" and _public_guest() and request.endpoint in ("start_conversation", "stream", "stop_conversation", "rate_meeting", "beta_feedback", "email_report"):
+    if os.getenv("PUBLIC_TRIAL_ENABLED", "1") != "0" and _public_guest() and request.endpoint in ("start_conversation", "stream", "stop_conversation", "rate_meeting", "beta_feedback", "email_report", "extract_pitch_file"):
         return None
     if request.path.startswith("/api/"):
         return jsonify({"error": "Please sign in with the beta password."}), 401
@@ -1052,7 +1052,7 @@ def index(public_page=False):
         pitch_colors=pitch_lib.COLORS,
         pitch_coaches=pitch_lib.COACHES,
         pitch_firebase_config=pitch_accounts_lib.public_config() if mode == "pitch" else None,
-        pitch_upload_csrf=_csrf_token() if mode == "pitch" and (not guest or pitch_accounts_lib.public_config()) else "",
+        pitch_upload_csrf=_csrf_token() if mode == "pitch" else "",
         pitch_profile_scope=(hmac.new(app.secret_key, ("pitch-profile:" + code).encode(), hashlib.sha256).hexdigest() if code else ("admin" if admin else ("shared" if _password_authed() else "guest"))),
         pitch_available=bool(seats and _free_seats(current) * current["rounds"] >= 4),
         unlimited=admin,
@@ -1228,6 +1228,30 @@ def _knowledge_owner() -> str:
 # At most two short-lived document readers per server (separate from AI quota).
 _pitch_extract_slots = threading.BoundedSemaphore(2)
 _pitch_extract_hits: Dict[str, list] = defaultdict(list)
+_pitch_extract_lock = threading.Lock()
+
+
+def _reserve_pitch_reader(ip: str) -> bool:
+    """Atomically enforce the existing IP limit and concurrent reader cap.
+
+    Expire inactive buckets so anonymous traffic cannot grow the rate table
+    indefinitely. Recreating a guest session cannot reset the IP allowance.
+    """
+    now = time.time()
+    with _pitch_extract_lock:
+        for key in list(_pitch_extract_hits):
+            current = [t for t in _pitch_extract_hits[key] if now - t < 600]
+            if current:
+                _pitch_extract_hits[key] = current
+            else:
+                del _pitch_extract_hits[key]
+        current = _pitch_extract_hits.get(ip, [])
+        if len(current) >= 5 or (not current and len(_pitch_extract_hits) >= 2048):
+            return False
+        if not _pitch_extract_slots.acquire(blocking=False):
+            return False
+        _pitch_extract_hits[ip] = current + [now]
+        return True
 
 
 def _account_error(exc):
@@ -1298,8 +1322,9 @@ def pitch_admin_page():
 
 @app.route("/api/pitch/extract", methods=["POST"])
 def extract_pitch_file():
-    """Authenticated, CSRF-protected text extraction; no file or sample is retained."""
-    if not _is_authed():
+    """Session/CSRF-protected guest pitch extraction; no file or sample retained."""
+    guest = bool(_public_guest() and os.getenv("PUBLIC_TRIAL_ENABLED", "1") != "0")
+    if not (_is_authed() or guest):
         try:
             pitch_accounts_lib.verify(request.headers.get("Authorization"))
         except pitch_accounts_lib.AccountError as exc:
@@ -1314,13 +1339,8 @@ def extract_pitch_file():
     if not data or len(data) > kb_lib.MAX_BYTES:
         return jsonify({"error": "Choose a nonempty file up to 10 MB."}), 400
     ip = request.remote_addr or "unknown"
-    now = time.time()
-    _pitch_extract_hits[ip] = [t for t in _pitch_extract_hits[ip] if now - t < 600]
-    if len(_pitch_extract_hits[ip]) >= 5:
-        return jsonify({"error": "Please wait before uploading another file."}), 429
-    if not _pitch_extract_slots.acquire(blocking=False):
-        return jsonify({"error": "File reader is busy. Please try again shortly."}), 429
-    _pitch_extract_hits[ip].append(now)
+    if not _reserve_pitch_reader(ip):
+        return jsonify({"error": "File reader is busy or your upload limit is reached. Please try again shortly."}), 429
     try:
         result = subprocess.run(
             [sys.executable, "-m", "web.pitch_extract", ext], input=data,
