@@ -490,3 +490,18 @@ def test_pitch_local_audio_csp_is_media_only(client):
     client.post("/login",data={"password":"pitch-test-password"})
     assert "media-src 'self' https://uploads.strikinglycdn.com blob:" in client.get("/").headers["Content-Security-Policy"]
     assert "blob:" not in client.get("/?mode=business").headers["Content-Security-Policy"]
+
+
+def test_advisory_goal_can_continue_but_does_not_bypass_quota(client,monkeypatch):
+    calls=[]
+    monkeypatch.setattr(demo.public_trial,"reserve_with_reason",lambda *a: calls.append(a) or demo.public_trial.Reservation(len(calls)==1,"guest"))
+    client.get("/try?mode=pitch")
+    goal="I want to pitch to investors"
+    assert client.post("/api/start",json=payload(text=goal)).status_code==422 and not calls
+    assert client.post("/api/start",json=payload(text=goal,validation_override="true")).status_code==422 and not calls
+    result=client.post("/api/start",json=payload(text=goal,validation_override=True))
+    assert result.status_code==200 and len(calls)==1
+    meeting=demo._sessions[result.json["session_id"]]
+    assert "fill-in pitch structure" in meeting["topic"] and "do not invent" in meeting["topic"]
+    assert meeting["topic"].endswith(goal)
+    assert client.post("/api/start",json=payload(text=goal,validation_override=True)).status_code==403 and len(calls)==2

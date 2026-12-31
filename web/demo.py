@@ -1174,7 +1174,7 @@ def start_conversation():
             topic, board_seats, rounds = pitch_lib.meeting(data.get("pitch"), seats, _free_seats(current) * current["rounds"])
             pitch_text, pitch_audience, _, _, _ = pitch_lib.validate(data["pitch"])
             feedback = pitch_lib.pitch_feedback(pitch_text, pitch_audience)
-            if feedback:
+            if feedback and data["pitch"].get("validation_override") is not True:
                 return jsonify(feedback), 422
         except (ValueError, TypeError) as exc:
             return jsonify({"error": str(exc)}), 400
