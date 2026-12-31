@@ -49,6 +49,7 @@ from web import notify
 from web import public_trial
 from web import knowledge as kb_lib
 from web import pitch as pitch_lib
+from web import pitch_accounts as pitch_accounts_lib
 
 # ---------------------------------------------------------------------------
 # App setup
@@ -181,9 +182,12 @@ def _guest_owns(meeting_id):
 @app.before_request
 def require_password():
     """Lock every route except health and login behind the beta password."""
-    if request.endpoint in ("health", "login", "static", "admin_login", "admin", "admin_logout", "request_access", "public_try"):
+    if request.endpoint in ("health", "login", "static", "admin_login", "admin", "admin_logout", "request_access", "public_try", "pitch_account", "pitch_account_profile", "pitch_account_admin", "pitch_admin_page"):
         return None
     if _is_authed():
+        return None
+    if request.endpoint == "extract_pitch_file" and request.headers.get("Authorization"):
+        # This route verifies the ID token itself, without granting any legacy access.
         return None
     # Bare domain is the public Pitch Coach landing. Explicit private business
     # mode remains behind login, and the existing public /try is unchanged.
@@ -776,13 +780,22 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
     event_queue: Queue = session["event_queue"]
     delay = session.get("delay", 2.0)
 
-    logger = setup_logging(f"demo_{session_id}")
-
-    data_dir = Path(config.DATA_DIR)
-    data_dir.mkdir(exist_ok=True, parents=True)
-    db_path = data_dir / f"demo_{session_id}.db"
-
-    sq = SQLiteQueue(db_path, logger)
+    is_pitch = session.get("mode") == "pitch"
+    if is_pitch:
+        # Private pitch transcripts only exist in working memory. Do not write
+        # actor logs or SQLite conversation files containing personal content.
+        import logging
+        logger = logging.getLogger("private_pitch")
+        logger.handlers = [logging.NullHandler()]
+        logger.propagate = False
+        db_path = None
+        sq = SQLiteQueue(":memory:", logger)
+    else:
+        logger = setup_logging(f"demo_{session_id}")
+        data_dir = Path(config.DATA_DIR)
+        data_dir.mkdir(exist_ok=True, parents=True)
+        db_path = data_dir / f"demo_{session_id}.db"
+        sq = SQLiteQueue(db_path, logger)
     queue = StreamingQueue(sq, event_queue)
 
     agents = []
@@ -878,8 +891,9 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
             await _write_summary(agents[0], "\n\n".join(transcript), event_queue, backups=agents[1:])
 
     try:
-        db_path.unlink(missing_ok=True)
-        Path(f"{db_path}.lock").unlink(missing_ok=True)
+        if db_path is not None:
+            db_path.unlink(missing_ok=True)
+            Path(f"{db_path}.lock").unlink(missing_ok=True)
     except Exception:
         pass
 
@@ -1037,7 +1051,8 @@ def index(public_page=False):
         pitch_questions=pitch_lib.questionnaire(),
         pitch_colors=pitch_lib.COLORS,
         pitch_coaches=pitch_lib.COACHES,
-        pitch_upload_csrf=_csrf_token() if mode == "pitch" and not guest else "",
+        pitch_firebase_config=pitch_accounts_lib.public_config() if mode == "pitch" else None,
+        pitch_upload_csrf=_csrf_token() if mode == "pitch" and (not guest or pitch_accounts_lib.public_config()) else "",
         pitch_profile_scope=(hmac.new(app.secret_key, ("pitch-profile:" + code).encode(), hashlib.sha256).hexdigest() if code else ("admin" if admin else ("shared" if _password_authed() else "guest"))),
         pitch_available=bool(seats and _free_seats(current) * current["rounds"] >= 4),
         unlimited=admin,
@@ -1098,6 +1113,12 @@ def start_conversation():
         if data.get("follow") or data.get("kbs") or data.get("kb"):
             return jsonify({"error": "The free public trial supports one question without uploaded files."}), 400
     is_pitch = data.get("mode") == "pitch"
+    verified = None
+    if is_pitch and request.headers.get("Authorization"):
+        try:
+            verified = pitch_accounts_lib.verify(request.headers.get("Authorization"))
+        except pitch_accounts_lib.AccountError as exc:
+            return _account_error(exc)
     topic = str(data.get("topic", "") or "").strip()
     if not is_pitch:
         if guest and len(topic) > 2000:
@@ -1145,6 +1166,11 @@ def start_conversation():
             return jsonify({"error": "The public trial is temporarily unavailable. Please try again later."}), 503
         if not allowed:
             return jsonify({"error": "The free public trial limit has been reached. Book a free call to discuss your question.", "limit": True}), 403
+    if verified:
+        try:
+            pitch_accounts_lib.record_start(verified)
+        except pitch_accounts_lib.AccountError as exc:
+            return _account_error(exc)
     session_id = uuid.uuid4().hex[:12]
     event_queue = EventLog()
 
@@ -1204,11 +1230,80 @@ _pitch_extract_slots = threading.BoundedSemaphore(2)
 _pitch_extract_hits: Dict[str, list] = defaultdict(list)
 
 
+def _account_error(exc):
+    response = jsonify({"error": str(exc)})
+    response.headers["Cache-Control"] = "no-store"
+    return response, exc.status
+
+
+def _account_identity(mutating=False):
+    if mutating and request.headers.get("Origin") not in pitch_accounts_lib.ALLOWED_ORIGINS:
+        raise pitch_accounts_lib.AccountError("Use the Pitch Coach website to change account settings.", 403)
+    if mutating and not hmac.compare_digest(str(request.headers.get("X-Pitch-CSRF", "")), str(session.get("csrf", "missing"))):
+        raise pitch_accounts_lib.AccountError("Refresh this page before changing your account.", 403)
+    return pitch_accounts_lib.verify(request.headers.get("Authorization"))
+
+
+def _account_json(data):
+    response = jsonify(data)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.route("/api/pitch/account", methods=["GET", "DELETE"])
+def pitch_account():
+    try:
+        identity = _account_identity(request.method != "GET")
+        if request.method == "DELETE":
+            pitch_accounts_lib.delete_account_data(identity)
+            return _account_json({"ok": True})
+        profile = pitch_accounts_lib.register(identity)
+        return _account_json({"account": profile, "admin": pitch_accounts_lib.is_admin(identity)})
+    except pitch_accounts_lib.AccountError as exc:
+        return _account_error(exc)
+
+
+@app.route("/api/pitch/account/profile", methods=["PUT", "DELETE"])
+def pitch_account_profile():
+    try:
+        identity = _account_identity(mutating=True)
+        if request.method == "PUT":
+            profile = pitch_accounts_lib.save_profile(identity, request.get_json(silent=True))
+        else:
+            profile = pitch_accounts_lib.clear_profile(identity)
+        return _account_json({"account": profile})
+    except pitch_accounts_lib.AccountError as exc:
+        return _account_error(exc)
+
+
+@app.route("/api/pitch/account/admin")
+def pitch_account_admin():
+    try:
+        identity = _account_identity()
+        return _account_json(pitch_accounts_lib.list_accounts(identity, request.args.get("page", "")))
+    except pitch_accounts_lib.AccountError as exc:
+        return _account_error(exc)
+
+
+@app.route("/pitch-admin")
+def pitch_admin_page():
+    cfg = pitch_accounts_lib.public_config()
+    if not cfg:
+        return "Account administration is not available yet.", 503
+    response = app.make_response(render_template("pitch_admin.html", pitch_firebase_config=cfg,
+                                                  pitch_upload_csrf=_csrf_token()))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.route("/api/pitch/extract", methods=["POST"])
 def extract_pitch_file():
     """Authenticated, CSRF-protected text extraction; no file or sample is retained."""
     if not _is_authed():
-        return jsonify({"error": "Sign in to upload files."}), 401
+        try:
+            pitch_accounts_lib.verify(request.headers.get("Authorization"))
+        except pitch_accounts_lib.AccountError as exc:
+            return _account_error(exc)
     if not _csrf_ok():
         return jsonify({"error": "Your page expired. Refresh before uploading."}), 400
     upload = request.files.get("file")

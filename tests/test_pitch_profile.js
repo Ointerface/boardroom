@@ -8,23 +8,24 @@ const script=readFileSync('web/static/pitch-coach.js','utf8');
 const colors=['red','yellow','green','blue'];
 const key='pitch_coach_profile_v1:guest';
 const store=()=>{const values=new Map();return {getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k),values};};
-function boot(storage=store(),scope='guest',ss=store(),upload=false){
+function boot(storage=store(),scope='guest',ss=store(),upload=false,account=null){
   const elements={};
   const node=()=>({hidden:false,value:'',children:[],style:{},classList:{toggle(){},add(){}},focus(){},setAttribute(){},replaceChildren(){this.children=[];},append(...children){this.children.push(...children);},addEventListener(event,fn){this[event]=fn;}});
   const get=id=>elements[id]??=(node());
-  const config={uploadCsrf:upload?'mock-csrf':'',profileScope:scope,used:0,free:1,colors:Object.fromEntries(colors.map(c=>[c,[c,'description']])),coaches:Object.fromEntries(colors.map(c=>[c,{one:['One','role one'],two:['Two','role two']}]))};
+  const config={accountEnabled:!!account,uploadCsrf:upload?'mock-csrf':'',profileScope:scope,used:0,free:1,colors:Object.fromEntries(colors.map(c=>[c,[c,'description']])),coaches:Object.fromEntries(colors.map(c=>[c,{one:['One','role one'],two:['Two','role two']}]))};
   config.questions=Array.from({length:20},()=>({title:'Test',choices:colors.map(color=>({color,label:color}))}));
   for(const c of colors)get('coach-'+c).value='one';
   get('pitch-config').textContent=JSON.stringify(config);
   get('audience').value='investor';get('style').value='all';get('pitch').value='Test pitch';
   let sent;
-  const document={getElementById:get,createElement:node};
-  const context={document,localStorage:storage,sessionStorage:ss,Date,FormData:class{append(){}},window:{confirm:()=>true},fetch:async(path,opts)=>{
+  const listeners={};
+  const document={getElementById:get,createElement:node,addEventListener:(event,fn)=>listeners[event]=fn};
+  const context={document,localStorage:storage,sessionStorage:ss,Date,FormData:class{append(){}},window:{confirm:()=>true,pitchAccount:account},fetch:async(path,opts)=>{
     if(path==='/api/pitch/extract')return {ok:true,json:async()=>({text:'A sample extracted pitch',clipped:false})};
     sent=JSON.parse(opts.body);return {ok:true,json:async()=>({session_id:'mock'})};
   },EventSource:function(){},navigator:{}};
   vm.runInNewContext(script,context);
-  return {get,storage,ss,sent:()=>sent,complete:(choice=0)=>{get('take-assessment').onclick();for(let i=0;i<20;i++)get('choices').children[choice].onclick();}};
+  return {get,storage,ss,notify:(signedIn,hasSaved)=>listeners['pitch-account-changed']({detail:{signedIn,hasSaved}}),sent:()=>sent,complete:(choice=0)=>{get('take-assessment').onclick();for(let i=0;i<20;i++)get('choices').children[choice].onclick();}};
 }
 test('save only totals, reload and retake; skip does not delete, clear permanently removes',async()=>{
   const a=boot();a.complete();
@@ -74,4 +75,23 @@ test('file preview does not submit or change pitch until user chooses extracted 
   a.get('clear-extracted').onclick();
   assert.equal(a.get('extracted-text').value,'');
   assert.equal(a.get('file-preview').hidden,true);
+});
+
+test('verified profile saves only on explicit action; signing out clears account result', async()=>{
+  const local=store();let signed=false,saved=null,calls=0;
+  const account={isSignedIn:()=>signed,savedScores:()=>saved,token:async()=>signed?'verified':null,
+    saveScores:async scores=>{calls++;saved=scores;return{scores};},clearScores:async()=>{saved=null;return{};}};
+  const a=boot(local,'guest',store(),true,account);a.complete();
+  assert.equal(calls,0);assert.equal(JSON.parse(local.getItem(key)).scores.red,20);
+  signed=true;a.notify(true,false);
+  assert.equal(a.get('save-account-profile').hidden,false);
+  await a.get('save-account-profile').onclick();assert.equal(calls,1);
+  a.get('retake').onclick();for(let i=0;i<20;i++)a.get('choices').children[1].onclick();
+  assert.equal(JSON.parse(local.getItem(key)).scores.red,20);
+  signed=false;a.notify(false,true);
+  assert.match(a.get('profile-desc').textContent,/red/);
+  signed=true;a.notify(true,true);a.get('skip-profile').onclick();
+  a.get('load-account-profile').onclick();assert.match(a.get('saved-status').textContent,/verified account/);
+  await a.get('clear-account-profile').onclick();assert.equal(saved,null);
+  assert.equal(JSON.parse(local.getItem(key)).scores.red,20);
 });

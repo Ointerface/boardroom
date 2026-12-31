@@ -1,0 +1,17 @@
+<section class="assessment-option" id="pitch-account-panel" aria-label="Your Pitch Coach account">
+  <h2>Your Pitch Coach Account <span class="small">(Optional)</span></h2>
+  <div id="pitch-account-signin">
+    <p>Sign in securely to save your communication style across devices and upload a pitch deck. You can keep coaching as a guest. Sign-in records your verified email and account activity; your assessment totals are saved only when you choose.</p>
+    <div class="actions"><button type="button" id="pitch-google" class="primary">Continue with Google</button><button type="button" id="pitch-email-toggle">Email me a sign-in link</button></div>
+    <div id="pitch-email-form" hidden><label for="pitch-account-email">Email address</label><input id="pitch-account-email" type="email" autocomplete="email" maxlength="320"><button id="pitch-email-send" type="button">Send Secure Sign-In Link</button><p class="small">Email links are limited by our free hosting plan. Google sign-in is recommended.</p></div>
+    <div id="pitch-link-finish" hidden><label for="pitch-link-email">Confirm the email that received the link</label><input id="pitch-link-email" type="email" autocomplete="email" maxlength="320"><button id="pitch-link-complete" type="button">Finish Sign-In</button></div>
+  </div>
+  <div id="pitch-account-signed" hidden>
+    <p id="pitch-account-who"></p><p class="small">Only account details, assessment totals you explicitly save, and the coaching session count are kept. We do not save your pitches, individual answers, or uploaded files in your account.</p>
+    <details><summary>Account details and privacy</summary><label for="pitch-account-name">Name</label><input id="pitch-account-name" maxlength="120" autocomplete="name"><label for="pitch-account-company">Company (optional)</label><input id="pitch-account-company" maxlength="120" autocomplete="organization"><div class="actions"><button type="button" id="pitch-account-details-save">Save Details</button><button type="button" id="pitch-account-delete">Delete My Account</button></div></details>
+    <div class="actions"><button type="button" id="pitch-account-logout">Sign Out</button><a id="pitch-admin-link" class="link" href="/pitch-admin" hidden>Admin Dashboard →</a></div>
+  </div>
+  <p id="pitch-account-status" role="status" class="small"></p>
+</section>
+<script id="pitch-account-config" type="application/json">{{ {"firebase":pitch_firebase_config,"csrf":pitch_upload_csrf}|tojson }}</script>
+<script type="module" src="{{ url_for('static',filename='pitch-account.js') }}"></script>
