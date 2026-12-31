@@ -348,7 +348,7 @@ def test_pitch_first_default_flow_and_optional_advanced_controls(client):
     assert page.index('id="pitch"') < page.index('id="audience"') < page.index('id="audience-context"') < page.index('id="start"') < page.index('id="advanced-options"') < page.index('id="coach-picker"')
     assert '<details id="advanced-options" class="advanced-options">' in page
     assert "Improve My Pitch" in page and "Make Your Pitch Work for Your Audience" in page
-    assert page.index('id="refined"') < page.index('id="result-details"') < page.index('id="advisor-details"')
+    assert page.index('id="original-pitch"') < page.index('id="advisor-details"') < page.index('id="refined"') < page.index('id="result-details"')
     assert "not an official personality assessment" in page
 
 
@@ -365,3 +365,114 @@ def test_optional_audience_details_are_bounded_and_preserve_full_pitch(client,mo
     monkeypatch.setattr(demo.public_trial,"reserve_with_reason",lambda *a:pytest.fail("invalid audience details consumed quota"))
     for bad in ("x"*201,{"private":"not a string"},None):
         assert client.post("/api/start",json=payload(audience_context=bad)).status_code==400
+
+
+@pytest.mark.parametrize("text", ["I want to pitch to investors", "Help me write a pitch", "hello", "hello hello hello"])
+def test_goal_and_unclear_preserve_trial(client, monkeypatch, text):
+    monkeypatch.setattr(demo.public_trial, "reserve_with_reason", lambda *a: pytest.fail("spent quota on a goal"))
+    client.get("/try?mode=pitch")
+    result = client.post("/api/start", json=payload(text=text, audience="customer"))
+    assert result.status_code == 422
+    assert "pitch is what you would actually say" in result.json["guidance"]
+    assert "[type of customer]" in result.json["example"]
+
+
+def test_goal_led_real_pitch_is_accepted(client):
+    client.get("/try?mode=pitch")
+    result = client.post("/api/start", json=payload(text="I want to raise funding. We build inventory tools for small shops."))
+    assert result.status_code == 200
+
+
+def test_refinement_owner_csrf_quota_and_no_rerun(client, monkeypatch):
+    import time
+    client.get("/try?mode=pitch")
+    with client.session_transaction() as session:
+        token = session["csrf"]
+    sid = client.post("/api/start", json=payload()).json["session_id"]
+    meeting = demo._sessions[sid]
+    url = f"/api/pitch/refine/{sid}"
+    headers = {"X-Pitch-CSRF": token}
+    calls = []
+    async def fake_refine(m, instruction, custom):
+        calls.append((m["topic"], m.get("pitch_revised", m["pitch_summary"]), instruction, custom))
+        return "We help small retailers simplify tasks."
+    monkeypatch.setattr(demo, "_refine_pitch_once", fake_refine)
+    assert client.post(url, json={"choice":"simpler"}).status_code == 403
+    assert client.post(url, json={"choice":"simpler"}, headers=headers).status_code == 409
+    meeting["pitch_summary"] = "Our improved pitch."
+    meeting["finished_at"] = time.time()
+    assert client.post(url, json={"choice":"custom","custom":"x"*301}, headers=headers).status_code == 400
+    other = demo.app.test_client()
+    other.get("/try?mode=pitch")
+    with other.session_transaction() as session:
+        other_token = session["csrf"]
+    assert other.post(url,json={"choice":"detail"},headers={"X-Pitch-CSRF":other_token}).status_code == 404
+    result = client.post(url, json={"choice":"custom","custom":"Use everyday words."},headers=headers)
+    assert result.status_code == 200 and result.json["remaining"] == 4
+    assert result.json["pitch"] == "We help small retailers simplify tasks."
+    assert len(calls) == 1 and calls[0][1] == "Our improved pitch." and calls[0][3] == "Use everyday words."
+    assert meeting["pitch_summary"] == "Our improved pitch."
+    monkeypatch.setattr(demo, "_check_rate_limit", lambda ip: True)
+    for remaining in (3, 2, 1, 0):
+        result=client.post(url,json={"choice":"shorter"},headers=headers)
+        assert result.status_code==200 and result.json["remaining"]==remaining
+    assert calls[1][1]=="We help small retailers simplify tasks."
+    assert client.post(url,json={"choice":"shorter"},headers=headers).status_code == 409
+    assert len(calls) == 5 and len(demo._sessions) == 1
+
+
+def test_refinement_failure_is_bounded_and_preserves_original(client, monkeypatch):
+    import time
+    client.get("/try?mode=pitch")
+    with client.session_transaction() as session:
+        token = session["csrf"]
+    sid = client.post("/api/start",json=payload()).json["session_id"]
+    meeting=demo._sessions[sid]
+    meeting.update(pitch_summary="Original improved draft",finished_at=time.time())
+    async def fail(*args):
+        raise RuntimeError("private provider error")
+    monkeypatch.setattr(demo,"_refine_pitch_once",fail)
+    url=f"/api/pitch/refine/{sid}"
+    r=client.post(url,json={"choice":"detail"},headers={"X-Pitch-CSRF":token})
+    assert r.status_code==502 and r.json["remaining"]==4 and "private provider error" not in r.text
+    assert meeting["pitch_summary"]=="Original improved draft"
+    assert meeting["refine_attempts"]==1 and not meeting["refine_busy"]
+    assert client.post(url,json={"choice":"detail"},headers={"X-Pitch-CSRF":token}).json["remaining"]==3
+
+
+def test_pitch_coach_failure_streams_other_real_feedback(client, monkeypatch):
+    raw={"pitch":"We build tools for small retail shops.","coaching":["Ask for a pilot."],"versions":{c:"A version" for c in pitch.COLORS},"next_step":"Practice aloud."}
+    class FakeAgent:
+        model="mock"
+        turn_count=0
+        def __init__(self,agent_type,**kw):
+            self.agent_name=agent_type
+            self.recent_responses=[]
+        async def generate_response(self):
+            if self.role.startswith("Red"):
+                raise RuntimeError("provider failure")
+            return self.role+" genuine feedback",1,.01
+        async def summarize_pitch(self,transcript):
+            assert "Red" not in transcript and "Yellow" in transcript
+            return json.dumps(raw),1
+    monkeypatch.setattr(demo,"create_agent",FakeAgent)
+    client.get("/try?mode=pitch")
+    sid=client.post("/api/start",json=payload()).json["session_id"]
+    meeting=demo._sessions[sid]
+    meeting["delay"]=0
+    demo._run_conversation(sid,meeting)
+    events=meeting["event_queue"].wait_after(0,timeout=0)
+    assert [e["seat"] for e in events if e["type"]=="coach_error"]==[0]
+    assert [e["metadata"]["seat"] for e in events if e["type"]=="message"]==[1,2,3]
+    assert meeting["pitch_summary"]==raw["pitch"] and events[-1]["type"]=="done"
+
+
+def test_pitch_new_controls_and_about_links(client):
+    page=client.get("/try?mode=pitch").text
+    for item in ("About Raj", "About O’Interface", "Original pitch being evaluated", "Live coach dialogue", "Simpler words", "More detail", "Shorter pitch", "More conversational", "Custom text or voice", "Record my pitch"):
+        assert item in page
+    assert 'href="https://ointerface.com/about"' in page
+    assert 'href="https://ointerface.com"' in page
+    assert "prefers-reduced-motion:reduce" in page
+    assert 'id="refine-custom-text" data-voice maxlength="300"' in page
+    assert 'id="practice-audio" controls hidden' in page
