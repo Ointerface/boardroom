@@ -476,3 +476,17 @@ def test_pitch_new_controls_and_about_links(client):
     assert "prefers-reduced-motion:reduce" in page
     assert 'id="refine-custom-text" data-voice maxlength="300"' in page
     assert 'id="practice-audio" controls hidden' in page
+
+
+def test_pitch_local_audio_csp_is_media_only(client):
+    page = client.get("/try?mode=pitch")
+    policy = page.headers["Content-Security-Policy"]
+    assert "media-src 'self' https://uploads.strikinglycdn.com blob:" in policy
+    assert policy.count("blob:") == 1
+    assert "script-src 'self' 'unsafe-inline';" in policy
+    assert "connect-src 'self';" in policy
+    assert "blob:" not in client.get("/try").headers["Content-Security-Policy"]
+    assert "blob:" not in client.get("/login").headers["Content-Security-Policy"]
+    client.post("/login",data={"password":"pitch-test-password"})
+    assert "media-src 'self' https://uploads.strikinglycdn.com blob:" in client.get("/").headers["Content-Security-Policy"]
+    assert "blob:" not in client.get("/?mode=business").headers["Content-Security-Policy"]

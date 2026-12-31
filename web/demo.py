@@ -506,13 +506,20 @@ def set_security_headers(response):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    # Permit only media playback of locally recorded Blob URLs on Pitch Coach
+    # pages. Keep scripts, connections and the legacy business routes unchanged.
+    pitch_page = (
+        (request.endpoint == "index" and request.args.get("mode", "pitch") == "pitch")
+        or (request.endpoint == "public_try" and request.args.get("mode", "business") == "pitch")
+    )
+    local_audio = " blob:" if pitch_page else ""
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
         "script-src 'self' 'unsafe-inline'; "
         "img-src 'self' data:; "
-        "media-src 'self' https://uploads.strikinglycdn.com; "
+        f"media-src 'self' https://uploads.strikinglycdn.com{local_audio}; "
         "connect-src 'self'; "
         "form-action 'self'; "
         "frame-ancestors 'none'"
