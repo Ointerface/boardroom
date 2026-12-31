@@ -104,3 +104,11 @@ test('stale guest cookie does not stop the server request; reason shown without 
   await a.get('start').onclick();assert.equal(a.sent().mode,'pitch');
   assert.match(a.get('form-error').textContent,/Your network has reached the limit of five free trials/);assert.equal(a.get('trial-help').hidden,false);
 });
+
+test('default first-use pitch asks for audience context without assessment or coach customization', async()=>{
+  const a=boot();a.get('audience-context').value='An investor looking for early customer traction';
+  await a.get('start').onclick();
+  assert.equal(a.sent().pitch.audience_context,'An investor looking for early customer traction');
+  assert.equal(a.sent().pitch.scores,null);assert.equal(a.sent().pitch.style,'all');
+  for(const c of colors)assert.equal(a.sent().pitch.coaches[c],'one');
+});
