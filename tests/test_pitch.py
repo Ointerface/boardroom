@@ -235,7 +235,7 @@ def test_profile_access_link_and_notification_uses_no_assessment_data(client, mo
     page=client.get("/try?mode=pitch").text
     assert "Carl Jung–Inspired Assessment (Optional)" in page
     assert "Discover Your Communication Style" in page
-    assert "Optional · Saved on this device · Retake anytime" in page
+    assert "Recommended · Saved on this device · Retake anytime" in page
     assert "Take the Assessment" in page
     assert "AI Boardroom" not in page
     assert 'href="/request-access?source=assessment"' in page

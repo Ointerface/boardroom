@@ -186,5 +186,6 @@ def test_account_controls_follow_coaching_and_header_has_no_sign_in(config):
     assert "My Account" not in header and "Beta Access" not in header and "/login" not in header
     assert page.index('id="coach-picker"') < page.index('id="pitch-form"') < page.index('id="coaching"') < page.index('id="pitch-account-details"')
     assert "Already have an assessment? Sign in" in page and "Legacy beta access" in page
+    assert "tailor your pitch to your audience while keeping it authentic to you" in page
     admin = demo.app.test_client().get("/pitch-admin").get_data(as_text=True)
     assert "Administrator Sign-In" in admin and "Continue with Google" in admin
