@@ -168,7 +168,7 @@ def test_guest_coaching_count_only_with_valid_verified_token(config, monkeypatch
     monkeypatch.setenv("BOARDROOM_SETTINGS",json.dumps({"rounds":2,"free_seats":3}))
     monkeypatch.setenv("OPENAI_API_KEY","fake")
     monkeypatch.setattr(demo.threading,"Thread",lambda *a,**k:SimpleNamespace(start=lambda:None))
-    monkeypatch.setattr(demo.public_trial,"reserve",lambda *a:True)
+    monkeypatch.setattr(demo.public_trial,"reserve_with_reason",lambda *a:demo.public_trial.Reservation(True))
     monkeypatch.setattr(accounts,"verify",lambda _:identity())
     count=Mock()
     monkeypatch.setattr(accounts,"record_start",count)
@@ -178,6 +178,10 @@ def test_guest_coaching_count_only_with_valid_verified_token(config, monkeypatch
     assert count.call_count==0
     assert client.post("/api/start",json=p,headers={"Authorization":"Bearer verified"}).status_code==200
     assert count.call_count==1
+    count.side_effect=accounts.AccountError("metadata temporary failure",503)
+    # Optional account metadata may not block an already eligible guest coach.
+    assert client.post("/api/start",json=p,headers={"Authorization":"Bearer verified"}).status_code==200
+    assert count.call_count==2
     demo._sessions.clear();demo._rate_limits.clear()
 
 def test_account_controls_follow_coaching_and_header_has_no_sign_in(config):

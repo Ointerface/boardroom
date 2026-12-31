@@ -8,11 +8,11 @@ const script=readFileSync('web/static/pitch-coach.js','utf8');
 const colors=['red','yellow','green','blue'];
 const key='pitch_coach_profile_v1:guest';
 const store=()=>{const values=new Map();return {getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k),values};};
-function boot(storage=store(),scope='guest',ss=store(),upload=false,account=null){
+function boot(storage=store(),scope='guest',ss=store(),upload=false,account=null,used=0,reply=null){
   const elements={};
   const node=()=>({hidden:false,value:'',children:[],style:{},classList:{toggle(){},add(){}},focus(){},setAttribute(){},replaceChildren(){this.children=[];},append(...children){this.children.push(...children);},addEventListener(event,fn){this[event]=fn;}});
   const get=id=>elements[id]??=(node());
-  const config={accountEnabled:!!account,uploadCsrf:upload?'mock-csrf':'',profileScope:scope,used:0,free:1,colors:Object.fromEntries(colors.map(c=>[c,[c,'description']])),coaches:Object.fromEntries(colors.map(c=>[c,{one:['One','role one'],two:['Two','role two']}]))};
+  const config={accountEnabled:!!account,uploadCsrf:upload?'mock-csrf':'',profileScope:scope,publicGuest:scope==='guest',used,free:1,colors:Object.fromEntries(colors.map(c=>[c,[c,'description']])),coaches:Object.fromEntries(colors.map(c=>[c,{one:['One','role one'],two:['Two','role two']}]))};
   config.questions=Array.from({length:20},()=>({title:'Test',choices:colors.map(color=>({color,label:color}))}));
   for(const c of colors)get('coach-'+c).value='one';
   get('pitch-config').textContent=JSON.stringify(config);
@@ -22,7 +22,7 @@ function boot(storage=store(),scope='guest',ss=store(),upload=false,account=null
   const document={getElementById:get,createElement:node,addEventListener:(event,fn)=>listeners[event]=fn};
   const context={document,localStorage:storage,sessionStorage:ss,Date,FormData:class{append(){}},window:{confirm:()=>true,pitchAccount:account},fetch:async(path,opts)=>{
     if(path==='/api/pitch/extract')return {ok:true,json:async()=>({text:'A sample extracted pitch',clipped:false})};
-    sent=JSON.parse(opts.body);return {ok:true,json:async()=>({session_id:'mock'})};
+    sent=JSON.parse(opts.body);return reply||{ok:true,json:async()=>({session_id:'mock'})};
   },EventSource:function(){},navigator:{}};
   vm.runInNewContext(script,context);
   return {get,storage,ss,notify:(signedIn,hasSaved)=>listeners['pitch-account-changed']({detail:{signedIn,hasSaved}}),sent:()=>sent,complete:(choice=0)=>{get('take-assessment').onclick();for(let i=0;i<20;i++)get('choices').children[choice].onclick();}};
@@ -97,4 +97,10 @@ test('verified profile saves only on explicit action; signing out clears account
   a.get('load-account-profile').onclick();assert.match(a.get('saved-status').textContent,/verified account/);
   await a.get('clear-account-profile').onclick();assert.equal(saved,null);
   assert.equal(JSON.parse(local.getItem(key)).scores.red,20);
+});
+
+test('stale guest cookie does not stop the server request; reason shown without sign-in',async()=>{
+  const a=boot(store(),'guest',store(),false,null,1,{ok:false,json:async()=>({error:'Someone on your network started a trial.',limit:true,retry_at:200000})});
+  await a.get('start').onclick();assert.equal(a.sent().mode,'pitch');
+  assert.match(a.get('form-error').textContent,/Someone on your network/);assert.equal(a.get('trial-help').hidden,false);
 });

@@ -637,6 +637,17 @@ class StreamingQueue:
 # ---------------------------------------------------------------------------
 
 
+def _release_unattempted_trial(meeting):
+    reservation = meeting.pop("trial_receipt", None)
+    if not reservation or meeting.get("model_attempted"):
+        return
+    try:
+        public_trial.release_before_attempt(meeting["trial_data_dir"], reservation)
+    except (OSError, sqlite3.Error):
+        # Fail closed on ledger troubles. Never log identity or pitch content.
+        app.logger.warning("Could not release an unattempted public trial.")
+
+
 def _run_conversation(session_id: str, session: Dict[str, Any]):
     """Run the async conversation loop inside a new event loop on a thread."""
     loop = asyncio.new_event_loop()
@@ -647,6 +658,7 @@ def _run_conversation(session_id: str, session: Dict[str, Any]):
     except Exception as exc:
         session["event_queue"].put({"type": "error", "message": str(exc)})
     finally:
+        _release_unattempted_trial(session)
         session["event_queue"].put({"type": "done"})
         session.setdefault("finished_at", time.time())
         # The short-lived source store still supports follow-ups; don’t retain a
@@ -852,6 +864,9 @@ async def _async_conversation(session_id: str, session: Dict[str, Any]):
         current.blind = round_no == 1 and current.blind_meeting
         event_queue.put({"type": "thinking", "agent": current.agent_name, "round": round_no, "seat": turn % len(agents)})
         try:
+            # Mark before attempting a provider. Even an error may have incurred
+            # provider costs; do not refund the reservation in that case.
+            session["model_attempted"] = True
             content, tokens, response_time = await current.generate_response()
         except Exception as exc:
             event_queue.put({"type": "error", "message": f"{current.agent_name} couldn't answer just now. Please try again."})
@@ -1159,18 +1174,22 @@ def start_conversation():
         if n is None:
             return jsonify({"error": "You've used your free questions. More questions are a paid option coming soon.", "limit": True}), 403
 
+    reservation = None
+    trial_data_dir = os.getenv("DATA_DIR") or config.DATA_DIR
     if guest:
         try:
-            allowed = public_trial.reserve(os.getenv("DATA_DIR") or config.DATA_DIR, guest, client_ip, app.secret_key)
+            reservation = public_trial.reserve_with_reason(trial_data_dir, guest, client_ip, app.secret_key)
         except (OSError, sqlite3.Error):
             return jsonify({"error": "The public trial is temporarily unavailable. Please try again later."}), 503
-        if not allowed:
+        if not reservation.allowed:
+            if is_pitch:
+                messages = {
+                    "guest": "This browser has already started a free AI coaching or business-question trial. Your trial refreshes after 30 days.",
+                    "network": "Someone on your network has already started a free trial in the past 24 hours. Please try again when that limit resets.",
+                    "daily": "Today's shared free AI trial capacity has been reached. Please try again tomorrow (UTC).",
+                }
+                return jsonify({"error": messages.get(reservation.reason, "The free trial is currently unavailable. Please try again later."), "limit": True, "reason": reservation.reason, "retry_at": reservation.retry_at}), 403
             return jsonify({"error": "The free public trial limit has been reached. Book a free call to discuss your question.", "limit": True}), 403
-    if verified:
-        try:
-            pitch_accounts_lib.record_start(verified)
-        except pitch_accounts_lib.AccountError as exc:
-            return _account_error(exc)
     session_id = uuid.uuid4().hex[:12]
     event_queue = EventLog()
 
@@ -1194,19 +1213,32 @@ def start_conversation():
         "knowledge_name": kb_item["name"] if kb_item else "",
         "knowledge_sources": [{"name": item["name"], "text": item["text"], "clipped": item["clipped"]} for item in kb_items],
     }
-    if guest:
-        # Flask's signed cookie supplements the server-side ledger, not replaces it.
-        from flask import session as browser_session
-        browser_session["public_used"] = True
+    if reservation and reservation.receipt:
+        session["trial_receipt"] = reservation.receipt
+        session["trial_data_dir"] = trial_data_dir
     _sessions[session_id] = session
 
-    thread = threading.Thread(
-        target=_run_conversation,
-        args=(session_id, session),
-        daemon=True,
-    )
-    thread.start()
-    session["thread"] = thread
+    try:
+        thread = threading.Thread(target=_run_conversation, args=(session_id, session), daemon=True)
+        thread.start()
+        session["thread"] = thread
+    except (RuntimeError, OSError):
+        # The thread was not started, so no paid call could have happened.
+        _sessions.pop(session_id, None)
+        _release_unattempted_trial(session)
+        return jsonify({"error": "The coaches could not start. Your public trial is still available. Please try again."}), 503
+    if guest:
+        # Retain legacy business question display. Pitch Coach does not use this
+        # browser flag to decide quota eligibility; the ledger is authoritative.
+        from flask import session as browser_session
+        browser_session["public_used"] = True
+    if verified:
+        try:
+            pitch_accounts_lib.record_start(verified)
+        except pitch_accounts_lib.AccountError:
+            # This counter is advisory. An optional account metadata failure
+            # must never block an already-accepted coaching session.
+            app.logger.warning("Could not update advisory Pitch Coach session count.")
 
     return jsonify({"session_id": session_id})
 

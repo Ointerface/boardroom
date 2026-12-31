@@ -64,8 +64,8 @@ input[type=email],#pitch-account-name,#pitch-account-company{font:inherit;paddin
 <p class="small">PDF or PowerPoint (.pptx), up to 10 MB. Export older .ppt and Keynote files to PDF. Text only; slides and graphics are not analyzed.</p>
 <p class="small">No sign-in needed. Review the extracted text before starting coaching; your file is not saved.</p>
 <div id="pitch-upload-controls"><input id="pitch-file" type="file" accept=".pdf,.pptx" hidden><button type="button" id="choose-pitch-file">Choose a File</button><p id="upload-status" role="status" class="small" hidden></p><div id="file-preview" hidden><label for="extracted-text">Extracted Text — Review Before Coaching</label><textarea id="extracted-text" readonly></textarea><p class="small" id="extract-note"></p><button type="button" id="use-extracted">Use Text as Pitch</button><button type="button" id="clear-extracted">Remove File</button></div></div></div>
-<p class="small">Your pitch and optional totals will be sent to configured AI providers when you start. Avoid confidential information. This uses one of your free coaching sessions.</p>
-<p class="error" id="form-error" role="alert" hidden></p>
+<p class="small">Your pitch and optional totals will be sent to configured AI providers when you start. Avoid confidential information. The public trial includes one AI session shared with Business Questions; availability is subject to usage limits.</p>
+<p class="error" id="form-error" role="alert" hidden></p><p id="trial-help" class="small" hidden>Need more coaching? <a class="link" href="{{ free_call_url }}" target="_blank" rel="noopener noreferrer">Book a free call with O’Interface</a>.</p>
 <div class="actions"><button class="primary" id="start" {% if not pitch_available %}disabled{% endif %}>Ask 4 AI Coaches →</button></div>
 {% if not pitch_available %}<p class="small">Pitch Coach needs four advisor turns. Coaching is not available with the current settings.</p>{% endif %}
 </section>
@@ -75,6 +75,6 @@ input[type=email],#pitch-account-name,#pitch-account-company{font:inherit;paddin
 </section>
 {% if pitch_firebase_config %}<details id="pitch-account-details" class="account-footer"><summary id="pitch-account-summary">Already have an assessment? Sign in</summary>{% include "_pitch_account.html" %}<button type="button" id="save-footer-profile" hidden>Save My Assessment to My Account</button></details>{% endif %}
 <footer>O’Interface AI Pitch Coach · AI-generated coaching may be imperfect. Verify claims before using your pitch.{% if public_guest %}<p style="margin-top:12px"><a href="/login" class="link">Legacy beta access</a></p>{% endif %}</footer></main>
-<script id="pitch-config" type="application/json">{{ {"questions":pitch_questions,"colors":pitch_colors,"coaches":pitch_coaches,"free":free_questions,"used":code_used,"unlimited":unlimited,"profileScope":pitch_profile_scope,"uploadCsrf":pitch_upload_csrf,"accountEnabled": true if pitch_firebase_config else false}|tojson }}</script>
+<script id="pitch-config" type="application/json">{{ {"questions":pitch_questions,"colors":pitch_colors,"coaches":pitch_coaches,"free":free_questions,"used":code_used,"unlimited":unlimited,"publicGuest":public_guest,"profileScope":pitch_profile_scope,"uploadCsrf":pitch_upload_csrf,"accountEnabled": true if pitch_firebase_config else false}|tojson }}</script>
 {% include "_voicebox.html" %}
 <script src="{{ url_for('static',filename='pitch-coach.js') }}" defer></script></body></html>
