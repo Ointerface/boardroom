@@ -114,6 +114,44 @@ FREE_CALL_URL = os.getenv("FREE_CALL_URL", "https://cal.com/ointerface/15min")
 INTEREST_FORM_URL = os.getenv("INTEREST_FORM_URL", "").strip()
 POWER_HOUR_URL = os.getenv("POWER_HOUR_URL", "https://cal.com/ointerface/ai-power-hour-video")
 
+CES_PITCH_CLINIC_END = datetime.date(2027, 1, 8)
+
+
+def _ces_pitch_clinic(today=None):
+    """Return a seasonal offer, using a paid link only after operator setup.
+
+    Cal.com owns appointment availability, calendar conflict checks and Stripe
+    checkout. Never substitute a Power Hour or another priced event.
+    Until a dedicated event is configured, use a request-only mail link.
+    """
+    from urllib.parse import quote, urlencode, urlsplit
+    from zoneinfo import ZoneInfo
+
+    if today is None:
+        today = datetime.datetime.now(ZoneInfo("America/Los_Angeles")).date()
+    if today > CES_PITCH_CLINIC_END:
+        return None
+    configured = os.getenv("CES_PITCH_CLINIC_URL", "").strip()
+    try:
+        parsed = urlsplit(configured)
+        allowed_paths = ("/ointerface/ces-pitch-clinic", "/ointerface/ces-pitch-clinic-2027")
+        paid = (parsed.scheme == "https" and parsed.netloc == "cal.com"
+                and parsed.path.rstrip("/") in allowed_paths
+                and not parsed.query and not parsed.fragment)
+    except ValueError:
+        paid = False
+    online_available = today < datetime.date(2027, 1, 6)
+    if paid:
+        return {"paid": True, "url": configured, "label": "Book & Pay $250", "online": online_available}
+    body = ("Hi Raj,\n\nI'd like to request the $250, 45-minute CES Pitch Clinic.\n"
+            + ("Preference (in person at CES Jan 6–8, or online before CES):\n" if online_available else "Preference (in person at CES Jan 6–8):\n") +
+            "Preferred date/time and time zone:\n\n"
+            "Please let me know what is available and how to pay through Stripe once the time is confirmed.")
+    query = urlencode({"subject": "CES Pitch Clinic request", "body": body}, quote_via=quote)
+    return {"paid": False, "url": "mailto:raj@ointerface.com?" + query,
+            "label": "Request My CES Pitch Clinic", "online": online_available}
+
+
 # Debates default to 3 rounds; in each round every board member speaks once.
 MAX_ROUNDS = 3
 
@@ -1094,6 +1132,7 @@ def index(public_page=False):
         pitch_upload_csrf=_csrf_token() if mode == "pitch" else "",
         pitch_profile_scope=(hmac.new(app.secret_key, ("pitch-profile:" + code).encode(), hashlib.sha256).hexdigest() if code else ("admin" if admin else ("shared" if _password_authed() else "guest"))),
         pitch_available=bool(seats and _free_seats(current) * current["rounds"] >= 4),
+        ces_pitch_clinic=_ces_pitch_clinic() if mode == "pitch" else None,
         unlimited=admin,
         public_page=public_page,
         public_guest=guest,
@@ -1214,7 +1253,7 @@ def start_conversation():
                 messages = {
                     "guest": "This browser has already started a free AI coaching or business-question trial. Your trial refreshes after 30 days.",
                     "network": "Your network has reached the limit of five free trials in the past 24 hours. Please try again when a network trial becomes available.",
-                    "daily": "Today's shared free AI trial capacity has been reached. Please try again tomorrow (UTC).",
+                    "daily": "Today's five shared free AI sessions have been used. Free sessions refresh tomorrow (UTC).",
                 }
                 return jsonify({"error": messages.get(reservation.reason, "The free trial is currently unavailable. Please try again later."), "limit": True, "reason": reservation.reason, "retry_at": reservation.retry_at}), 403
             return jsonify({"error": "The free public trial limit has been reached. Book a free call to discuss your question.", "limit": True}), 403

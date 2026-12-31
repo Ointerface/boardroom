@@ -72,6 +72,7 @@ test('draft validation, genuine incoming coach cards, bounded iterative refineme
   assert.equal(a.get('refined').textContent,'Improved words');
   for(let i=0;i<5;i++)await a.get('apply-custom').onclick();
   assert.equal(a.requests.filter(r=>r[0].startsWith('/api/pitch/refine')).length,5);
+  assert.equal(a.get('refine-booking').hidden,false);
   const requestCount=a.requests.length;
   await a.get('record-practice').onclick();
   assert.match(a.get('record-status').textContent,/Could not access/);

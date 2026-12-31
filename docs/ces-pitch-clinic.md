@@ -1,0 +1,13 @@
+# CES Pitch Clinic (temporary Jan 2027 special)
+
+The Pitch Coach promotes one 45-minute personalized session with Raj Oswal for **US $250**. In-person availability is January 6–8, 2027, Las Vegas, at a mutually agreed location. Online before CES is also an option. The offer disappears after January 8 in Pacific time. The public trial cap is five shared full sessions per UTC day across Pitch Coach and Business Questions; the one-browser/30-day and five-network/24-hour limits are unchanged.
+
+## Activate direct booking when verified
+
+1. Sign into the existing Cal.com **ointerface** account. Keep the $99 online / $195 in-person Power Hour event types unchanged.
+2. Create a new individual event type named **CES Pitch Clinic**, slug `ces-pitch-clinic` (or `ces-pitch-clinic-2027`), duration **45 minutes**, price **USD 250**. Reuse the existing Stripe payment integration. Connect/check Raj's relevant conflict calendars and the destination calendar. Do not publish an all-day recurring availability schedule.
+3. Set a date-limited availability schedule: only genuinely available 45-minute slots on January 6–8, 2027 Pacific time, with appropriate travel buffers and calendar conflict checking. If offering online pre-CES sessions, add only actual available dates before January 6, and provide an online versus in-person location choice with an explicit booking question if needed. End booking availability after January 8.
+4. Verify the public booking page displays the correct 45-minute duration, $250 USD, dates/time zone, connected calendar conflict exclusion and required Stripe payment. Do not place a test charge or send a confirmation to a customer. Use Stripe test mode separately if an end-to-end test is needed.
+5. Only **after** that verification, set Render environment variable `CES_PITCH_CLINIC_URL=https://cal.com/ointerface/ces-pitch-clinic` (or the other allowed slug). Leave it unset if the event is not verified. Redeploy through the existing Render service (no GitHub Actions). The app restricts the configured URL to those dedicated Cal.com event paths, preventing misrouting to the different-priced Power Hour.
+
+Without this variable the app opens an email request to the publicly listed Raj Oswal work address, makes clear no slot or payment is confirmed, and asks Raj to confirm availability and Stripe payment details. It does not automatically send pitch content, email, charge or make a calendar event. The customer chooses whether to send the request. The direct paid mode relies on Cal.com/Stripe for payment and availability; the application never handles card information.
