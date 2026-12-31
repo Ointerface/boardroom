@@ -250,6 +250,7 @@
   function setRefinementButtons(disabled) {
     for(const button of $('refinement-actions').querySelectorAll?.('button')||[])button.disabled=disabled;
     $('apply-custom').disabled=disabled;
+    if($('refine-booking'))$('refine-booking').hidden=refinementsLeft>0;
   }
   async function refine(choice) {
     if(refining||refinementsLeft<=0||busy||!sessionId||$('report').hidden)return;

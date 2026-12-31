@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from dataclasses import dataclass
 
-DAILY_CAP = 20
+DAILY_CAP = 5
 GUEST_WINDOW = 30 * 86400
 IP_WINDOW = 86400
 IP_CAP = 5

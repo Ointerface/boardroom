@@ -12,7 +12,7 @@ def test_guest_and_ip_are_both_limited(tmp_path):
     denied=public_trial.reserve_with_reason(tmp_path, "sixth", "ip1", b"k", now=120005)
     assert denied.reason=="network" and denied.retry_at==120000+public_trial.IP_WINDOW+1
     assert public_trial.reserve(tmp_path, "sixth", "ip1", b"k", now=denied.retry_at)
-    assert public_trial.reserve(tmp_path, "b", "ip2", b"k", now=120001)
+    assert public_trial.reserve(tmp_path, "b", "ip2", b"k", now=denied.retry_at+1)
 
 
 def test_concurrent_requests_do_not_double_spend(tmp_path):
@@ -52,9 +52,10 @@ def test_concurrent_different_guests_have_exactly_five_network_slots(tmp_path):
     assert sum(results) == 5
 
 
-def test_real_global_cap_is_twenty_even_with_five_per_network(tmp_path):
-    assert public_trial.DAILY_CAP==20 and public_trial.IP_CAP==5
-    for n in range(20):
-        assert public_trial.reserve(tmp_path, f"guest-{n}", f"network-{n//5}", b"k", now=120000)
-    denied=public_trial.reserve_with_reason(tmp_path,"guest-21","new-network",b"k",now=120001)
+def test_real_global_cap_is_five_across_distinct_networks(tmp_path):
+    assert public_trial.DAILY_CAP==5 and public_trial.IP_CAP==5
+    for n in range(5):
+        assert public_trial.reserve(tmp_path, f"guest-{n}", f"network-{n}", b"k", now=120000)
+    denied=public_trial.reserve_with_reason(tmp_path,"guest-6","new-network",b"k",now=120001)
     assert denied.reason=="daily" and denied.retry_at==172800
+    assert public_trial.reserve(tmp_path,"guest-tomorrow","new-network",b"k",now=172800)

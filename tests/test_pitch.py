@@ -314,7 +314,7 @@ def test_stale_cookie_does_not_block_fresh_server_eligible_guest(client, monkeyp
     assert "five free trials" in network.json["error"]
 
 
-@pytest.mark.parametrize("reason,phrase",[("guest","already started"),("network","Your network has reached the limit of five free trials"),("daily","shared free AI trial capacity")])
+@pytest.mark.parametrize("reason,phrase",[("guest","already started"),("network","Your network has reached the limit of five free trials"),("daily","five shared free AI sessions")])
 def test_guest_denial_explains_reason_and_reset(client,monkeypatch,reason,phrase):
     monkeypatch.setattr(demo.public_trial,"reserve_with_reason",lambda *a: demo.public_trial.Reservation(False,reason,200000))
     client.get("/try?mode=pitch")
@@ -505,3 +505,49 @@ def test_advisory_goal_can_continue_but_does_not_bypass_quota(client,monkeypatch
     assert "fill-in pitch structure" in meeting["topic"] and "do not invent" in meeting["topic"]
     assert meeting["topic"].endswith(goal)
     assert client.post("/api/start",json=payload(text=goal,validation_override=True)).status_code==403 and len(calls)==2
+
+
+def test_ces_clinic_request_and_seasonal_expiry(client, monkeypatch):
+    import datetime
+    from urllib.parse import parse_qs, urlsplit
+    monkeypatch.delenv("CES_PITCH_CLINIC_URL", raising=False)
+    helper=demo._ces_pitch_clinic
+    request=helper(datetime.date(2026,12,31))
+    assert request["label"]=="Request My CES Pitch Clinic" and not request["paid"]
+    parsed=urlsplit(request["url"])
+    assert parsed.scheme=="mailto" and parsed.path=="raj@ointerface.com"
+    body=parse_qs(parsed.query)["body"][0]
+    assert "$250" in body and "45-minute" in body and "time zone" in body
+    assert "online before CES" in body
+    assert "online before CES" not in parse_qs(urlsplit(helper(datetime.date(2027,1,8))["url"]).query)["body"][0]
+    assert helper(datetime.date(2027,1,9)) is None
+    monkeypatch.setattr(demo,"_ces_pitch_clinic",lambda:helper(datetime.date(2027,1,4)))
+    html=client.get("/try?mode=pitch").text
+    assert "Wednesday, Jan 6 – Friday, Jan 8, 2027" in html
+    assert "$250 · 45-minute personalized session" in html
+    assert "Request My CES Pitch Clinic" in html and "Book &amp; Pay $250" not in html
+    assert "no reservation or charge is made" in html
+    assert 'id="trial-help" hidden' in html and 'id="refine-booking" hidden' in html
+    assert 'id="result-clinic-title"' in html and 'id="quota-clinic-title"' in html
+    assert "CES Pitch Clinic" not in client.get("/try").text
+    monkeypatch.setattr(demo,"_ces_pitch_clinic",lambda:helper(datetime.date(2027,1,9)))
+    expired=client.get("/try?mode=pitch").text
+    assert "CES Pitch Clinic" not in expired and "Book a free call with O’Interface" in expired
+
+
+def test_ces_clinic_configured_dedicated_url_or_safe_fallback(client, monkeypatch):
+    import datetime
+    helper=demo._ces_pitch_clinic
+    for invalid in ("https://cal.com/ointerface/ai-power-hour-video","http://cal.com/ointerface/ces-pitch-clinic","https://cal.com.evil.example/ointerface/ces-pitch-clinic","https://cal.com/other/ces-pitch-clinic","https://cal.com/ointerface/ces-pitch-clinic?redirect=elsewhere"):
+        monkeypatch.setenv("CES_PITCH_CLINIC_URL",invalid)
+        assert not helper(datetime.date(2027,1,4))["paid"]
+    url="https://cal.com/ointerface/ces-pitch-clinic"
+    monkeypatch.setenv("CES_PITCH_CLINIC_URL",url)
+    paid=helper(datetime.date(2027,1,4))
+    assert paid["paid"] and paid["url"]==url and paid["label"]=="Book & Pay $250"
+    monkeypatch.setattr(demo,"_ces_pitch_clinic",lambda:helper(datetime.date(2027,1,4)))
+    html=client.get("/try?mode=pitch").text
+    assert "Book &amp; Pay $250" in html and url in html
+    assert "Request My CES Pitch Clinic" not in html
+    assert "Choose an available appointment and pay securely through Stripe" in html
+    assert demo.POWER_HOUR_URL.endswith("/ai-power-hour-video")
