@@ -1,7 +1,7 @@
 <section class="assessment-option" id="pitch-account-panel" aria-label="Your Pitch Coach account">
-  <h2>Your Pitch Coach Account <span class="small">(Optional)</span></h2>
+  <h2>{% if request.endpoint == "pitch_admin_page" %}Administrator Sign-In{% else %}Save Your Assessment Across Devices <span class="small">(Optional)</span>{% endif %}</h2>
   <div id="pitch-account-signin">
-    <p>Sign in securely to save your communication style across devices and upload a pitch deck. You can keep coaching as a guest. Sign-in records your verified email and account activity; your assessment totals are saved only when you choose.</p>
+    <p>{% if request.endpoint == "pitch_admin_page" %}Sign in with the authorized Google account to view private account metadata.{% else %}Sign in only if you want to save your communication style across devices. You can upload a pitch deck and use coaching as a guest. Sign-in records your verified email and account activity; your assessment totals are saved only when you choose.{% endif %}</p>
     <div class="actions"><button type="button" id="pitch-google" class="primary">Continue with Google</button><button type="button" id="pitch-email-toggle">Email me a sign-in link</button></div>
     <div id="pitch-email-form" hidden><label for="pitch-account-email">Email address</label><input id="pitch-account-email" type="email" autocomplete="email" maxlength="320"><button id="pitch-email-send" type="button">Send Secure Sign-In Link</button><p class="small">Email links are limited by our free hosting plan. Google sign-in is recommended.</p></div>
     <div id="pitch-link-finish" hidden><label for="pitch-link-email">Confirm the email that received the link</label><input id="pitch-link-email" type="email" autocomplete="email" maxlength="320"><button id="pitch-link-complete" type="button">Finish Sign-In</button></div>

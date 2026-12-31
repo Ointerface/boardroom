@@ -165,6 +165,7 @@ try {
   await setPersistence(auth,browserSessionPersistence);
   onAuthStateChanged(auth,connect);
   if(isSignInWithEmailLink(auth,location.href)){
+    if($("pitch-account-details"))$("pitch-account-details").open=true;
     $("pitch-link-finish").hidden=false;
     try{$("pitch-link-email").value=sessionStorage.getItem(emailKey)||"";}catch{}
     status("Confirm your email to finish signing in.");

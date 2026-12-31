@@ -7,6 +7,7 @@ Only the dedicated Firebase project `ointerface-pitch-coach` is used. Do not dep
 - `pitch_accounts/{uid}`: verified email, display name/company (as provided), account registration and latest authenticated sign-in, saved-assessment flag, and advisory count of coaching sessions started. This is not a billing or audit counter because the verified user can submit rate-limited increment operations on their own record.
 - `pitch_profiles/{uid}`: only explicitly saved four color totals. The authorized Google-admin account can read bounded metadata results but cannot read other users' profiles. No raw questions, pitch, document or AI transcript in either collection. Firebase Auth's own records are managed separately in the Firebase console.
 - Delete the account and profile together through the account UI, followed by recent Firebase re-authentication/account deletion. Guests and legacy beta access remain separate.
+- Pitch deck extraction is available to guests with an active trial session and CSRF token, and does not require a verified login. Rate/size/concurrency and isolated parsing limits remain enforced. Extracted text is shown for review before any AI request.
 - Retain private data only while the user has an account; self-service assessment clear/account deletion. Pitch working data is held temporarily in memory for coaching; no raw conversation files or pitch-specific logs.
 
 ## Test rules and application before release
