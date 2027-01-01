@@ -69,7 +69,7 @@ def client(anon_client):
 
 class TestPasswordGate:
     def test_index_redirects_to_login_when_signed_out(self, anon_client):
-        response = anon_client.get("/")
+        response = anon_client.get("/?mode=business")
         assert response.status_code == 302
         assert response.headers["Location"].endswith("/login")
 
@@ -83,20 +83,20 @@ class TestPasswordGate:
     def test_wrong_password_rejected(self, anon_client):
         response = anon_client.post("/login", data={"password": "nope"})
         assert response.status_code == 401
-        assert anon_client.get("/").status_code == 302
+        assert anon_client.get("/?mode=business").status_code == 302
 
     def test_right_password_unlocks(self, client):
-        assert client.get("/").status_code == 200
+        assert client.get("/?mode=business").status_code == 200
 
     def test_empty_password_env_keeps_app_locked(self, app, monkeypatch):
         monkeypatch.setenv("BOARDROOM_PASSWORD", "")
         c = app.test_client()
         assert c.post("/login", data={"password": ""}).status_code == 401
-        assert c.get("/").status_code == 302
+        assert c.get("/?mode=business").status_code == 302
 
     def test_changing_password_signs_everyone_out(self, client, monkeypatch):
         monkeypatch.setenv("BOARDROOM_PASSWORD", "a-new-password")
-        assert client.get("/").status_code == 302
+        assert client.get("/?mode=business").status_code == 302
 
     def test_too_many_failures_blocked(self, anon_client):
         from web import demo
@@ -134,7 +134,7 @@ class TestPasswordGate:
         for var in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINIAPIKEY"):
             monkeypatch.delenv(var, raising=False)
         monkeypatch.setattr(demo.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert '"agent": "gemini"' not in page and '"agent": "claude"' in page
         response = client.post("/api/start", json={"topic": "t"})
         sess = demo._sessions[response.get_json()["session_id"]]
@@ -388,19 +388,19 @@ class TestBoard:
         monkeypatch.setenv("ANTHROPIC_API_KEY", "secret-a")
         monkeypatch.setenv("OPENAI_API_KEY", "secret-b")
         monkeypatch.setenv("GEMINI_API_KEY", "secret-c")
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert "Why rely on one AI for your most important business decisions?" in page
         assert "Claude, Gemini and ChatGPT different advisor roles" in page
         assert "analyze your data, challenge assumptions and deliver a clear recommendation." in page
         assert "secret-" not in page
         monkeypatch.delenv("GEMINI_API_KEY")
         monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert "Why rely on one AI for your most important business decisions?" in page
         assert "Claude and ChatGPT different advisor roles" in page
         assert "Gemini and ChatGPT different advisor roles" not in page
         monkeypatch.delenv("OPENAI_API_KEY")
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert "Get more than one perspective on your business decisions." in page
         assert "Give Claude different advisor roles" in page
         assert "Why rely on one AI" not in page
@@ -409,7 +409,7 @@ class TestBoard:
         seats = self._seats(self._start(client, monkeypatch, board=[{"persona": "legal_risk"}, {"persona": "skeptical_cfo"}, {"persona": "devils_advocate"}]))
         assert seats[0]["role"] == "Legal Risk"
         assert "not a lawyer" in seats[0]["brief"]
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert "Legal Risk" in page and "Legal risks and a safer path" in page
 
     def test_ip_protector_can_take_a_seat(self, client, monkeypatch):
@@ -417,7 +417,7 @@ class TestBoard:
         assert seats[0]["role"] == "IP Protector"
         for word in ("trademark", "copyright", "patent", "not a lawyer"):
             assert word in seats[0]["brief"], word
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert "IP Protector" in page and "Trademarks, copyright and patents" in page
 
     def test_legal_members_always_end_with_the_exact_legal_line(self):
@@ -467,15 +467,15 @@ class TestBoard:
 
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
         monkeypatch.setenv("OPENAI_API_KEY", "y")
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert '"free": 3' in page and "Coming in a paid plan" in page
         assert 'id="interest-btn" href="https://cal.com/ointerface/15min"' in page
         monkeypatch.setenv("DATA_DIR", str(tmp_path))
         board_settings.save({"free_seats": 5, "interest_form_url": "https://forms.gle/abc"})
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert '"free": 5' in page
         board_settings.save({"free_seats": 4})
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert '"free": 4' in page and 'href="https://forms.gle/abc"' in page
 
     def test_interest_form_url_must_be_https(self):
@@ -506,7 +506,7 @@ class TestBoard:
     def test_page_shows_the_board_picker(self, client, monkeypatch):
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
         monkeypatch.setenv("OPENAI_API_KEY", "y")
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert "Pick your board" in page and "Investor Showdown" in page
         assert 'data-persona="early_adopter"' in page
         assert "fictional characters played by AI, not real people" in page
@@ -514,7 +514,7 @@ class TestBoard:
     def test_end_of_meeting_offers_free_call_and_power_hour(self, client, monkeypatch):
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
         monkeypatch.setenv("OPENAI_API_KEY", "y")
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert 'href="https://cal.com/ointerface/15min"' in page
         assert "Ask one of our Silicon Valley business consultants" in page and "Talk it through with Raj" not in page
         assert "Book a Power Hour with one of our consultants" in page and "Opening the booking calendar" in page
@@ -710,7 +710,7 @@ class TestAdmin:
         c = self._admin(anon_client)
         html = c.get("/admin").get_data(as_text=True)
         assert "Key set" in html and "sk-secret-value-123" not in html
-        assert c.get("/").status_code == 200
+        assert c.get("/?mode=business").status_code == 200
 
     def test_admin_saves_settings(self, anon_client, monkeypatch):
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
@@ -734,7 +734,7 @@ class TestAdmin:
             },
         )
         assert r.status_code == 200 and "Saved" in r.get_data(as_text=True)
-        page = c.get("/").get_data(as_text=True)
+        page = c.get("/?mode=business").get_data(as_text=True)
         assert "The Giver" in page and "Full question one?" in page and "2 rounds" in page
         assert '"track": "startup"' in page and "Should I raise money now?" in page
         from web import settings as board_settings
@@ -747,7 +747,7 @@ class TestAdmin:
         c = self._admin(anon_client)
         r = c.post("/admin", data={"rounds": "6"})
         assert "expired" in r.get_data(as_text=True)
-        assert "6 rounds" not in c.get("/").get_data(as_text=True)
+        assert "6 rounds" not in c.get("/?mode=business").get_data(as_text=True)
 
 
 # ---------------------------------------------------------------------------
@@ -757,7 +757,7 @@ class TestAdmin:
 
 class TestSecurityHeaders:
     def test_index_has_security_headers(self, client):
-        response = client.get("/")
+        response = client.get("/?mode=business")
         assert response.status_code == 200
         assert response.headers.get("X-Content-Type-Options") == "nosniff"
         assert response.headers.get("X-Frame-Options") == "DENY"
@@ -916,7 +916,7 @@ class TestMaxSessions:
 
 class TestRoutes:
     def test_index_returns_200(self, client):
-        response = client.get("/")
+        response = client.get("/?mode=business")
         assert response.status_code == 200
 
     def test_start_missing_fields_returns_400(self, client):
@@ -962,7 +962,7 @@ class TestRatings:
         assert anon_client.post("/api/rate", json={"session_id": "abc", "stars": 4}).status_code == 401
 
     def test_page_has_stars_share_and_follow_up(self, client):
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert 'id="stars"' in page and 'id="share-btn"' in page and 'id="follow-btn"' in page and 'id="start-btn"' in page
 
 
@@ -1064,7 +1064,7 @@ class TestBetaFeedback:
         assert kinds == ["rating", "feedback"]
 
     def test_page_has_the_four_questions_on_the_star_card(self, client):
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         for needle in ('id="fb-confusing"', 'data-use="maybe"', 'id="fb-send-to"', 'id="fb-name"', 'id="fb-email"', "free call to talk through your decisions", "Would you use this before a real business decision?"):
             assert needle in page
 
@@ -1141,7 +1141,7 @@ class TestLongQuestionBrief:
         assert len(demo._sessions[r.get_json()["session_id"]]["topic"]) == demo.MAX_TOPIC
 
     def test_page_has_no_length_cap_and_has_the_brief_card(self, client):
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert '<textarea id="topic-input" placeholder=' in page
         assert "Here's what I heard" in page and 'id="brief-edit-btn"' in page
         assert "How useful was this recommendation?" in page
@@ -1155,7 +1155,7 @@ def test_free_followups_setting_defaults_to_one_and_clamps(client):
     assert bs.sanitize({"free_followups": "2"})["free_followups"] == 2
     assert bs.sanitize({"free_followups": "0"})["free_followups"] == 0
     assert bs.sanitize({"free_followups": "9"})["free_followups"] == 2
-    assert "const FREE_FOLLOW = 1;" in client.get("/").get_data(as_text=True)
+    assert "const FREE_FOLLOW = 1;" in client.get("/?mode=business").get_data(as_text=True)
     client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
     assert "Free follow-ups per meeting" in client.get("/admin").get_data(as_text=True)
 
@@ -1206,8 +1206,8 @@ class TestBetaRequests:
         monkeypatch.setenv("OPENAI_API_KEY", "secret-b")
         monkeypatch.setenv("GEMINI_API_KEY", "secret-c")
         page = anon_client.get("/login").get_data(as_text=True)
-        assert "Why rely on one AI for your most important business decisions?" in page
-        assert "Claude, Gemini and ChatGPT different advisor roles" in page
+        assert "AI Pitch Coach" in page and "Your pitch. Four perspectives." in page
+        assert "investor, customer or partner meeting" in page
         assert 'class="box public-entry"' in page and 'class="hero-sub"' in page
         assert 'name="password"' in page and "Get your free code" in page
         assert "secret-" not in page
@@ -1223,8 +1223,8 @@ class TestBetaRequests:
         r = anon_client.get("/request-access")
         assert r.status_code == 200
         page = r.get_data(as_text=True)
-        assert "Why rely on one AI for your most important business decisions?" in page
-        assert "Claude, Gemini and ChatGPT different advisor roles" in page
+        assert "AI Pitch Coach" in page
+        assert "investor, customer or partner meeting" in page
         assert 'name="company"' in page and 'name="website"' in page
 
     def test_request_is_saved_and_listed_in_admin(self, anon_client, monkeypatch, tmp_path):
@@ -1287,8 +1287,8 @@ class TestPersonalCodes:
         page = r.get_data(as_text=True)
         code = re.search(r'class="code"[^>]*>([A-Z0-9-]+)<', page).group(1)
         assert re.match(r"^[A-Z0-9]{6}-[A-Z0-9]{4}$", code)
-        assert "2 free questions" in page
-        assert anon_client.get("/").status_code == 200
+        assert "2 free sessions" in page
+        assert anon_client.get("/?mode=business").status_code == 200
         again = self._ask(anon_client, " PAT@example.com ").get_data(as_text=True)
         assert code in again and "Welcome back" in again
 
@@ -1297,9 +1297,9 @@ class TestPersonalCodes:
         page = self._ask(anon_client, "pat@example.com").get_data(as_text=True)
         code = re.search(r'class="code"[^>]*>([A-Z0-9-]+)<', page).group(1)
         other = app.test_client()
-        assert other.get("/").status_code == 302
+        assert other.get("/?mode=business").status_code == 302
         r = other.post("/login", data={"password": code.lower().replace("-", " ")})
-        assert r.status_code == 302 and other.get("/").status_code == 200
+        assert r.status_code == 302 and other.get("/?mode=business").status_code == 200
         bad = app.test_client().post("/login", data={"password": code[:-1] + ("A" if code[-1] != "A" else "B")})
         assert bad.status_code == 401
 
@@ -1310,12 +1310,12 @@ class TestPersonalCodes:
         assert self._start(anon_client, monkeypatch, follow=True).status_code == 200  # counts as question 2
         r = self._start(anon_client, monkeypatch)
         assert r.status_code == 403 and r.get_json()["limit"] is True
-        assert "codeUsed = 2" in anon_client.get("/").get_data(as_text=True).replace("let codeUsed = 2", "codeUsed = 2")
+        assert "codeUsed = 2" in anon_client.get("/?mode=business").get_data(as_text=True).replace("let codeUsed = 2", "codeUsed = 2")
 
     def test_password_users_are_not_limited_by_codes(self, client, monkeypatch):
         for _ in range(4):
             assert self._start(client, monkeypatch).status_code == 200
-        assert "let codeUsed = null" in client.get("/").get_data(as_text=True)
+        assert "let codeUsed = null" in client.get("/?mode=business").get_data(as_text=True)
 
     def test_three_new_codes_per_network_per_day(self, app, monkeypatch):
         for n in range(3):
@@ -1466,12 +1466,12 @@ class TestNewCodeEmail:
 class TestAdminUnlimited:
     def test_admin_browser_has_no_question_limit(self, anon_client):
         anon_client.post("/admin/login", data={"password": ADMIN_TEST_PASSWORD})
-        page = anon_client.get("/").get_data(as_text=True)
+        page = anon_client.get("/?mode=business").get_data(as_text=True)
         assert "const FREE_Q = 0;" in page and "const UNLIMITED = true;" in page
         assert "unlimited questions" in anon_client.get("/admin").get_data(as_text=True)
 
     def test_testers_keep_the_limit(self, client):
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         assert "const FREE_Q = 2;" in page and "const UNLIMITED = false;" in page
 
     def test_admin_is_never_stopped_by_the_server(self, anon_client, monkeypatch):
@@ -1491,7 +1491,7 @@ class TestThreeSteps:
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
         monkeypatch.setenv("OPENAI_API_KEY", "y")
         monkeypatch.setenv("GEMINI_API_KEY", "z")
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         for text in ("Step 1", "Step 2", "Start the debate", "Design the question you want answered",
                      "What's your question about?", "Growing my business", "Sales and marketing",
                      "A strong question could include these parts", "Add Your Own Data (Optional)", "Tap to speak your question", "See an example question",
@@ -1507,7 +1507,7 @@ class TestThreeSteps:
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
         monkeypatch.setenv("OPENAI_API_KEY", "y")
         monkeypatch.setenv("GEMINI_API_KEY", "z")
-        page = client.get("/").get_data(as_text=True)
+        page = client.get("/?mode=business").get_data(as_text=True)
         for text in ("I'm done with my question", "Start: have your board debate your question in real time",
                      "Customize your board", "Choose a marketer, a lawyer, a tech expert or other personalities.",
                      'id="go-start"', 'id="go-change"', 'class="choice-or"'):
@@ -1566,7 +1566,7 @@ class TestPublicConsultation:
         assert page.index('id="q-bar"') < page.index('id="public-question-note"')
         assert "#q-box .q-bar { position:static;" in page
         assert 'id="kb-file"' not in page
-        assert anon_client.get("/").status_code == 302
+        assert anon_client.get("/?mode=business").status_code == 302
         assert anon_client.post("/api/kb", json={}).status_code == 401
         assert anon_client.post("/api/brief", json={"topic": "test"}).status_code == 401
 

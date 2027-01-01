@@ -825,7 +825,7 @@ textarea#topic-input:focus { outline: none; border-color: #93c5fd; box-shadow: 0
 .advisor-option .advisor-detail { display:block; color:#b4c5dd; font-size:.88rem; line-height:1.3; }
 .advisor-option .advisor-state { font-size:.8rem; font-weight:700; color:#dbeafe; }
 .rematch-panel { margin:.75rem 0 1rem; padding:.9rem; background:#152842; border:1px solid #5379a6; border-radius:14px; }
-.rematch-panel[hidden], #rematch-row[hidden] { display:none !important; }
+.rematch-panel[hidden], #rematch-row[hidden], #kb-step2[hidden] { display:none !important; }
 .rematch-panel p, #rematch-row p { margin:.35rem 0 .65rem; color:#b4c5dd; line-height:1.4; }
 .rematch-panel button { min-height:44px; text-decoration:underline; text-underline-offset:3px; color:#93c5fd; background:none; border:0; font-weight:700; }
 #rematch-row .rematch-btn { background:#203c61; border:1.5px solid #93c5fd; color:#f8fafc; font-weight:800; }
@@ -1210,6 +1210,12 @@ textarea#topic-input:focus { outline: none; border-color: #93c5fd; box-shadow: 0
     <div class="brand">AI Boardroom</div>
     <h1 class="hero-title">{{ hero_title }}</h1>
     <p class="hero-sub">{{ hero_sub }}</p>
+    <a href="{{ '/try?mode=pitch' if public_page else '/?mode=pitch' }}" style="display:block;max-width:640px;margin:20px auto 0;text-decoration:none;color:inherit;border:1px solid #517897;border-radius:14px;background:#192a3c;padding:18px 22px;text-align:left">
+      <span style="color:#82d6f2;font-size:12px;letter-spacing:.12em;font-weight:700">NEW · AI PITCH COACH</span>
+      <strong style="display:block;font-size:21px;margin:5px 0">Your pitch. Four perspectives. →</strong>
+      <span style="display:block;color:#aec4d7;font-size:15px">Discover your communication style and practice your pitch for investors, customers or partners with four AI advisors.</span>
+      <span aria-hidden="true" style="display:flex;gap:6px;margin-top:12px"><i style="width:28px;height:4px;background:#f1868b;border-radius:4px"></i><i style="width:28px;height:4px;background:#eac475;border-radius:4px"></i><i style="width:28px;height:4px;background:#8bceb0;border-radius:4px"></i><i style="width:28px;height:4px;background:#8fb6ff;border-radius:4px"></i></span>
+    </a>
   </section>
 
   {% include "_industry_demo.html" %}
@@ -1443,7 +1449,7 @@ textarea#topic-input:focus { outline: none; border-color: #93c5fd; box-shadow: 0
     <div id="reco-slot"></div>
     <div class="after" id="after">
       <div class="rematch-row" id="rematch-row" hidden>
-        {% if public_guest %}<p>Want another perspective? Sign in to start a new debate after your one free trial.</p><a class="btn-ghost rematch-btn" href="/login">Sign in to debate again</a>
+        {% if public_guest %}<p>Want another perspective? Sign in to start a new debate after your one free trial.</p><a class="btn-ghost rematch-btn" href="/login?source=business-rematch">Sign in to debate again</a>
         {% else %}<button class="btn-ghost rematch-btn" id="rematch-btn" type="button">Change Your Board &amp; Debate Again</button><p>Keep the same question and data, and choose new advisors for a different perspective.</p>{% endif %}
       </div>
       <div class="rate"><b>Ready to put your strategy into action?</b><p>Speak with Raj about implementing the recommendations and deploying AI agents for your business.</p>
@@ -1820,7 +1826,7 @@ function setupRails() {
   window.addEventListener('resize', () => document.querySelectorAll('.rail').forEach(updateRail));
 }
 
-// ---------- Change member: the tapped card lifts up; swipe or tap the arrows, then pick ----------
+// ---------- Change a board member using an accessible compact list ----------
 let liftSeat = -1;
 function openLift(i, fromEl) {
   if (!BOARD[i]) return;
@@ -2680,6 +2686,7 @@ function reset(toQuestion) {
 function clearRematch() {
   rematchActive = false;
   if ($('rematch-panel')) $('rematch-panel').hidden = true;
+  if ($('kb-step2')) $('kb-step2').hidden = false;
   const head = document.querySelector('#step-1 .step-head');
   if (head) head.disabled = false;
 }
@@ -2690,6 +2697,7 @@ function differentBoard() {
   $('setup').style.display = '';
   $('hero').style.display = '';
   $('rematch-panel').hidden = false;
+  if ($('kb-step2')) $('kb-step2').hidden = true;
   const s1 = $('step-1');
   s1.classList.add('done');
   const head = s1.querySelector('.step-head');
@@ -2959,6 +2967,7 @@ function setKbOpen(open) {
   $('kb-toggle').querySelector('[aria-hidden]').textContent = open ? '−' : '＋';
 }
 function showKbFromBoard() {
+  if (rematchActive) return; // keep the same question and attached source IDs during a rematch
   openStep(1, false);
   setKbOpen(true);
   const toggle = $('kb-toggle');

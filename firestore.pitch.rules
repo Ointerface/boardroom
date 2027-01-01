@@ -1,0 +1,96 @@
+// Pitch Coach only. Verified Firebase users can address their own account and
+// style totals. No public access, no raw pitch data, no cross-account access.
+// The exact verified Google owner can read account METADATA, not profiles.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verified() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.firebase.sign_in_provider in ['google.com', 'password'];
+    }
+    function owns(uid) {
+      return verified() && request.auth.uid == uid;
+    }
+    function administrator() {
+      return verified()
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email == 'raj@ointerface.com';
+    }
+    function metadataPath(uid) {
+      return /databases/$(database)/documents/pitch_accounts/$(uid);
+    }
+    function profilePath(uid) {
+      return /databases/$(database)/documents/pitch_profiles/$(uid);
+    }
+    function validMetadata(uid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['name','email','company','registeredAt','lastLoginAt',
+          'assessmentCompleted','sessionsStarted','lastSessionAt'])
+        && d.keys().hasOnly(['name','email','company','registeredAt','lastLoginAt',
+          'assessmentCompleted','sessionsStarted','lastSessionAt'])
+        && d.email == request.auth.token.email && d.email.size() <= 320
+        && d.name is string && d.name.size() <= 120
+        && d.company is string && d.company.size() <= 120
+        && d.registeredAt is timestamp
+        && d.lastLoginAt is int && d.lastLoginAt >= 0
+        && d.assessmentCompleted is bool
+        && d.assessmentCompleted == existsAfter(profilePath(uid))
+        && d.sessionsStarted is int && d.sessionsStarted >= 0
+        && (d.lastSessionAt == null || d.lastSessionAt is timestamp);
+    }
+    function countUnchanged() {
+      return request.resource.data.sessionsStarted == resource.data.sessionsStarted
+        && request.resource.data.lastSessionAt == resource.data.lastSessionAt;
+    }
+    function countIncreased() {
+      // Client-rule enforcement restricts mutation to one increment at a time;
+      // this is an advisory count, not an authoritative billing/audit counter.
+      return request.resource.data.sessionsStarted == resource.data.sessionsStarted + 1
+        && request.resource.data.lastSessionAt == request.time
+        && (resource.data.lastSessionAt == null
+           || request.time >= resource.data.lastSessionAt + duration.value(15, 's'));
+    }
+    function validProfile() {
+      let d = request.resource.data;
+      let s = d.scores;
+      return d.keys().hasOnly(['scores']) && d.keys().hasAll(['scores'])
+        && s is map && s.keys().hasOnly(['red','yellow','green','blue'])
+        && s.keys().hasAll(['red','yellow','green','blue'])
+        && s.red is int && s.yellow is int && s.green is int && s.blue is int
+        && s.red >= 0 && s.yellow >= 0 && s.green >= 0 && s.blue >= 0
+        && s.red <= 20 && s.yellow <= 20 && s.green <= 20 && s.blue <= 20
+        && s.red + s.yellow + s.green + s.blue == 20;
+    }
+    match /pitch_accounts/{uid} {
+      allow get: if owns(uid) || administrator();
+      allow list: if administrator() && request.query.limit <= 50;
+      allow create: if owns(uid) && validMetadata(uid)
+        && request.resource.data.registeredAt == request.time
+        && request.resource.data.lastLoginAt == request.auth.token.auth_time
+        && request.resource.data.sessionsStarted == 0
+        && request.resource.data.lastSessionAt == null;
+      allow update: if owns(uid) && validMetadata(uid)
+        && request.resource.data.registeredAt == resource.data.registeredAt
+        && (request.resource.data.lastLoginAt == resource.data.lastLoginAt
+          || (request.resource.data.lastLoginAt == request.auth.token.auth_time
+              && request.resource.data.lastLoginAt >= resource.data.lastLoginAt))
+        && (countUnchanged() || countIncreased());
+      allow delete: if owns(uid) && !existsAfter(profilePath(uid));
+    }
+    match /pitch_profiles/{uid} {
+      allow get: if owns(uid);
+      allow list: if false;
+      allow create, update: if owns(uid) && validProfile()
+        && existsAfter(metadataPath(uid))
+        && getAfter(metadataPath(uid)).data.assessmentCompleted == true;
+      allow delete: if owns(uid)
+        && (!existsAfter(metadataPath(uid))
+            || getAfter(metadataPath(uid)).data.assessmentCompleted == false);
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

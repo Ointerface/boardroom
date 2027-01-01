@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Request beta access | AI Boardroom | O'Interface</title>
+  <title>Request beta access | {{ "Business Questions" if upload_intent or business_rematch else "AI Pitch Coach" }} | O'Interface</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -47,16 +47,16 @@
 </head>
 <body>
   <main class="box">
-    <span class="brand">AI Boardroom · Free beta</span>
-    <h1>{{ hero_title }}</h1>
-    <p class="sub">{{ hero_sub }}</p>
+    <span class="brand">{{ "Business Questions" if upload_intent or business_rematch else "AI Pitch Coach" }} · Free beta</span>
+    <h1>{{ hero_title if upload_intent or business_rematch else "AI Pitch Coach" }}</h1>
+    <p class="sub">{{ "Request optional beta access. Your assessment stays on this device and is not shared with O’Interface." if assessment_intent else hero_sub if upload_intent or business_rematch else "Prepare for your next investor, customer or partner meeting with four AI coaches." }}</p>
     {% if done and code %}
     <div class="done" role="status">
       <p class="ask">{{ 'Welcome back! Here is your personal code.' if returning else "You're in! Here is your personal code." }}</p>
       <div class="code" aria-label="Your personal code">{{ code }}</div>
-      <p class="hint-line">Save it. Type it on the sign in page to use the boardroom on another phone or computer.</p>
-      {% if left is not none %}<p class="sub">You have {{ left }} free question{{ '' if left == 1 else 's' }}.</p>{% endif %}
-      <a class="go" href="/">Start my free board meeting</a>
+      <p class="hint-line">Save it. Type it on the sign in page to sign in on another phone or computer. Your assessment stays on this device.</p>
+      {% if left is not none %}<p class="sub">You have {{ left }} free session{{ '' if left == 1 else 's' }}.</p>{% endif %}
+      <a class="go" href="{{ '/?mode=business' if upload_intent or business_rematch else '/?mode=pitch' }}">{{ "Start Business Questions" if upload_intent or business_rematch else "Return to My Pitch" if assessment_intent else "Start AI Pitch Coach" }}</a>
     </div>
     {% elif done and limited %}
     <div class="done" role="status">
@@ -74,7 +74,7 @@
     {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
     <form method="post" action="/request-access" novalidate>
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      {% if upload_intent %}<input type="hidden" name="source" value="data-upload">{% endif %}
+      {% if upload_intent %}<input type="hidden" name="source" value="data-upload">{% elif business_rematch %}<input type="hidden" name="source" value="business-rematch">{% elif assessment_intent %}<input type="hidden" name="source" value="assessment"><p class="hint-line">Your contact details will be sent to O’Interface to request access. Your assessment is not included. Access codes do not sync your profile between devices.</p>{% endif %}
       <label for="name">Your name</label>
       <input id="name" name="name" data-voice autocomplete="name" maxlength="120" required value="{{ form.name }}">
       <label for="email">Email</label>
@@ -84,7 +84,7 @@
       <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
       <button type="submit">Get my free code</button>
     </form>
-    <p class="foot">Already have a password? <a href="/login{% if upload_intent %}?source=data-upload{% endif %}">Sign in</a></p>
+    <p class="foot">Already have a personal code? <a href="/login{% if upload_intent %}?source=data-upload{% elif business_rematch %}?source=business-rematch{% elif assessment_intent %}?source=assessment{% endif %}">Sign in</a></p>
     {% endif %}
   </main>
 {% include "_voicebox.html" %}

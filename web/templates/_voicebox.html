@@ -36,6 +36,7 @@
   const X = '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>';
   const BARS = 32;
   let cur = null;  // the box that is listening now
+  const FALLBACK = 'You can still type, or tap the microphone on your keyboard to dictate. On iPhone, open this page in Safari if the in-app browser does not support voice.';
 
   function join(a, b) { a = (a || '').trim(); b = (b || '').trim(); return !a ? b : !b ? a : a + ' ' + b; }
   function norm(t) { return (t || '').toLowerCase().replace(/[^\p{L}\p{N}' ]/gu, ' ').replace(/\s+/g, ' ').trim(); }
@@ -50,7 +51,8 @@
   function heard(s) { return join(join(s.committed, s.fin), s.inter); }
   function show(s) {
     const max = s.field.maxLength > 0 ? s.field.maxLength : 100000;
-    s.field.value = join(s.base, heard(s)).slice(0, max);
+    const spoken = heard(s);
+    s.field.value = (spoken ? join(s.base, spoken) : s.base).slice(0, max);
     if (s.field.tagName === 'TEXTAREA') s.field.scrollTop = s.field.scrollHeight;
   }
   function look(s, on) {
@@ -75,7 +77,7 @@
   }
 
   // Stop listening and leave the words in the box, ready to edit.
-  function finish(msg) {
+  function finish(msg, options = {}) {
     const s = cur;
     if (!s) return;
     cur = null;
@@ -83,20 +85,22 @@
     clearInterval(s.timer);
     const r = s.rec; s.rec = null;
     if (r) { try { r.abort(); } catch (e) {} }
-    show(s);
+    if (!options.preserveField) show(s);
     look(s, false);
     if (msg) { s.note.textContent = msg; s.note.hidden = false; }
     s.field.dispatchEvent(new Event('input', { bubbles: true }));
+    if (options.focus === false) return;
     try {
       s.field.focus();
       const n = s.field.value.length;
       s.field.setSelectionRange(n, n);
     } catch (e) {}
   }
-  window.vbStop = function () { if (cur) finish(); };
+  window.vbStop = function () { if (cur) finish(undefined, {focus:false}); };
 
   function session(s) {
-    const r = new SR();
+    let r;
+    try { r = new SR(); } catch (e) { finish('Browser voice input could not start. ' + FALLBACK); return; }
     r.lang = navigator.language || 'en-US';
     r.interimResults = true;
     r.continuous = true;
@@ -119,21 +123,26 @@
     };
     r.onerror = (e) => {
       if (s.rec !== r) return;
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') s.fatal = true;
+      // A browser can expose SpeechRecognition while denying service access,
+      // especially in embedded mobile browsers. Stop immediately and preserve text.
+      const reason = e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture'
+        ? 'Microphone permission or voice service is unavailable.'
+        : e.error === 'no-speech' ? 'No speech was detected.' : 'Browser voice input could not complete.';
+      finish(reason + ' ' + FALLBACK);
     };
     r.onend = () => {
       if (s.rec !== r) return;
       s.committed = join(s.committed, join(s.fin, s.inter));
       s.fin = ''; s.inter = ''; s.len = 0;
-      if (s.fatal) { finish('Please allow the microphone in your browser to speak here.'); return; }
       s.quick = (Date.now() - s.began < 1200) ? s.quick + 1 : 0;
       if (!s.wanted) return;
+      if (s.quick >= 2 && !heard(s)) { finish('Browser voice input could not complete. ' + FALLBACK); return; }
       if (s.quick >= 5) { finish(); return; }
       setTimeout(() => { if (s.wanted && s.rec === r) session(s); }, s.quick ? 250 : 0);
     };
     s.rec = r;
     try { r.start(); }
-    catch (e) { setTimeout(() => { if (s.wanted && s.rec === r) { try { r.start(); } catch (e2) { finish(); } } }, 300); }
+    catch (e) { finish('Browser voice input could not start. ' + FALLBACK); }
   }
 
   function begin(s) {
@@ -141,14 +150,15 @@
     if (typeof window.micFinish === 'function') { try { window.micFinish(); } catch (e) {} }
     cur = s;
     s.base = s.field.value; s.committed = ''; s.fin = ''; s.inter = '';
-    s.last = 0; s.quick = 0; s.fatal = false; s.wanted = true; s.start = Date.now(); s.level = 0;
+    s.last = 0; s.quick = 0; s.wanted = true; s.start = Date.now(); s.level = 0;
     s.note.hidden = true;
     look(s, true);
     session(s);
+    if (cur !== s) return;
     s.timer = setInterval(() => {
       if (cur !== s) return;
       if (s.last && heard(s) && Date.now() - s.last > QUIET_MS) finish();
-      else if (Date.now() - s.start > MAX_MS) finish();
+      else if (Date.now() - s.start > MAX_MS) finish(heard(s) ? undefined : 'No speech was detected. ' + FALLBACK);
     }, 300);
   }
 
@@ -189,6 +199,9 @@
     wrap.appendChild(bar);
     const s = { field, wrap, btn, note, bar, rec: null, timer: 0, wave: 0, level: 0,
       levels: new Array(BARS).fill(0), barEls: Array.from(bar.querySelectorAll('.vb-bars i')) };
+    // Native typing/dictation stays authoritative; a late browser speech event
+    // must never overwrite a user's edits while the web microphone is active.
+    field.addEventListener('input', () => { if (cur === s) finish(undefined, {preserveField:true,focus:false}); });
     btn.addEventListener('click', (e) => { e.preventDefault(); if (cur === s) finish(); else begin(s); });
     bar.querySelector('.vb-stop').addEventListener('click', (e) => { e.preventDefault(); if (cur === s) finish(); });
     bar.querySelector('.vb-x').addEventListener('click', (e) => {
@@ -200,13 +213,19 @@
   }
 
   function init() {
-    if (!SR) return;  // this browser can't listen: no mic buttons
+    if (!SR) {
+      const hint = document.getElementById('pitch-voice-hint');
+      if (hint) hint.textContent = 'Browser microphone unavailable. ' + FALLBACK;
+      return; // the textarea remains editable and native keyboard dictation still works
+    }
     document.querySelectorAll('input[data-voice], textarea[data-voice]').forEach(attach);
     // Tapping anything else (a Send or Start button) first puts the words in the box.
     document.addEventListener('pointerdown', (e) => {
       if (!cur) return;
       if (cur.wrap.contains(e.target)) return;
-      finish();
+      // Do not refocus the textarea on pointerdown, which can bring up the
+      // mobile keyboard and interrupt the intended Start/Submit tap.
+      finish(undefined, {focus:false});
     }, true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
