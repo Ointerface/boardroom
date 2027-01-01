@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{ "AI Boardroom Admin" if admin else "Business Questions" if upload_intent else "AI Pitch Coach" }} | O'Interface</title>
+  <title>{{ "AI Boardroom Admin" if admin else "Business Questions" if upload_intent or business_rematch else "AI Pitch Coach" }} | O'Interface</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -68,13 +68,13 @@
     <h1>AI Boardroom Admin</h1>
     <p>Sign in to change the boardroom settings.</p>
     {% else %}
-    <div class="entry-brand">{{ "Business Questions" if upload_intent else "AI Pitch Coach" }}</div>
-    <h1>{{ hero_title if upload_intent else "Your pitch. Four perspectives." }}</h1>
-    <p class="hero-sub">{{ hero_sub if upload_intent else "Sign in to prepare for your next investor, customer or partner meeting with four AI coaches." }}</p>
+    <div class="entry-brand">{{ "Business Questions" if upload_intent or business_rematch else "AI Pitch Coach" }}</div>
+    <h1>{{ hero_title if upload_intent or business_rematch else "Your pitch. Four perspectives." }}</h1>
+    <p class="hero-sub">{{ hero_sub if upload_intent or business_rematch else "Sign in to prepare for your next investor, customer or partner meeting with four AI coaches." }}</p>
     {% endif %}
     {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
     {% if configured %}
-    <form method="post" action="{{ '/admin/login' if admin else '/login?source=data-upload' if upload_intent else '/login?source=assessment' if assessment_intent else '/login' }}">
+    <form method="post" action="{{ '/admin/login' if admin else '/login?source=data-upload' if upload_intent else '/login?source=business-rematch' if business_rematch else '/login?source=assessment' if assessment_intent else '/login' }}">
       <label for="password">{{ 'Admin password' if admin else 'Beta password or personal code' }}</label>
       <input type="password" id="password" name="password" autocomplete="current-password" required{% if admin %} autofocus{% endif %}>
       <button type="submit">{{ "Sign In to Admin" if admin else "Sign In" }}</button>
@@ -83,7 +83,7 @@
     <div class="error" role="alert">{{ 'The admin section is locked until ADMIN_PASSWORD is set in Render.' if admin else 'The beta is not open yet. Please check back soon.' }}</div>
     {% endif %}
     {% if not admin %}
-    <a class="request" href="/request-access{% if upload_intent %}?source=data-upload{% elif assessment_intent %}?source=assessment{% endif %}"><span>Don't have a personal code?</span><b>Get your free code</b></a>
+    <a class="request" href="/request-access{% if upload_intent %}?source=data-upload{% elif business_rematch %}?source=business-rematch{% elif assessment_intent %}?source=assessment{% endif %}"><span>Don't have a personal code?</span><b>Get your free code</b></a>
     {% include "_industry_demo.html" %}
     <p class="foot">Ask O'Interface about on-premises, private cloud, and hybrid deployment options.</p>
     {% endif %}

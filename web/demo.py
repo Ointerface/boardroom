@@ -244,6 +244,7 @@ def login():
     """Password screen for the beta."""
     configured = bool(_password())
     error = ""
+    business_rematch = request.args.get("source") == "business-rematch"
 
     def render_login():
         current = board_settings.load()
@@ -252,6 +253,7 @@ def login():
             "login.html", error=error, configured=configured, contact_url=FREE_CALL_URL,
             hero_title=hero_title, hero_sub=hero_sub,
             upload_intent=request.args.get("source") == "data-upload",
+            business_rematch=business_rematch,
             assessment_intent=request.args.get("source") == "assessment",
         )
 
@@ -268,18 +270,18 @@ def login():
                 session.permanent = True
                 session["auth"] = _fingerprint(_password())
                 _login_failures.pop(ip, None)
-                return redirect("/?mode=business" if request.args.get("source") == "data-upload" else "/")
+                return redirect("/?mode=business" if business_rematch or request.args.get("source") == "data-upload" else "/")
             if code_store.valid(attempt):
                 session.clear()
                 session.permanent = True
                 session["code"] = code_store.clean(attempt)
                 _login_failures.pop(ip, None)
-                return redirect("/?mode=business" if request.args.get("source") == "data-upload" else "/")
+                return redirect("/?mode=business" if business_rematch or request.args.get("source") == "data-upload" else "/")
             _login_failures[ip].append(time.time())
             error = "That password or code didn't work. Please try again."
         return render_login(), 401
     if _is_authed():
-        return redirect("/?mode=business" if request.args.get("source") == "data-upload" else "/")
+        return redirect("/?mode=business" if business_rematch or request.args.get("source") == "data-upload" else "/")
     return render_login()
 
 
@@ -297,6 +299,7 @@ def request_access():
     source = (request.form.get("source") if request.method == "POST"
               else request.args.get("source"))
     upload_intent = source == "data-upload"
+    business_rematch = source == "business-rematch"
     assessment_intent = source == "assessment"
     if request.method == "POST":
         f = request.form
@@ -336,11 +339,11 @@ def request_access():
                 return render_template(
                     "request.html", done=True, code=got["code"], returning=not got["new"],
                     free_questions=limit, left=(max(0, limit - got["used"]) if limit else None),
-                    hero_title=hero_title, hero_sub=hero_sub, upload_intent=upload_intent, assessment_intent=assessment_intent,
+                    hero_title=hero_title, hero_sub=hero_sub, upload_intent=upload_intent, business_rematch=business_rematch, assessment_intent=assessment_intent,
                 )
     return render_template(
         "request.html", done=False, error=error, form=form, csrf=_csrf_token(),
-        hero_title=hero_title, hero_sub=hero_sub, upload_intent=upload_intent, assessment_intent=assessment_intent,
+        hero_title=hero_title, hero_sub=hero_sub, upload_intent=upload_intent, business_rematch=business_rematch, assessment_intent=assessment_intent,
     ), status
 
 

@@ -1496,7 +1496,7 @@ class TestThreeSteps:
                      "What's your question about?", "Growing my business", "Sales and marketing",
                      "A strong question could include these parts", "Add Your Own Data (Optional)", "Tap to speak your question", "See an example question",
                      "Number of board members", "Or choose a ready-made board", "Next: choose your board members", "Your board",
-                     "Get a different recommendation with different board members"):
+                     "Change Your Board &amp; Debate Again"):
             assert text in page, text
         assert 'id="kb-file"' in page and 'id="kb-step2"' in page
         assert 'class="step open" id="step-1"' in page and 'class="step locked" id="step-2"' in page
