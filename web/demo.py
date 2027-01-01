@@ -1222,7 +1222,7 @@ def start_conversation():
             pitch_text, pitch_audience, _, _, _ = pitch_lib.validate(data["pitch"])
             feedback = pitch_lib.pitch_feedback(pitch_text, pitch_audience)
             if feedback and data["pitch"].get("validation_override") is not True:
-                print("coaching_event=validation_rejected mode=pitch access=%s" % ("guest" if guest else "other"), flush=True)
+                print("coaching_event=validation_rejected mode=pitch access=%s reason=%s" % ("guest" if guest else "other", feedback["reason"]), flush=True)
                 return jsonify(feedback), 422
         except (ValueError, TypeError) as exc:
             return jsonify({"error": str(exc)}), 400

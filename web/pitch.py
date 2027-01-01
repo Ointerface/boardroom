@@ -183,10 +183,23 @@ def pitch_feedback(text, audience):
     goal = re.match(r"(?i)^\s*(?:please\s+)?(?:i (?:want|need|would like|am trying|am looking) to (?:pitch|sell|raise|get|find|meet|convince|present|introduce|improve|practice|create|write|make)|i (?:want|need|would like) (?:an? |my |the |some )?(?:pitch|elevator pitch|help|investment|funding|investors|customers)|help me (?:pitch|sell|raise|write|create|improve|prepare|practice|convince|present)|(?:write|create|improve|give me|make me|draft) (?:an? |my |the )?(?:pitch|elevator pitch)|how (?:do|can|should) i (?:pitch|sell|raise|convince|introduce|present))\b", compact)
     # A subsequent actual offer/problem/benefit makes even a goal-led draft useful.
     offer = re.search(r"(?i)\b(?:we|i|our (?:company|product|service|team)|my (?:company|product|service|team))\s+(?:help|build|make|provide|offer|sell|deliver|develop|create|run|have|are|is|specialize|work|partner|design|connect|solve|reduce|enable|support)\b", compact)
-    unclear = len(words) < 3 or (len(words) <= 8 and len(set(w.casefold() for w in words)) < 3)
-    if not goal and not unclear:
-        return None
-    if goal and offer:
+    # Chinese/Japanese writing is commonly unsegmented: a complete sentence
+    # can look like a single regex "word". Keep genuinely short fragments
+    # advisory, without requiring whitespace or a language model.
+    han = re.findall(r"[\u3400-\u9fff\uf900-\ufaff]", compact)
+    has_unsegmented_detail = len(han) >= 8 and len(set(han)) >= 4
+    distinct_words = len(set(w.casefold() for w in words))
+    unclear = not has_unsegmented_detail and (
+        len(words) < 3 or (len(words) <= 8 and distinct_words < 3)
+    )
+    # A goal-like opening is common in real spoken pitches. Accept a draft
+    # with a concrete benefit clause or enough distinct content for coaching.
+    benefit_clause = re.search(
+        r"(?i)\b(?:that|which|designed to|built to)\s+(?:helps?|cuts?|reduces?|increases?|improves?|enables?|saves?|solves?|supports?|automates?|delivers?|provides?|connects?)\b",
+        compact,
+    )
+    substantive_goal = offer or (benefit_clause and distinct_words >= 6) or distinct_words >= 14
+    if (not goal and not unclear) or (goal and substantive_goal):
         return None
     examples = {
         "investor": "We help [customer] solve [problem] with [product]. Could we discuss [next step]?",
@@ -196,6 +209,7 @@ def pitch_feedback(text, audience):
         "other": "I help [audience] with [problem] using [solution]. Could we [next step]?",
     }
     return {
+        "reason": "goal_only" if goal else "unclear",
         "error": "That sounds like your goal, rather than the pitch itself." if goal else "Your draft is a little too unclear to coach yet.",
         "guidance": "A pitch is what you would actually say: what you do, who you help, why it matters and what you ask for.",
         "example": examples.get(audience, examples["other"]),
