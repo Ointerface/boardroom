@@ -377,6 +377,43 @@ def test_goal_and_unclear_preserve_trial(client, monkeypatch, text):
     assert "[type of customer]" in result.json["example"]
 
 
+@pytest.mark.parametrize("text", [
+    "I want to introduce our AI-powered robotics platform that cuts fulfillment time by 40 percent.",
+    "I want to introduce our platform that helps retailers.",
+    "我们帮助养老社区通过AI记忆相册保存老人的故事。",
+    "我们提供智能机器人，帮助仓库提高效率。希望和您讨论合作。",
+])
+def test_substantive_goal_led_and_mandarin_pitches_accepted(client, text):
+    assert pitch.pitch_feedback(text, "customer") is None
+    client.get("/try?mode=pitch")
+    result = client.post("/api/start", json=payload(text=text, audience="customer"))
+    assert result.status_code == 200
+
+
+@pytest.mark.parametrize("text, reason", [
+    ("I want to pitch to investors", "goal_only"),
+    ("Help me write a pitch", "goal_only"),
+    ("hello", "unclear"),
+    ("hello hello hello", "unclear"),
+    ("你好", "unclear"),
+])
+def test_advisory_reason_is_content_free(text, reason):
+    feedback = pitch.pitch_feedback(text, "customer")
+    assert feedback["reason"] == reason
+    assert text not in feedback["guidance"]
+
+
+def test_advisory_log_only_contains_reason(client, monkeypatch, capsys):
+    monkeypatch.setattr(demo.public_trial, "reserve_with_reason", lambda *a: pytest.fail("spent quota"))
+    client.get("/try?mode=pitch")
+    text = "I want to pitch to investors"
+    response = client.post("/api/start", json=payload(text=text))
+    assert response.status_code == 422
+    log = capsys.readouterr().out
+    assert "coaching_event=validation_rejected mode=pitch access=guest reason=goal_only" in log
+    assert text not in log
+
+
 def test_goal_led_real_pitch_is_accepted(client):
     client.get("/try?mode=pitch")
     result = client.post("/api/start", json=payload(text="I want to raise funding. We build inventory tools for small shops."))
